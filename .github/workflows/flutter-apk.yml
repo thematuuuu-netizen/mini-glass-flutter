@@ -28,14 +28,37 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      # Each check keeps its output, and the report steps below turn it into
+      # annotations, readable on the run's page and through the API.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.txt
 
       - name: Test
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee test.txt
 
       - name: Build debug APK (arm64-v8a)
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          set -o pipefail
+          flutter build apk --debug --target-platform android-arm64 2>&1 | tee build.txt
+
+      - name: Report
+        if: always()
+        run: |
+          note() { # level, title, file, lines
+            [ -s "$3" ] || return 0
+            body=$(tail -n "$4" "$3" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::$1 title=$2::$body"
+          }
+          note notice analyze analyze.txt 80
+          [ "${{ job.status }}" = success ] || note error test test.txt 80
+          [ "${{ job.status }}" = success ] || note error build build.txt 60
+          grep -A5 '^  liquidum:' pubspec.lock > liquidum.txt || true
+          note notice liquidum liquidum.txt 6
+          note notice pubspec.lock pubspec.lock 400
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

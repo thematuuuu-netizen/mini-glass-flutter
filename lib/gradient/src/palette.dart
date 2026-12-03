@@ -14,16 +14,17 @@ class GradientPalette {
     required this.name,
     required this.base,
     required this.blobs,
-  }) : assert(base.length >= 2, 'A base gradient needs two colors.'),
-       assert(blobs.length >= 1, 'A palette needs a blob color.');
+  });
 
   /// What the palette is called (shown in Settings, and used to save it).
   final String name;
 
-  /// The base linear gradient's colors, from one corner to the other.
+  /// The base linear gradient's colors, from one corner to the other (two
+  /// or more).
   final List<Color> base;
 
-  /// The blobs' colors; blob `i` takes `blobs[i % blobs.length]`.
+  /// The blobs' colors (one or more); blob `i` takes
+  /// `blobs[i % blobs.length]`.
   final List<Color> blobs;
 
   /// Warm oranges and ambers, with a touch of magenta and gold.

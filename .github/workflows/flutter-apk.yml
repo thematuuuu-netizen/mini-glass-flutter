@@ -58,7 +58,15 @@ jobs:
           [ "${{ job.status }}" = success ] || note error build build.txt 60
           grep -A5 '^  liquidum:' pubspec.lock > liquidum.txt || true
           note notice liquidum liquidum.txt 6
-          note notice pubspec.lock pubspec.lock 400
+
+      - name: Report pubspec.lock
+        if: always()
+        run: |
+          # In pieces: an annotation holds about 4 KB.
+          split -b 3800 -d pubspec.lock lock.part.
+          for f in lock.part.*; do
+            echo "::notice title=$f::$(sed -e 's/%/%25/g' "$f" | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

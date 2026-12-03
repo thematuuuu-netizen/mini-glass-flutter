@@ -209,6 +209,31 @@ class AppSettings extends ChangeNotifier {
   bool get minimizeOnScroll => _minimizeOnScroll;
   set minimizeOnScroll(bool v) => _set(() => _minimizeOnScroll = v);
 
+  int _badgeColor = 0;
+
+  /// An index into [swatches]: the tab bar's `badgeColor`.
+  int get badgeColorIndex => _badgeColor;
+  set badgeColorIndex(int v) => _set(() => _badgeColor = v);
+  Color? get badgeColor => swatches[_badgeColor];
+
+  double? _barMargin;
+
+  /// The tab bar's `barMargin` on every side; null keeps UIKit's 21pt.
+  double? get barMargin => _barMargin;
+  set barMargin(double? v) => _set(() => _barMargin = v);
+
+  double? _barPadding;
+
+  /// The tab bar's `barPadding` on every side; null keeps UIKit's 4pt.
+  double? get barPadding => _barPadding;
+  set barPadding(double? v) => _set(() => _barPadding = v);
+
+  bool _boldLabels = false;
+
+  /// Merges a bold weight into the tab bar's labels (its `labelStyle`).
+  bool get boldLabels => _boldLabels;
+  set boldLabels(bool v) => _set(() => _boldLabels = v);
+
   // --- Optics (the kit's debug hooks, for the tab bar) ---------------------
 
   int _optics = _allOptics;
@@ -250,8 +275,139 @@ class AppSettings extends ChangeNotifier {
     _badges = true;
     _accessory = false;
     _minimizeOnScroll = false;
+    _badgeColor = 0;
+    _barMargin = null;
+    _barPadding = null;
+    _boldLabels = false;
     _optics = _allOptics;
   });
+
+  // --- Persistence -----------------------------------------------------------
+
+  /// Every setting, as plain values (saved by `SettingsStore`).
+  Map<String, Object?> toMap() => <String, Object?>{
+    'palette': _palette.name,
+    'speed': _speed,
+    'appearance': _appearance?.name,
+    'rtl': _rtl,
+    'reduceMotion': _reduceMotion,
+    'increaseContrast': _increaseContrast,
+    'boldText': _boldText,
+    'reduceTransparency': _reduceTransparency,
+    'glassStyle': _glassStyle.name,
+    'glassTint': _glassTint,
+    'glassBrightness': _glassBrightness?.name,
+    'glassInteractive': _glassInteractive,
+    'buttonStyle': _buttonStyle.name,
+    'buttonSize': _buttonSize.name,
+    'buttonTint': _buttonTint,
+    'buttonsEnabled': _buttonsEnabled,
+    'segmentSelection': _segmentSelection.name,
+    'controlColor': _controlColor,
+    'selectedColor': _selectedColor,
+    'unselectedColor': _unselectedColor,
+    'glassColor': _glassColor,
+    'indicatorColor': _indicatorColor,
+    'lensColor': _lensColor,
+    'barBrightness': _barBrightness?.name,
+    'barAdaptive': _barAdaptive,
+    'badges': _badges,
+    'accessory': _accessory,
+    'minimizeOnScroll': _minimizeOnScroll,
+    'badgeColor': _badgeColor,
+    'barMargin': _barMargin,
+    'barPadding': _barPadding,
+    'boldLabels': _boldLabels,
+    'optics': _optics,
+  };
+
+  /// Takes the settings in [map] (from [toMap]); anything missing or
+  /// unreadable keeps its current value.
+  void apply(Map<String, Object?> map) {
+    T pick<T>(String key, T current) {
+      final Object? v = map[key];
+      return v is T ? v : current;
+    }
+
+    double? number(String key, double? current) {
+      if (!map.containsKey(key)) return current;
+      final Object? v = map[key];
+      return v is num ? v.toDouble() : null;
+    }
+
+    E? named<E extends Enum>(List<E> values, String key, E? current) {
+      if (!map.containsKey(key)) return current;
+      final Object? v = map[key];
+      for (final E e in values) {
+        if (e.name == v) return e;
+      }
+      return null;
+    }
+
+    int index(String key, int current, int length) {
+      final int v = pick<int>(key, current);
+      return v >= 0 && v < length ? v : current;
+    }
+
+    _set(() {
+      _palette = GradientPalette.named(pick<String?>('palette', _palette.name));
+      _speed = number('speed', _speed) ?? _speed;
+      _appearance = named(Brightness.values, 'appearance', _appearance);
+      _rtl = pick('rtl', _rtl);
+      _reduceMotion = pick('reduceMotion', _reduceMotion);
+      _increaseContrast = pick('increaseContrast', _increaseContrast);
+      _boldText = pick('boldText', _boldText);
+      _reduceTransparency = pick('reduceTransparency', _reduceTransparency);
+      _glassStyle =
+          named(GlassStyle.values, 'glassStyle', _glassStyle) ?? _glassStyle;
+      _glassTint = index('glassTint', _glassTint, glassTints.length);
+      _glassBrightness = named(
+        Brightness.values,
+        'glassBrightness',
+        _glassBrightness,
+      );
+      _glassInteractive = pick('glassInteractive', _glassInteractive);
+      _buttonStyle =
+          named(GlassStyle.values, 'buttonStyle', _buttonStyle) ??
+          _buttonStyle;
+      _buttonSize =
+          named(GlassButtonSize.values, 'buttonSize', _buttonSize) ??
+          _buttonSize;
+      _buttonTint = index('buttonTint', _buttonTint, swatches.length);
+      _buttonsEnabled = pick('buttonsEnabled', _buttonsEnabled);
+      _segmentSelection =
+          named(
+            SegmentSelection.values,
+            'segmentSelection',
+            _segmentSelection,
+          ) ??
+          _segmentSelection;
+      _controlColor = index('controlColor', _controlColor, swatches.length);
+      _selectedColor = index('selectedColor', _selectedColor, swatches.length);
+      _unselectedColor = index(
+        'unselectedColor',
+        _unselectedColor,
+        swatches.length,
+      );
+      _glassColor = index('glassColor', _glassColor, swatches.length);
+      _indicatorColor = index(
+        'indicatorColor',
+        _indicatorColor,
+        swatches.length,
+      );
+      _lensColor = index('lensColor', _lensColor, swatches.length);
+      _barBrightness = named(Brightness.values, 'barBrightness', _barBrightness);
+      _barAdaptive = pick('barAdaptive', _barAdaptive);
+      _badges = pick('badges', _badges);
+      _accessory = pick('accessory', _accessory);
+      _minimizeOnScroll = pick('minimizeOnScroll', _minimizeOnScroll);
+      _badgeColor = index('badgeColor', _badgeColor, swatches.length);
+      _barMargin = number('barMargin', _barMargin);
+      _barPadding = number('barPadding', _barPadding);
+      _boldLabels = pick('boldLabels', _boldLabels);
+      _optics = pick('optics', _optics) & _allOptics;
+    });
+  }
 
   void _set(VoidCallback change) {
     change();

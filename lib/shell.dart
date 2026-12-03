@@ -1,6 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
+// The kit's own optical-stage switches (its comparison harness's hooks):
+// the closest the kit comes to tuning the glass's optics. See Settings.
+import 'package:liquidum/liquidum_debug.dart'
+    show GlassTabBarDebug, GlassTabBarDebugOptions;
 
 import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
@@ -9,6 +13,7 @@ import 'sections/date_section.dart';
 import 'sections/glass_section.dart';
 import 'sections/menus_section.dart';
 import 'sections/search_section.dart';
+import 'sections/settings_section.dart';
 import 'sections/sheets_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
@@ -52,10 +57,13 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
     String? badge(String text) => s.badges ? text : null;
-    return GlassTabScaffold(
+    return GlassTabBarDebug(
+      options: GlassTabBarDebugOptions(optics: s.optics),
+      child: GlassTabScaffold(
       controller: _tabs,
       selectedColor: s.selectedColor,
       unselectedColor: s.unselectedColor,
+      badgeColor: s.badgeColor,
       glassColor: s.glassColor,
       indicatorColor: s.indicatorColor,
       lensColor: s.lensColor,
@@ -65,6 +73,11 @@ class _ShellState extends State<Shell> {
       minimizeOnScroll: s.minimizeOnScroll,
       reduceTransparency: s.reduceTransparency,
       backgroundColor: s.palette.base.first,
+      barMargin: s.barMargin == null ? null : EdgeInsets.all(s.barMargin!),
+      barPadding: s.barPadding == null ? null : EdgeInsets.all(s.barPadding!),
+      labelStyle: s.boldLabels
+          ? const TextStyle(fontWeight: FontWeight.w700)
+          : null,
       tabs: <GlassTab>[
         const GlassTab(
           icon: CupertinoIcons.circle_grid_hex_fill,
@@ -109,12 +122,19 @@ class _ShellState extends State<Shell> {
           label: 'Sheets',
           page: SheetsSection(),
         ),
+        const GlassTab(
+          icon: CupertinoIcons.gear_alt,
+          selectedIcon: CupertinoIcons.gear_alt_fill,
+          label: 'Settings',
+          page: SettingsSection(),
+        ),
         GlassTab.search(
           controller: _search,
           placeholder: 'Widgets, sections',
           page: SearchSection(query: _search),
         ),
       ],
+      ),
     );
   }
 }

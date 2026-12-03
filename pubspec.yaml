@@ -15,6 +15,8 @@ dependencies:
   # Apple's Liquid Glass for Flutter, measured against UIKit — the ONLY
   # glass kit in this app (https://github.com/mohamedalsamrai/liquidum).
   liquidum: ^1.0.3
+  # Keeps the Settings section's choices across restarts.
+  shared_preferences: ^2.5.0
 
 dev_dependencies:
   flutter_test:

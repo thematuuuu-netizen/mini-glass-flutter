@@ -242,28 +242,45 @@ class _GlassSectionState extends State<GlassSection> {
 /// "Press and drag" glass): on pointer-down they swell and glow under the
 /// finger, and stretch toward a drag. No action: the showcase gives them
 /// none.
+///
+/// Their appearance is the system's, as the showcase shows them. Small glass
+/// left to itself follows the luma behind it (the kit's `Glass.brightness`,
+/// UIKit's switch: dark below 0.210, light again only above 0.492). The
+/// showcase's pills float over one full-screen photo fixed behind the list
+/// (luma 0.3-0.4 under them: always the system's look). Ours scroll in small
+/// cards beside darker ones, and a pill reads its backdrop at its place of
+/// the frame before, so a fast scroll can read the dark card next to it:
+/// the pill turns dark, and the photo is never bright enough to turn it back.
+/// The glass's colors still follow what is behind it.
 class _Materials extends StatelessWidget {
   const _Materials();
 
   @override
   Widget build(BuildContext context) {
-    return const Wrap(
+    final Brightness system = MediaQuery.platformBrightnessOf(context);
+    return Wrap(
       spacing: 10,
       runSpacing: 10,
       alignment: WrapAlignment.center,
       children: <Widget>[
-        Glass(interactive: true, child: Pill('Regular')),
         Glass(
           interactive: true,
+          brightness: system,
+          child: const Pill('Regular'),
+        ),
+        Glass(
+          interactive: true,
+          brightness: system,
           style: GlassStyle.clear,
-          child: Pill('Clear'),
+          child: const Pill('Clear'),
         ),
         Glass(
           interactive: true,
-          tint: Color(0xB3FF8D28),
-          child: Pill('Tinted'),
+          brightness: system,
+          tint: const Color(0xB3FF8D28),
+          child: const Pill('Tinted'),
         ),
-        Glass(
+        const Glass(
           interactive: true,
           brightness: Brightness.dark,
           child: Pill('Dark'),

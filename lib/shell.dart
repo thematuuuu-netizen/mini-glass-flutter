@@ -5,17 +5,27 @@ import 'package:liquidum/liquidum.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
 import 'sections/glass_section.dart';
+import 'sections/search_section.dart';
+import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
+import 'widgets/now_playing.dart';
 
 /// The tabs' places, for pages that switch tabs.
 abstract final class Tabs {
   static const int glass = 0;
   static const int buttons = 1;
   static const int controls = 2;
+  static const int tabBar = 3;
+  static const int bars = 4;
+  static const int menus = 5;
+  static const int date = 6;
+  static const int sheets = 7;
   static const int settings = 8;
 }
 
-/// The app's sections, one per tab of the kit's `GlassTabScaffold`.
+/// The app's sections, one per tab of the kit's `GlassTabScaffold`, and a
+/// search tab. The bar takes its colors, appearance and extras from the
+/// Settings section, as the kit's playground does.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -25,34 +35,59 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   final GlassTabController _tabs = GlassTabController();
+  final TextEditingController _search = TextEditingController();
 
   @override
   void dispose() {
     _tabs.dispose();
+    _search.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
+    String? badge(String text) => s.badges ? text : null;
     return GlassTabScaffold(
       controller: _tabs,
+      selectedColor: s.selectedColor,
+      unselectedColor: s.unselectedColor,
+      glassColor: s.glassColor,
+      indicatorColor: s.indicatorColor,
+      lensColor: s.lensColor,
+      brightness: s.barBrightness,
+      adaptive: s.barAdaptive,
+      accessory: s.accessory ? const NowPlaying() : null,
+      minimizeOnScroll: s.minimizeOnScroll,
+      reduceTransparency: s.reduceTransparency,
       backgroundColor: s.palette.base.first,
-      tabs: const <GlassTab>[
-        GlassTab(
+      tabs: <GlassTab>[
+        const GlassTab(
           icon: CupertinoIcons.circle_grid_hex_fill,
           label: 'Glass',
           page: GlassSection(),
         ),
-        GlassTab(
+        const GlassTab(
           icon: CupertinoIcons.capsule_fill,
           label: 'Buttons',
           page: ButtonsSection(),
         ),
-        GlassTab(
+        const GlassTab(
           icon: CupertinoIcons.slider_horizontal_3,
           label: 'Controls',
           page: ControlsSection(),
+        ),
+        GlassTab(
+          icon: CupertinoIcons.rectangle_split_3x1,
+          selectedIcon: CupertinoIcons.rectangle_split_3x1_fill,
+          label: 'Tab Bar',
+          badge: badge('New'),
+          page: const TabBarSection(),
+        ),
+        GlassTab.search(
+          controller: _search,
+          placeholder: 'Widgets, sections',
+          page: SearchSection(query: _search),
         ),
       ],
     );

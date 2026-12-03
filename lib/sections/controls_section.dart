@@ -1,6 +1,6 @@
-// ignore: deprecated_member_use
 import 'dart:math' as math;
 
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
@@ -288,10 +288,16 @@ class _Compare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The label takes 300pt where there is the room (landscape), less in
+    // portrait.
+    final double label = math.min(
+      300,
+      (MediaQuery.sizeOf(context).width - 72) * 0.45,
+    );
     return Row(
       children: <Widget>[
         SizedBox(
-          width: 300,
+          width: label,
           child: Glass(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

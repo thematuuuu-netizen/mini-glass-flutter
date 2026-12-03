@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 
 import 'gradient/gradient.dart';
 import 'settings/app_settings.dart';
+import 'shell.dart';
 
 /// The app: the settings over everything, one gradient clock for every
 /// page, and the accessibility settings applied as the kit reads them
@@ -37,7 +38,7 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
         debugShowCheckedModeBanner: false,
         builder: (BuildContext context, Widget? child) =>
             _Environment(child: child!),
-        home: const _Home(),
+        home: const Shell(),
       ),
     );
   }
@@ -64,24 +65,6 @@ class _Environment extends StatelessWidget {
       child: Directionality(
         textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
         child: GradientClock(speed: s.speed, child: child),
-      ),
-    );
-  }
-}
-
-class _Home extends StatelessWidget {
-  const _Home();
-
-  @override
-  Widget build(BuildContext context) {
-    return CupertinoPageScaffold(
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: AnimatedGradient(palette: AppScope.of(context).palette),
-          ),
-          const Center(child: Text('Mini Glass')),
-        ],
       ),
     );
   }

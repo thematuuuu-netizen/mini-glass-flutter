@@ -1,0 +1,359 @@
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart';
+import 'package:liquidum/liquidum.dart';
+
+import '../settings/app_settings.dart';
+import '../shell.dart';
+import '../widgets/art.dart';
+import '../widgets/section_page.dart';
+
+/// Part 2 — the material: `Glass` (regular, clear, tinted, dark; capsules
+/// and continuous corners; 30 to 400pt; interactive; visible) and
+/// `GlassGroup` (glass that melts together), over photos, text and the
+/// gradient. Usage as in the kit's README and its showcase's Glass tab
+/// (example/lib/showcase/studio.dart).
+class GlassSection extends StatefulWidget {
+  const GlassSection({super.key});
+
+  @override
+  State<GlassSection> createState() => _GlassSectionState();
+}
+
+class _GlassSectionState extends State<GlassSection> {
+  bool _more = true;
+  bool _shown = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionPage(
+      title: 'Glass',
+      actions: <GlassBarItem>[
+        GlassBarItem(
+          icon: CupertinoIcons.info,
+          semanticLabel: 'About',
+          onPressed: () => showGlassAlert(
+            context: context,
+            title: 'Liquid Glass',
+            message:
+                'Every piece of glass here is liquidum\'s, measured against '
+                'UIKit on iOS 26.',
+          ),
+        ),
+      ],
+      children: <Widget>[
+        const Caption('Material · over a photo and over text'),
+        const Columns(
+          children: <Widget>[
+            Stage(photo: 'jellyfish', height: 190, child: _Materials()),
+            _OverText(child: _Materials()),
+          ],
+        ),
+        const Caption('Capsules and continuous corners · 30 to 400pt'),
+        const Stage(
+          photo: 'lisbon',
+          height: 220,
+          alignment: Alignment.bottomLeft,
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: <Widget>[
+              Glass(child: SizedBox.square(dimension: 30)),
+              Glass(child: SizedBox(width: 64, height: 44)),
+              Glass(radius: 16, child: SizedBox(width: 120, height: 80)),
+              Glass(
+                radius: 28,
+                child: SizedBox(
+                  width: 240,
+                  height: 120,
+                  child: Center(child: _Size('240pt')),
+                ),
+              ),
+              Glass(
+                radius: 34,
+                child: SizedBox(
+                  width: 400,
+                  height: 170,
+                  child: Center(child: _Size('400pt')),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Caption('Groups · glass melts where it comes close'),
+        Stage(
+          photo: 'cinque_terre',
+          height: 120,
+          child: Row(
+            children: <Widget>[
+              // Glass in a group melts where it comes close; glass
+              // appearing grows out of its neighbors.
+              GlassGroup(
+                spacing: 20,
+                child: Row(
+                  children: <Widget>[
+                    GlassButton(
+                      icon: _more
+                          ? CupertinoIcons.xmark
+                          : CupertinoIcons.ellipsis,
+                      onPressed: () => setState(() => _more = !_more),
+                    ),
+                    for (final IconData icon in const <IconData>[
+                      CupertinoIcons.share,
+                      CupertinoIcons.bookmark,
+                      CupertinoIcons.trash,
+                    ]) ...<Widget>[
+                      const SizedBox(width: 6),
+                      Glass(
+                        visible: _more,
+                        child: SizedBox.square(
+                          dimension: 34.33,
+                          child: _more
+                              ? Icon(
+                                  icon,
+                                  size: 18,
+                                  color: const Color(0xFFFFFFFF),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Spacer(),
+              const GlassGroup(
+                spacing: 24,
+                child: Row(
+                  children: <Widget>[
+                    Glass(child: SizedBox.square(dimension: 48)),
+                    SizedBox(width: 4),
+                    Glass(child: SizedBox.square(dimension: 60)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 24),
+              const GlassGroup(
+                spacing: 16,
+                child: Row(
+                  children: <Widget>[
+                    Glass(child: Pill('Melted')),
+                    SizedBox(width: 2),
+                    Glass(child: Pill('together')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Caption('Interactive and visible'),
+        Columns(
+          children: <Widget>[
+            // Any glass can take a finger: it swells, glows and stretches
+            // toward a drag.
+            Stage(
+              photo: 'aurora',
+              height: 130,
+              child: Glass(
+                interactive: true,
+                radius: 30,
+                child: SizedBox(
+                  height: 96,
+                  child: Center(
+                    child: Text(
+                      'Press and drag',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.label.resolveFrom(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Stage(
+              photo: 'golden_gate',
+              height: 130,
+              child: Row(
+                children: <Widget>[
+                  GlassButton(
+                    label: _shown ? 'Hide' : 'Show',
+                    onPressed: () => setState(() => _shown = !_shown),
+                  ),
+                  const SizedBox(width: 16),
+                  // Glass materializes and dematerializes.
+                  Glass(
+                    visible: _shown,
+                    radius: 22,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      child: GlassLabel(
+                        'Materializes',
+                        icon: CupertinoIcons.sparkles,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const Caption('Tuned in Settings'),
+        Stage(
+          photo: 'fjords',
+          height: 150,
+          child: TunedGlass(
+            radius: 28,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: _TunedDescription(settings: AppScope.of(context)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Regular, clear, tinted and dark glass (the kit's README and showcase).
+class _Materials extends StatelessWidget {
+  const _Materials();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      alignment: WrapAlignment.center,
+      children: <Widget>[
+        Glass(child: Pill('Regular')),
+        Glass(style: GlassStyle.clear, child: Pill('Clear')),
+        Glass(tint: Color(0xB3FF8D28), child: Pill('Tinted')),
+        Glass(brightness: Brightness.dark, child: Pill('Dark')),
+      ],
+    );
+  }
+}
+
+/// Dense, many-colored text for glass to bend: refraction reads best over
+/// detail.
+class _OverText extends StatelessWidget {
+  const _OverText({required this.child});
+
+  final Widget child;
+
+  static const List<Color> _colors = <Color>[
+    Color(0xFFFFFFFF),
+    Color(0xFFFFE066),
+    Color(0xFF7CF5FF),
+    Color(0xFFFF8FAB),
+    Color(0xFFB9FBC0),
+  ];
+
+  static const List<String> _words = <String>[
+    'LIQUID',
+    'GLASS',
+    'REFRACTS',
+    'FROSTS',
+    'LIGHTS',
+    'ITS',
+    'RIM',
+    'BENDS',
+    'WHAT',
+    'IS',
+    'BEHIND',
+    'IT',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 190,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: ClipRSuperellipse(
+              borderRadius: BorderRadius.circular(28),
+              child: ColoredBox(
+                color: const Color(0xFF14121F),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text.rich(
+                    TextSpan(
+                      children: <TextSpan>[
+                        for (var i = 0; i < 60; i++)
+                          TextSpan(
+                            text: '${_words[i % _words.length]} ',
+                            style: TextStyle(
+                              color: _colors[i % _colors.length],
+                              fontWeight: i.isEven
+                                  ? FontWeight.w800
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                      ],
+                    ),
+                    style: const TextStyle(fontSize: 19, height: 1.15),
+                    overflow: TextOverflow.clip,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(child: child),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Size extends StatelessWidget {
+  const _Size(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => GlassLabel(text);
+}
+
+class _TunedDescription extends StatelessWidget {
+  const _TunedDescription({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppSettings s = settings;
+    final String brightness = switch (s.glassBrightness) {
+      null => 'adaptive',
+      Brightness.light => 'light',
+      Brightness.dark => 'dark',
+    };
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: TitleText(
+            'This glass follows Settings',
+            '${s.glassStyle.name} · ${s.glassTint == null ? 'no tint' : 'tinted'}'
+                ' · $brightness · '
+                '${s.glassInteractive ? 'interactive' : 'still'}',
+          ),
+        ),
+        GlassButton(
+          label: 'Settings',
+          icon: CupertinoIcons.slider_horizontal_3,
+          onPressed: () => GlassTabScaffold.of(context).index = Tabs.settings,
+        ),
+      ],
+    );
+  }
+}

@@ -24,3 +24,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Photos from the kit's own showcase (example/assets/photos, from
+    # Unsplash: see assets/photos/CREDITS.md). Glass needs rich, detailed
+    # content behind it to bend.
+    - assets/photos/

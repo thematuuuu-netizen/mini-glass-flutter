@@ -1,0 +1,46 @@
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart';
+import 'package:liquidum/liquidum.dart';
+
+import 'sections/glass_section.dart';
+import 'settings/app_settings.dart';
+
+/// The tabs' places, for pages that switch tabs.
+abstract final class Tabs {
+  static const int glass = 0;
+  static const int settings = 8;
+}
+
+/// The app's sections, one per tab of the kit's `GlassTabScaffold`.
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> {
+  final GlassTabController _tabs = GlassTabController();
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppSettings s = AppScope.of(context);
+    return GlassTabScaffold(
+      controller: _tabs,
+      backgroundColor: s.palette.base.first,
+      tabs: const <GlassTab>[
+        GlassTab(
+          icon: CupertinoIcons.circle_grid_hex_fill,
+          label: 'Glass',
+          page: GlassSection(),
+        ),
+      ],
+    );
+  }
+}

@@ -115,7 +115,7 @@ class AppSettings extends ChangeNotifier {
   Brightness? get glassBrightness => _glassBrightness;
   set glassBrightness(Brightness? v) => _set(() => _glassBrightness = v);
 
-  bool _glassInteractive = true;
+  bool _glassInteractive = false;
   bool get glassInteractive => _glassInteractive;
   set glassInteractive(bool v) => _set(() => _glassInteractive = v);
 
@@ -233,7 +233,7 @@ class AppSettings extends ChangeNotifier {
     _glassStyle = GlassStyle.regular;
     _glassTint = 0;
     _glassBrightness = null;
-    _glassInteractive = true;
+    _glassInteractive = false;
     _buttonStyle = GlassStyle.regular;
     _buttonSize = GlassButtonSize.medium;
     _buttonTint = 0;

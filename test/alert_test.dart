@@ -34,8 +34,10 @@ void main() {
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('About'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    // Shown, frame by frame (the alert's ticker steps its spring per frame).
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
     expect(find.text('Liquid Glass'), findsOneWidget);
 
     double opacity() =>

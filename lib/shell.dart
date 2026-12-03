@@ -32,6 +32,7 @@ abstract final class Tabs {
   static const int date = 6;
   static const int sheets = 7;
   static const int settings = 8;
+  static const int search = 9;
 }
 
 /// The app's sections, one per tab of the kit's `GlassTabScaffold`, and a
@@ -85,56 +86,56 @@ class _ShellState extends State<Shell> {
         const GlassTab(
           icon: CupertinoIcons.circle_grid_hex_fill,
           label: 'Glass',
-          page: Dormant(child: GlassSection()),
+          page: Dormant(tab: Tabs.glass, child: GlassSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.capsule_fill,
           label: 'Buttons',
-          page: Dormant(child: ButtonsSection()),
+          page: Dormant(tab: Tabs.buttons, child: ButtonsSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.slider_horizontal_3,
           label: 'Controls',
-          page: Dormant(child: ControlsSection()),
+          page: Dormant(tab: Tabs.controls, child: ControlsSection()),
         ),
         GlassTab(
           icon: CupertinoIcons.rectangle_split_3x1,
           selectedIcon: CupertinoIcons.rectangle_split_3x1_fill,
           label: 'Tab Bar',
           badge: badge('New'),
-          page: const Dormant(child: TabBarSection()),
+          page: const Dormant(tab: Tabs.tabBar, child: TabBarSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.macwindow,
           label: 'Bars',
-          page: Dormant(child: BarsSection()),
+          page: Dormant(tab: Tabs.bars, child: BarsSection()),
         ),
         GlassTab(
           icon: CupertinoIcons.ellipsis_circle_fill,
           label: 'Menus',
           badge: badge('3'),
-          page: const Dormant(child: MenusSection()),
+          page: const Dormant(tab: Tabs.menus, child: MenusSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.calendar,
           label: 'Date',
-          page: Dormant(child: DateSection()),
+          page: Dormant(tab: Tabs.date, child: DateSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.rectangle_stack_fill,
           label: 'Sheets',
-          page: Dormant(child: SheetsSection()),
+          page: Dormant(tab: Tabs.sheets, child: SheetsSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.gear_alt,
           selectedIcon: CupertinoIcons.gear_alt_fill,
           label: 'Settings',
-          page: Dormant(child: SettingsSection()),
+          page: Dormant(tab: Tabs.settings, child: SettingsSection()),
         ),
         GlassTab.search(
           controller: _search,
           placeholder: 'Widgets, sections',
-          page: Dormant(child: SearchSection(query: _search)),
+          page: Dormant(tab: Tabs.search, child: SearchSection(query: _search)),
         ),
       ],
       ),

@@ -16,7 +16,7 @@ import 'package:mini_glass/sections/glass_section.dart';
 
 import 'roboto.dart';
 
-/// Measures, at rest, after every tab has been visited (the kit keeps each
+/// Measures, after every tab has been visited (the kit keeps each
 /// visited tab's page mounted, offstage):
 /// - how many frames a second the app asks for (each one redraws every
 ///   glass on screen and lets every glass's backdrop sampler run);
@@ -47,22 +47,42 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    // Frames asked for over two seconds at rest, in 60 Hz steps, and the
-    // backdrop samples started meanwhile (each one reads the backdrop).
+    // Frames asked for over two seconds, in 60 Hz steps, and the backdrop
+    // samples started meanwhile (each one reads the backdrop).
     var samples = 0;
     FrameSampler.debugOnSample = (_) => samples++;
     addTearDown(() => FrameSampler.debugOnSample = null);
-    var asked = 0;
-    const int steps = 120;
-    for (var i = 0; i < steps; i++) {
-      await tester.pump(const Duration(microseconds: 16667));
-      if (SchedulerBinding.instance.hasScheduledFrame) {
-        asked++;
+    Future<(double, double)> measure() async {
+      samples = 0;
+      var asked = 0;
+      const int steps = 120;
+      for (var i = 0; i < steps; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        if (SchedulerBinding.instance.hasScheduledFrame) {
+          asked++;
+        }
       }
+      return (asked / 2, samples / 2);
     }
-    final double framesPerSecond = asked / 2;
+
+    final (double framesPerSecond, double samplesPerSecond) = await measure();
+    // A finger held on the page (on the page's left edge, off any glass):
+    // the app runs at full rate while the user is active.
+    final TestGesture finger = await tester.startGesture(const Offset(4, 300));
+    final (double activeFrames, double activeSamples) = await measure();
+    await finger.up();
+    await tester.pump(const Duration(seconds: 1));
+    final (double afterFrames, double afterSamples) = await measure();
     FrameSampler.debugOnSample = null;
-    final double samplesPerSecond = samples / 2;
+
+    final int mountedGlass = find
+        .byType(Glass, skipOffstage: false)
+        .evaluate()
+        .length;
+    final int mountedWidgets = find
+        .byWidgetPredicate((Widget w) => true, skipOffstage: false)
+        .evaluate()
+        .length;
 
     // Which glass finds a backdrop to sample.
     final Rect screen = Offset.zero & tester.view.physicalSize / ratio;
@@ -103,8 +123,14 @@ void main() {
     }
 
     final String report = <String>[
-      'frames asked for at rest: ${framesPerSecond.toStringAsFixed(1)}/s',
-      'backdrop samples at rest: ${samplesPerSecond.toStringAsFixed(1)}/s',
+      'at rest: frames asked for ${framesPerSecond.toStringAsFixed(1)}/s, '
+          'backdrop samples ${samplesPerSecond.toStringAsFixed(1)}/s',
+      'finger held: frames ${activeFrames.toStringAsFixed(1)}/s, '
+          'samples ${activeSamples.toStringAsFixed(1)}/s',
+      'at rest again: frames ${afterFrames.toStringAsFixed(1)}/s, '
+          'samples ${afterSamples.toStringAsFixed(1)}/s',
+      'mounted after visiting every tab: $mountedGlass glass, '
+          '$mountedWidgets widgets',
       'glass that sample a backdrop: $sampling '
           '(on hidden tabs: $hiddenSampling)',
       'visible Glass-page glass sampling its own page: '
@@ -113,5 +139,11 @@ void main() {
     File('perf.txt').writeAsStringSync('$report\n');
     // ignore: avoid_print
     print(report);
+
+    // The kit's rule: no frames while nothing on screen changes.
+    expect(framesPerSecond, 0, reason: report);
+    expect(afterFrames, 0, reason: report);
+    expect(activeFrames, greaterThan(50), reason: report);
+    expect(hiddenSampling, 0, reason: report);
   });
 }

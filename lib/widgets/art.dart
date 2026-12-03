@@ -144,7 +144,6 @@ class Caption extends StatelessWidget {
           fontWeight: FontWeight.w600,
           letterSpacing: 0.4,
           color: Color(0xE6FFFFFF),
-          shadows: <Shadow>[Shadow(color: Color(0x40000000), blurRadius: 6)],
         ),
       ),
     );

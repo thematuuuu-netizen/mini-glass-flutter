@@ -67,11 +67,12 @@ class SearchSection extends StatelessWidget {
             ];
             return ListView(
               key: const PageStorageKey<String>('search'),
+              // As every section: the showcase's page padding.
               padding: EdgeInsets.fromLTRB(
-                pad.left + 20,
-                pad.top + 16,
-                pad.right + 20,
-                pad.bottom + 20,
+                pad.left + 16,
+                pad.top + 4,
+                pad.right + 16,
+                pad.bottom + 24,
               ),
               // Glass is painted where it scrolls to (see
               // ScrollRepaintBoundary).

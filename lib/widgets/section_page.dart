@@ -46,10 +46,13 @@ class SectionPage extends StatelessWidget {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
           return ListView(
             key: PageStorageKey<String>(title),
+            // The showcase's pages: 16pt at the sides, 4pt under the bar,
+            // 24pt past the end (`showcase/home.dart`, `explore.dart`,
+            // `plan.dart`); plus the side insets, for landscape.
             padding: EdgeInsets.fromLTRB(
-              pad.left + 20,
+              pad.left + 16,
               pad.top + 4,
-              pad.right + 20,
+              pad.right + 16,
               pad.bottom + 24,
             ),
             // Glass is painted where it scrolls to (see
@@ -141,7 +144,7 @@ class Panel extends StatelessWidget {
 /// Two widgets side by side when there is the width (landscape), one
 /// above the other when there isn't (portrait).
 class Columns extends StatelessWidget {
-  const Columns({super.key, required this.children, this.gap = 16});
+  const Columns({super.key, required this.children, this.gap = 14});
 
   /// Narrower than this, the children stack.
   static const double sideBySide = 640;

@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
 import 'sections/glass_section.dart';
@@ -83,6 +84,11 @@ class _ShellState extends State<Shell> {
           label: 'Tab Bar',
           badge: badge('New'),
           page: const TabBarSection(),
+        ),
+        const GlassTab(
+          icon: CupertinoIcons.macwindow,
+          label: 'Bars',
+          page: BarsSection(),
         ),
         GlassTab.search(
           controller: _search,

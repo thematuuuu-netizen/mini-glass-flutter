@@ -14,6 +14,8 @@ import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 
+import 'roboto.dart';
+
 /// Measures, at rest, after every tab has been visited (the kit keeps each
 /// visited tab's page mounted, offstage):
 /// - how many frames a second the app asks for (each one redraws every
@@ -22,6 +24,8 @@ import 'package:mini_glass/sections/glass_section.dart';
 /// - whether the visible page's glass samples its own page.
 /// Results go to perf.txt, which CI reports as a notice.
 void main() {
+  setUpAll(loadRoboto);
+
   testWidgets('rest cost after visiting every tab', (WidgetTester tester) async {
     const double ratio = 2.75;
     tester.view

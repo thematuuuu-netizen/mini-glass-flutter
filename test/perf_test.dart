@@ -8,6 +8,9 @@ import 'package:liquidum/liquidum.dart';
 // light or dark look samples), to measure which glass would sample what.
 // ignore: implementation_imports
 import 'package:liquidum/src/glass_backdrop.dart' show glassBackdropUnder;
+// The kit's hook, for tests, called as each backdrop sample starts.
+// ignore: implementation_imports
+import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 
@@ -40,7 +43,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    // Frames asked for over two seconds at rest, in 60 Hz steps.
+    // Frames asked for over two seconds at rest, in 60 Hz steps, and the
+    // backdrop samples started meanwhile (each one reads the backdrop).
+    var samples = 0;
+    FrameSampler.debugOnSample = (_) => samples++;
+    addTearDown(() => FrameSampler.debugOnSample = null);
     var asked = 0;
     const int steps = 120;
     for (var i = 0; i < steps; i++) {
@@ -50,6 +57,8 @@ void main() {
       }
     }
     final double framesPerSecond = asked / 2;
+    FrameSampler.debugOnSample = null;
+    final double samplesPerSecond = samples / 2;
 
     // Which glass finds a backdrop to sample.
     final Rect screen = Offset.zero & tester.view.physicalSize / ratio;
@@ -91,6 +100,7 @@ void main() {
 
     final String report = <String>[
       'frames asked for at rest: ${framesPerSecond.toStringAsFixed(1)}/s',
+      'backdrop samples at rest: ${samplesPerSecond.toStringAsFixed(1)}/s',
       'glass that sample a backdrop: $sampling '
           '(on hidden tabs: $hiddenSampling)',
       'visible Glass-page glass sampling its own page: '

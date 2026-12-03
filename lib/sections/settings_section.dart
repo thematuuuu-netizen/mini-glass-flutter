@@ -426,12 +426,15 @@ class _PreviewState extends State<_Preview> {
                     onChanged: (bool v) => setState(() => _on = v),
                   ),
                   const SizedBox(width: 16),
-                  SizedBox(
-                    width: 220,
-                    child: GlassSlider(
-                      value: _level,
-                      activeColor: s.controlColor,
-                      onChanged: (double v) => setState(() => _level = v),
+                  // 220pt where there is the room; narrower in portrait.
+                  Flexible(
+                    child: SizedBox(
+                      width: 220,
+                      child: GlassSlider(
+                        value: _level,
+                        activeColor: s.controlColor,
+                        onChanged: (double v) => setState(() => _level = v),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 16),

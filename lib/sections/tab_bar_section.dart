@@ -201,6 +201,7 @@ class _TabBarSectionState extends State<TabBarSection> {
             'Colors, light and dark, Reduce Transparency and the rest: '
             'Settings',
             icon: CupertinoIcons.gear_solid,
+            wrap: true,
           ),
         ),
         const Caption('Scroll down: the bar minimizes (when on)'),

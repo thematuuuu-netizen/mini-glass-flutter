@@ -78,16 +78,19 @@ class GlassLabel extends StatelessWidget {
 
 /// A label inside a capsule of small glass.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.icon});
+  const Pill(this.text, {super.key, this.icon, this.wrap = false});
 
   final String text;
   final IconData? icon;
+
+  /// See [GlassLabel.wrap].
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-      child: GlassLabel(text, icon: icon),
+      child: GlassLabel(text, icon: icon, wrap: wrap),
     );
   }
 }

@@ -84,11 +84,11 @@ class _GlassSectionState extends State<GlassSection> {
         Stage(
           photo: 'cinque_terre',
           height: 120,
-          child: Row(
-            children: <Widget>[
+          child: Builder(
+            builder: (BuildContext context) {
               // Glass in a group melts where it comes close; glass
               // appearing grows out of its neighbors.
-              GlassGroup(
+              final Widget more = GlassGroup(
                 spacing: 20,
                 child: Row(
                   children: <Widget>[
@@ -120,9 +120,8 @@ class _GlassSectionState extends State<GlassSection> {
                     ],
                   ],
                 ),
-              ),
-              const Spacer(),
-              const GlassGroup(
+              );
+              const Widget pair = GlassGroup(
                 spacing: 24,
                 child: Row(
                   children: <Widget>[
@@ -131,9 +130,8 @@ class _GlassSectionState extends State<GlassSection> {
                     Glass(child: SizedBox.square(dimension: 60)),
                   ],
                 ),
-              ),
-              const SizedBox(width: 24),
-              const GlassGroup(
+              );
+              const Widget melted = GlassGroup(
                 spacing: 16,
                 child: Row(
                   children: <Widget>[
@@ -142,8 +140,26 @@ class _GlassSectionState extends State<GlassSection> {
                     Glass(child: Pill('together')),
                   ],
                 ),
-              ),
-            ],
+              );
+              // Portrait: the three groups wrap onto two lines.
+              if (MediaQuery.sizeOf(context).width < Columns.sideBySide) {
+                return Wrap(
+                  spacing: 24,
+                  runSpacing: 16,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[more, pair, melted],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  more,
+                  const Spacer(),
+                  pair,
+                  const SizedBox(width: 24),
+                  melted,
+                ],
+              );
+            },
           ),
         ),
         const Caption('Interactive and visible'),

@@ -38,10 +38,14 @@ class Photo extends StatelessWidget {
 /// black on light glass and white on dark, turning with it as it adapts to
 /// what is behind it.
 class GlassLabel extends StatelessWidget {
-  const GlassLabel(this.text, {super.key, this.icon});
+  const GlassLabel(this.text, {super.key, this.icon, this.wrap = false});
 
   final String text;
   final IconData? icon;
+
+  /// Wraps onto more lines when the width is too narrow for one. Only where
+  /// the width is bounded.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -59,19 +63,17 @@ class GlassLabel extends StatelessWidget {
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),
             ],
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
+            if (wrap) Flexible(child: _text(color)) else _text(color),
           ],
         );
       },
     );
   }
+
+  Widget _text(Color color) => Text(
+    text,
+    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
+  );
 }
 
 /// A label inside a capsule of small glass.

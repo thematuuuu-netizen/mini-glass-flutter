@@ -301,7 +301,7 @@ class _Compare extends StatelessWidget {
           child: Glass(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: GlassLabel(label),
+              child: GlassLabel(label, wrap: true),
             ),
           ),
         ),

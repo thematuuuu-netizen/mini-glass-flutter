@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
@@ -14,6 +17,13 @@ void main() {
     'landscape': Size(2712 / ratio, 1220 / ratio),
   };
 
+  final List<String> found = <String>[];
+  tearDownAll(() {
+    File('layout.txt').writeAsStringSync(
+      found.isEmpty ? 'no overflow\n' : '${found.join('\n')}\n',
+    );
+  });
+
   for (final MapEntry<String, Size> screen in screens.entries) {
     testWidgets('every section lays out in ${screen.key}', (
       WidgetTester tester,
@@ -23,6 +33,29 @@ void main() {
         ..physicalSize = screen.value * ratio;
       addTearDown(tester.view.reset);
 
+      // Every layout error, one line each: where, what, which widget.
+      var where = '${screen.key} start';
+      final List<String> errors = <String>[];
+      final FlutterExceptionHandler? previous = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        final String text = details.toString();
+        final String what = details.exceptionAsString().split('\n').first;
+        final String source = RegExp(r'lib/[\w/]+\.dart:\d+')
+                .firstMatch(text)
+                ?.group(0) ??
+            '?';
+        final String creator = RegExp(r'creator: ([^\n]+)')
+                .firstMatch(text)
+                ?.group(1)
+                ?.trim() ??
+            '';
+        final String line = '$where: $what @ $source  [$creator]';
+        if (!errors.contains(line)) {
+          errors.add(line);
+        }
+      };
+      addTearDown(() => FlutterError.onError = previous);
+
       await tester.pumpWidget(const MiniGlassApp());
       await tester.pump();
       final GlassTabController tabs = GlassTabScaffold.of(
@@ -31,10 +64,10 @@ void main() {
 
       // Nine sections, then the search tab.
       for (var i = 0; i <= 9; i++) {
+        where = '${screen.key} tab $i';
         tabs.index = i;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(tester.takeException(), isNull, reason: 'tab $i');
         // Scroll the page to its end, building every row on the way.
         for (var k = 0; k < 12; k++) {
           final Finder list = find.byType(ListView).hitTestable();
@@ -45,8 +78,10 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         await tester.pump(const Duration(milliseconds: 400));
-        expect(tester.takeException(), isNull, reason: 'tab $i scrolled');
       }
+      FlutterError.onError = previous;
+      found.addAll(errors);
+      expect(errors, isEmpty, reason: errors.join('\n'));
     });
   }
 }

@@ -30,7 +30,6 @@ void main() {
     addTearDown(tester.view.reset);
 
     final SemanticsHandle semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('About'));
@@ -91,5 +90,6 @@ void main() {
     // Gone after the route's 300ms.
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Liquid Glass'), findsNothing);
+    semantics.dispose();
   });
 }

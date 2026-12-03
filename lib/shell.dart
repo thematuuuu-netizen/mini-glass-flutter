@@ -9,6 +9,7 @@ import 'sections/date_section.dart';
 import 'sections/glass_section.dart';
 import 'sections/menus_section.dart';
 import 'sections/search_section.dart';
+import 'sections/sheets_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
 import 'widgets/now_playing.dart';
@@ -102,6 +103,11 @@ class _ShellState extends State<Shell> {
           icon: CupertinoIcons.calendar,
           label: 'Date',
           page: DateSection(),
+        ),
+        const GlassTab(
+          icon: CupertinoIcons.rectangle_stack_fill,
+          label: 'Sheets',
+          page: SheetsSection(),
         ),
         GlassTab.search(
           controller: _search,

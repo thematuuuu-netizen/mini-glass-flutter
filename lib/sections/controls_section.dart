@@ -206,7 +206,20 @@ class _ControlsSectionState extends State<ControlsSection> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _Compare(
-                label: 'Glassy: a translucent tint (the kit\u2019s own value)',
+                label: 'The kit\u2019s default (as its README and showcase)',
+                child: GlassSegmentedControl<String>(
+                  children: const <String, Widget>{
+                    'Day': Text('Day'),
+                    'Week': Text('Week'),
+                    'Month': Text('Month'),
+                  },
+                  groupValue: _compare,
+                  onValueChanged: (String v) => setState(() => _compare = v),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _Compare(
+                label: 'tint: the kit\u2019s dark-appearance pill, in any appearance',
                 child: GlassSegmentedControl<String>(
                   children: const <String, Widget>{
                     'Day': Text('Day'),
@@ -215,19 +228,6 @@ class _ControlsSectionState extends State<ControlsSection> {
                   },
                   groupValue: _compare,
                   tint: AppSettings.glassSelection,
-                  onValueChanged: (String v) => setState(() => _compare = v),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _Compare(
-                label: 'The kit\u2019s default: UIKit\u2019s white pill',
-                child: GlassSegmentedControl<String>(
-                  children: const <String, Widget>{
-                    'Day': Text('Day'),
-                    'Week': Text('Week'),
-                    'Month': Text('Month'),
-                  },
-                  groupValue: _compare,
                   onValueChanged: (String v) => setState(() => _compare = v),
                 ),
               ),

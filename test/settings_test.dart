@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:ui' show Brightness, Color;
+import 'dart:ui' show Brightness;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
@@ -37,9 +37,15 @@ void main() {
     expect(s.rtl, isFalse);
   });
 
-  test('the segmented selection is glassy by default, not solid', () {
-    final Color? tint = AppSettings().segmentTint;
-    expect(tint, isNotNull);
-    expect(tint!.a, lessThan(1));
+  test('the segmented control takes the kit\'s default, as its examples', () {
+    // README, showcase and playground pass no tint.
+    expect(AppSettings().segmentTint, isNull);
+    // Settings saved before version 2 had the old default saved with them.
+    final AppSettings old = AppSettings()
+      ..apply(<String, Object?>{'segmentSelection': 'glass'});
+    expect(old.segmentTint, isNull);
+    final AppSettings chosen = AppSettings()
+      ..apply(<String, Object?>{'version': 2, 'segmentSelection': 'glass'});
+    expect(chosen.segmentTint, isNotNull);
   });
 }

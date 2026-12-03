@@ -281,8 +281,8 @@ class SettingsSection extends StatelessWidget {
                       label: 'Segment at rest',
                       value: s.segmentSelection,
                       options: const <SegmentSelection, String>{
-                        SegmentSelection.glass: 'Glassy',
                         SegmentSelection.kit: 'Kit default',
+                        SegmentSelection.glass: 'Translucent',
                       },
                       onChanged: (SegmentSelection v) =>
                           s.segmentSelection = v,

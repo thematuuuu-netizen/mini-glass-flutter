@@ -169,7 +169,9 @@ class AppSettings extends ChangeNotifier {
 
   // --- Controls -------------------------------------------------------------
 
-  SegmentSelection _segmentSelection = SegmentSelection.glass;
+  // The kit's own default, as every example of the kit uses the control
+  // (README, showcase, playground: no tint).
+  SegmentSelection _segmentSelection = SegmentSelection.kit;
   SegmentSelection get segmentSelection => _segmentSelection;
   set segmentSelection(SegmentSelection v) =>
       _set(() => _segmentSelection = v);
@@ -295,7 +297,7 @@ class AppSettings extends ChangeNotifier {
     _buttonSize = GlassButtonSize.medium;
     _buttonTint = 0;
     _buttonsEnabled = true;
-    _segmentSelection = SegmentSelection.glass;
+    _segmentSelection = SegmentSelection.kit;
     _controlColor = 0;
     _selectedColor = 0;
     _unselectedColor = 0;
@@ -316,8 +318,13 @@ class AppSettings extends ChangeNotifier {
 
   // --- Persistence -----------------------------------------------------------
 
+  /// The saved settings' format: 2 since the segmented control's default is
+  /// the kit's.
+  static const int version = 2;
+
   /// Every setting, as plain values (saved by `SettingsStore`).
   Map<String, Object?> toMap() => <String, Object?>{
+    'version': version,
     'palette': _palette.name,
     'gradient': _gradient,
     'speed': _speed,
@@ -415,13 +422,18 @@ class AppSettings extends ChangeNotifier {
           _buttonSize;
       _buttonTint = index('buttonTint', _buttonTint, swatches.length);
       _buttonsEnabled = pick('buttonsEnabled', _buttonsEnabled);
-      _segmentSelection =
-          named(
-            SegmentSelection.values,
-            'segmentSelection',
-            _segmentSelection,
-          ) ??
-          _segmentSelection;
+      // Saved before version 2, the selection was the old default (a
+      // translucent pill the kit only draws in the dark): the kit's
+      // default now, as the kit's examples use it.
+      if (pick<int>('version', 1) >= 2) {
+        _segmentSelection =
+            named(
+              SegmentSelection.values,
+              'segmentSelection',
+              _segmentSelection,
+            ) ??
+            _segmentSelection;
+      }
       _controlColor = index('controlColor', _controlColor, swatches.length);
       _selectedColor = index('selectedColor', _selectedColor, swatches.length);
       _unselectedColor = index(

@@ -67,7 +67,14 @@ class AppSettings extends ChangeNotifier {
   /// The color the kit's backgrounds (`GlassTabScaffold.backgroundColor`,
   /// `GlassPage.backgroundColor`) take: clear over the gradient layer, so
   /// the gradient shows through; the kit's default (null) without it.
-  Color? get pageBackground => _gradient ? const Color(0x00000000) : null;
+  ///
+  /// Clear, but [kitBackground]'s red, green and blue: `GlassPage`'s
+  /// scroll-edge effect washes the content under its bars toward the
+  /// page's background by its color alone (its shader takes the red, green
+  /// and blue, not the alpha), so a clear black washed the top of every
+  /// page 80% toward black.
+  Color? pageBackground(Color kitBackground) =>
+      _gradient ? kitBackground.withAlpha(0) : null;
 
   double _speed = 1;
 

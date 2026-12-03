@@ -54,6 +54,14 @@ void main() {
       );
     }
 
+    // The pages are clear over the gradient, but keep the kit's background
+    // color for what `GlassPage`'s scroll-edge effect washes toward (its
+    // shader reads the color without its alpha): white in light mode.
+    tabs.index = 0;
+    await tester.pump();
+    final GlassPage page = tester.widget<GlassPage>(find.byType(GlassPage));
+    expect(page.backgroundColor, const Color(0x00FFFFFF));
+
     settings.gradient = false;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

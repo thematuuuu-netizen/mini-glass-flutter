@@ -164,7 +164,9 @@ class _ShellState extends State<Shell> {
             accessory: accessory,
             minimizeOnScroll: s.minimizeOnScroll,
             reduceTransparency: s.reduceTransparency,
-            backgroundColor: s.pageBackground,
+            backgroundColor: s.pageBackground(
+              CupertinoTheme.of(context).scaffoldBackgroundColor,
+            ),
             barMargin: s.barMargin,
             barPadding: s.barPadding,
             labelStyle: labelStyle,
@@ -184,7 +186,9 @@ class _ShellState extends State<Shell> {
             reduceTransparency: s.reduceTransparency,
             // Clear over the gradient layer below; the kit's default
             // without it.
-            backgroundColor: s.pageBackground,
+            backgroundColor: s.pageBackground(
+              CupertinoTheme.of(context).scaffoldBackgroundColor,
+            ),
             barMargin: s.barMargin == null
                 ? null
                 : EdgeInsets.all(s.barMargin!),

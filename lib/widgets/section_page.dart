@@ -38,7 +38,9 @@ class SectionPage extends StatelessWidget {
       toolbar: toolbar,
       // Clear, so the app's one gradient layer (behind the tab scaffold)
       // shows through; the kit's default background when it is off.
-      backgroundColor: s.pageBackground,
+      backgroundColor: s.pageBackground(
+              CupertinoTheme.of(context).scaffoldBackgroundColor,
+            ),
       child: Builder(
         builder: (BuildContext context) {
           final EdgeInsets pad = MediaQuery.paddingOf(context);

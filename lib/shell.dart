@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
 import 'sections/buttons_section.dart';
+import 'sections/controls_section.dart';
 import 'sections/glass_section.dart';
 import 'settings/app_settings.dart';
 
@@ -10,6 +11,7 @@ import 'settings/app_settings.dart';
 abstract final class Tabs {
   static const int glass = 0;
   static const int buttons = 1;
+  static const int controls = 2;
   static const int settings = 8;
 }
 
@@ -46,6 +48,11 @@ class _ShellState extends State<Shell> {
           icon: CupertinoIcons.capsule_fill,
           label: 'Buttons',
           page: ButtonsSection(),
+        ),
+        GlassTab(
+          icon: CupertinoIcons.slider_horizontal_3,
+          label: 'Controls',
+          page: ControlsSection(),
         ),
       ],
     );

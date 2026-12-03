@@ -6,10 +6,14 @@ import 'package:mini_glass/gradient/gradient.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 
+import 'roboto.dart';
+
 /// The gradient is one background layer behind the whole app: drawn once,
 /// under the tab scaffold, never inside a page or any glass's backdrop
 /// (what glass reads its look from). The Settings toggle removes it.
 void main() {
+  setUpAll(loadRoboto);
+
   testWidgets('one gradient layer, outside every backdrop; toggle removes it', (
     WidgetTester tester,
   ) async {

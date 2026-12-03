@@ -45,7 +45,10 @@ void main() {
     }
     tabs.index = 0;
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    // Let every spring settle (they step frame by frame).
+    for (var i = 0; i < 240; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
 
     // Frames asked for over two seconds, in 60 Hz steps, and the backdrop
     // samples started meanwhile (each one reads the backdrop).
@@ -71,7 +74,9 @@ void main() {
     final TestGesture finger = await tester.startGesture(const Offset(4, 300));
     final (double activeFrames, double activeSamples) = await measure();
     await finger.up();
-    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 240; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
     final (double afterFrames, double afterSamples) = await measure();
     FrameSampler.debugOnSample = null;
 

@@ -5,6 +5,7 @@ import 'package:liquidum/liquidum.dart';
 import '../gradient/gradient.dart';
 import '../settings/app_settings.dart';
 import 'art.dart';
+import 'scroll_repaint.dart';
 
 /// A section of the showcase: the kit's `GlassPage` (a navigation bar of
 /// glass, and a toolbar when given one) over the animated gradient, with
@@ -50,7 +51,10 @@ class SectionPage extends StatelessWidget {
                   pad.right + 20,
                   pad.bottom + 24,
                 ),
-                children: children,
+                // Glass is painted where it scrolls to (see
+                // ScrollRepaintBoundary).
+                addRepaintBoundaries: false,
+                children: ScrollRepaintBoundary.wrap(children),
               ),
             ],
           );

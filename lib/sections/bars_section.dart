@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
 import '../widgets/art.dart';
+import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
 
 /// Part 6 — navigation bars and toolbars: the kit's `GlassPage` (a
@@ -444,7 +445,10 @@ class _PlacePageState extends State<_PlacePage> {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
           return ListView(
             padding: EdgeInsets.only(bottom: pad.bottom + 24),
-            children: <Widget>[
+            // Glass is painted where it scrolls to (see
+            // ScrollRepaintBoundary).
+            addRepaintBoundaries: false,
+            children: ScrollRepaintBoundary.wrap(<Widget>[
               const SizedBox(
                 height: 380,
                 child: Stack(
@@ -501,7 +505,7 @@ class _PlacePageState extends State<_PlacePage> {
                   ],
                 ),
               ),
-            ],
+            ]),
           );
         },
       ),

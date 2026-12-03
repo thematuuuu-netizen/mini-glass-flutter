@@ -119,6 +119,8 @@ void main() {
         '$name page, $frames scroll frames: glass painted at its new place '
         '$repainted of $shown',
       );
+      expect(frames, greaterThan(0));
+      expect(repainted, shown, reason: report.last);
     });
   }
 }

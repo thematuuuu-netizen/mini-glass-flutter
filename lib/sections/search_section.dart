@@ -6,6 +6,7 @@ import '../gradient/gradient.dart';
 import '../settings/app_settings.dart';
 import '../shell.dart';
 import '../widgets/art.dart';
+import '../widgets/scroll_repaint.dart';
 
 /// A widget of the kit, and the section that shows it.
 class _Entry {
@@ -74,7 +75,10 @@ class SearchSection extends StatelessWidget {
                 pad.right + 20,
                 pad.bottom + 20,
               ),
-              children: <Widget>[
+              // Glass is painted where it scrolls to (see
+              // ScrollRepaintBoundary).
+              addRepaintBoundaries: false,
+              children: ScrollRepaintBoundary.wrap(<Widget>[
                 const Text(
                   'Search',
                   style: TextStyle(
@@ -119,7 +123,7 @@ class SearchSection extends StatelessWidget {
                       ),
                     ),
                   ),
-              ],
+              ]),
             );
           },
         ),

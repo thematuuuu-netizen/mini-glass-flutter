@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
@@ -18,6 +19,41 @@ void main() {
   };
 
   final List<String> found = <String>[];
+  var fonts = 'test font';
+  // The square test font is about twice as wide as the phone's. The app's
+  // text is CupertinoSystemText / Display, which Android draws in Roboto:
+  // measure with the Roboto that ships in the Flutter SDK.
+  setUpAll(() async {
+    final String? root = Platform.environment['FLUTTER_ROOT'];
+    final Directory dir = Directory(
+      '${root ?? ''}/bin/cache/artifacts/material_fonts',
+    );
+    if (root == null || !dir.existsSync()) {
+      return;
+    }
+    final List<File> roboto = dir
+        .listSync()
+        .whereType<File>()
+        .where((File f) => RegExp(r'/Roboto-\w+\.ttf$').hasMatch(f.path))
+        .toList();
+    if (roboto.isEmpty) {
+      return;
+    }
+    for (final String family in <String>[
+      'CupertinoSystemText',
+      'CupertinoSystemDisplay',
+      'Roboto',
+    ]) {
+      final FontLoader loader = FontLoader(family);
+      for (final File f in roboto) {
+        loader.addFont(
+          Future<ByteData>.value(ByteData.sublistView(f.readAsBytesSync())),
+        );
+      }
+      await loader.load();
+    }
+    fonts = 'Roboto (${roboto.length} files)';
+  });
   tearDownAll(() {
     File('layout.txt').writeAsStringSync(
       found.isEmpty ? 'no overflow\n' : '${found.join('\n')}\n',
@@ -38,17 +74,23 @@ void main() {
       final List<String> errors = <String>[];
       final FlutterExceptionHandler? previous = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
-        final String text = details.toString();
+        final String text = TextTreeRenderer(
+          wrapWidth: 4000,
+          wrapWidthProperties: 4000,
+        ).render(details.toDiagnosticsNode(style: DiagnosticsTreeStyle.error));
         final String what = details.exceptionAsString().split('\n').first;
         final String source = RegExp(r'lib/[\w/]+\.dart:\d+')
                 .firstMatch(text)
                 ?.group(0) ??
             '?';
-        final String creator = RegExp(r'creator: ([^\n]+)')
-                .firstMatch(text)
-                ?.group(1)
-                ?.trim() ??
-            '';
+        final String creator = (RegExp(r'creator: ([^\n]+)')
+                    .firstMatch(text)
+                    ?.group(1) ??
+                '')
+            .split(' \u2190 ')
+            .where((String w) => !w.startsWith('_') || w.length > 12)
+            .take(14)
+            .join('<');
         final String line = '$where: $what @ $source  [$creator]';
         if (!errors.contains(line)) {
           errors.add(line);

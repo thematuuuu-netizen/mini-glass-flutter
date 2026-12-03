@@ -56,7 +56,8 @@ void main() {
   });
   tearDownAll(() {
     File('layout.txt').writeAsStringSync(
-      found.isEmpty ? 'no overflow\n' : '${found.join('\n')}\n',
+      'measured with $fonts\n'
+      '${found.isEmpty ? 'no overflow' : found.join('\n')}\n',
     );
   });
 

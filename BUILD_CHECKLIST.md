@@ -139,11 +139,15 @@
 Fix only these; same rules (kit only, no restyling, no cuts).
 
 - [ ] **F1.1** Orientation: portrait AND landscape, follows the device. Settings → Orientation defaults to **Portrait**, and *Rotate with the device* is on by default. The landscape lock is removed (`lib/settings/orientation.dart`).
-- [ ] **F1.2** Portrait layout: `Columns` stacks below 640pt, and `Stage` grows to fit stacked content. The fixed-width Controls rows adapt. Landscape is unchanged.
-- [ ] **F1.3** Verify: `test/layout_test.dart` lays out every section and the search tab, scrolled to the end, at the POCO's portrait and landscape sizes, with no overflow. Then analyze clean and CI green. On the phone: rotate portrait → landscape → portrait.
+- [ ] **F1.2** Portrait layout: `Columns` stacks below 640pt, and `Stage` grows to fit stacked content. The fixed-width Controls rows adapt; the compare labels, the long Tab Bar pill and the Settings preview slider may wrap or shrink; the glass groups wrap onto two lines. Every change applies only below 640pt, so landscape is unchanged.
+- [ ] **F1.3** Verify: `test/layout_test.dart` lays out every section and the search tab, scrolled to the end, at the POCO's portrait and landscape sizes, with no overflow. Text is measured in Roboto (from the Flutter SDK, as Android draws the app's text), not the test font, which is twice as wide; CI lists each overflow in a `layout` notice. Then analyze clean and CI green. On the phone: rotate portrait → landscape → portrait.
 - [ ] **F2** Info (i) alert dismiss matches the kit's showcase.
 - [ ] **F3** Scrolling: glass stays with its content, with no sliding over text and no sinking into photos.
-- [ ] **F4** Performance: diagnose and optimize to the showcase's smoothness without cutting anything.
+- [ ] **F4** Performance: diagnose and optimize to the showcase's smoothness without cutting anything. Measured by `test/perf_test.dart` (CI `perf` notice), at rest after visiting every tab.
+  - [x] **F4.1** Diagnosis. The showcase draws no frames at rest; our gradients move, so frames are drawn all the time (60/s), and the kit's glass and `GlassBrightness` read the backdrop after drawn frames (every 50ms / 250ms each). Before: **1800 backdrop samples/s**; **81 glass reading a backdrop, 70 of them on hidden tabs** (the scaffold keeps visited tabs mounted, offstage, and the kit's sampler does not look at that); **0 of 11** visible Glass-page glass reading their own page (the kit picks the most recently mounted backdrop under the glass, hidden or not). No widget rebuilds per frame (the gradient only repaints, behind a `RepaintBoundary`).
+  - [ ] **F4.2** Hidden tabs dormant (`lib/widgets/dormant.dart`, around every tab page in `lib/shell.dart`): while a tab is hidden its page maps to one point off screen, so its glass reads nothing and the shown page reads its own backdrop. State, scroll and look are unchanged. Verify: perf notice shows 0 hidden glass reading and 11 of 11 own page.
+  - [ ] **F4.3** Gradient: shaders made once per palette (unit size, moved by the canvas each frame), not per frame. Same gradients.
+  - [ ] **F4.4** Release APK (`mini-glass-release-apk`) built by CI after the debug one, to judge speed on the phone as the kit's README asks (debug builds are much slower).
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

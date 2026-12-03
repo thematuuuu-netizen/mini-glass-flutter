@@ -17,6 +17,7 @@ import 'sections/settings_section.dart';
 import 'sections/sheets_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
+import 'widgets/dormant.dart';
 import 'widgets/now_playing.dart';
 
 /// The tabs' places, for pages that switch tabs.
@@ -82,56 +83,56 @@ class _ShellState extends State<Shell> {
         const GlassTab(
           icon: CupertinoIcons.circle_grid_hex_fill,
           label: 'Glass',
-          page: GlassSection(),
+          page: Dormant(child: GlassSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.capsule_fill,
           label: 'Buttons',
-          page: ButtonsSection(),
+          page: Dormant(child: ButtonsSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.slider_horizontal_3,
           label: 'Controls',
-          page: ControlsSection(),
+          page: Dormant(child: ControlsSection()),
         ),
         GlassTab(
           icon: CupertinoIcons.rectangle_split_3x1,
           selectedIcon: CupertinoIcons.rectangle_split_3x1_fill,
           label: 'Tab Bar',
           badge: badge('New'),
-          page: const TabBarSection(),
+          page: const Dormant(child: TabBarSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.macwindow,
           label: 'Bars',
-          page: BarsSection(),
+          page: Dormant(child: BarsSection()),
         ),
         GlassTab(
           icon: CupertinoIcons.ellipsis_circle_fill,
           label: 'Menus',
           badge: badge('3'),
-          page: const MenusSection(),
+          page: const Dormant(child: MenusSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.calendar,
           label: 'Date',
-          page: DateSection(),
+          page: Dormant(child: DateSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.rectangle_stack_fill,
           label: 'Sheets',
-          page: SheetsSection(),
+          page: Dormant(child: SheetsSection()),
         ),
         const GlassTab(
           icon: CupertinoIcons.gear_alt,
           selectedIcon: CupertinoIcons.gear_alt_fill,
           label: 'Settings',
-          page: SettingsSection(),
+          page: Dormant(child: SettingsSection()),
         ),
         GlassTab.search(
           controller: _search,
           placeholder: 'Widgets, sections',
-          page: SearchSection(query: _search),
+          page: Dormant(child: SearchSection(query: _search)),
         ),
       ],
       ),

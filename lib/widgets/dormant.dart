@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:liquidum/liquidum.dart';
 
+import 'tab_scope.dart';
+
 /// A tab's page that exists only while its tab is shown: culling, as games
 /// cull what is out of view.
 ///
@@ -29,7 +31,7 @@ class Dormant extends StatelessWidget {
     // The scaffold's selected tab (not the tickers: they also stop while a
     // page pushed over the whole app covers it, and the page must stay for
     // the bars' morph back).
-    final GlassTabController tabs = GlassTabScaffold.of(context);
+    final GlassTabController tabs = TabScope.of(context);
     return ListenableBuilder(
       listenable: tabs,
       builder: (BuildContext context, Widget? child) =>

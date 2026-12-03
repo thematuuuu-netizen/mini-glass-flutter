@@ -5,6 +5,7 @@ import 'package:liquidum/liquidum.dart';
 import '../shell.dart';
 import '../widgets/art.dart';
 import '../widgets/scroll_repaint.dart';
+import '../widgets/tab_scope.dart';
 
 /// A widget of the kit, and the section that shows it.
 class _Entry {
@@ -96,7 +97,7 @@ class SearchSection extends StatelessWidget {
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () =>
-                              GlassTabScaffold.of(context).index = e.tab,
+                              TabScope.of(context).index = e.tab,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 18,

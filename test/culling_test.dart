@@ -12,6 +12,7 @@ import 'package:mini_glass/sections/search_section.dart';
 import 'package:mini_glass/sections/settings_section.dart';
 import 'package:mini_glass/sections/sheets_section.dart';
 import 'package:mini_glass/sections/tab_bar_section.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
 
@@ -44,7 +45,7 @@ void main() {
 
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
-    final GlassTabController tabs = GlassTabScaffold.of(
+    final GlassTabController tabs = TabScope.of(
       tester.element(find.byType(GlassSection)),
     );
     for (var i = 0; i < sections.length; i++) {

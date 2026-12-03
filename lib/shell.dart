@@ -20,6 +20,8 @@ import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
 import 'widgets/dormant.dart';
 import 'widgets/now_playing.dart';
+import 'widgets/tab_scope.dart';
+import 'widgets/two_row_tab_scaffold.dart';
 
 /// The tabs' places, for pages that switch tabs.
 abstract final class Tabs {
@@ -60,84 +62,157 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
     String? badge(String text) => s.badges ? text : null;
-    final Widget scaffold = GlassTabBarDebug(
-      options: GlassTabBarDebugOptions(optics: s.optics),
-      child: GlassTabScaffold(
+    final List<_Section> sections = <_Section>[
+      const _Section(
+        icon: CupertinoIcons.circle_grid_hex_fill,
+        label: 'Glass',
+        page: Dormant(tab: Tabs.glass, child: GlassSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.capsule_fill,
+        label: 'Buttons',
+        page: Dormant(tab: Tabs.buttons, child: ButtonsSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.slider_horizontal_3,
+        label: 'Controls',
+        page: Dormant(tab: Tabs.controls, child: ControlsSection()),
+      ),
+      _Section(
+        icon: CupertinoIcons.rectangle_split_3x1,
+        selectedIcon: CupertinoIcons.rectangle_split_3x1_fill,
+        label: 'Tab Bar',
+        badge: badge('New'),
+        page: const Dormant(tab: Tabs.tabBar, child: TabBarSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.macwindow,
+        label: 'Bars',
+        page: Dormant(tab: Tabs.bars, child: BarsSection()),
+      ),
+      _Section(
+        icon: CupertinoIcons.ellipsis_circle_fill,
+        label: 'Menus',
+        badge: badge('3'),
+        page: const Dormant(tab: Tabs.menus, child: MenusSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.calendar,
+        label: 'Date',
+        page: Dormant(tab: Tabs.date, child: DateSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.rectangle_stack_fill,
+        label: 'Sheets',
+        page: Dormant(tab: Tabs.sheets, child: SheetsSection()),
+      ),
+      const _Section(
+        icon: CupertinoIcons.gear_alt,
+        selectedIcon: CupertinoIcons.gear_alt_fill,
+        label: 'Settings',
+        page: Dormant(tab: Tabs.settings, child: SettingsSection()),
+      ),
+    ];
+    final Widget searchPage = Dormant(
+      tab: Tabs.search,
+      child: SearchSection(query: _search),
+    );
+    final TextStyle? labelStyle = s.boldLabels
+        ? const TextStyle(fontWeight: FontWeight.w700)
+        : null;
+    final Widget? accessory = s.accessory ? const NowPlaying() : null;
+
+    // Landscape: the kit's scaffold, every tab in its one bar, as the kit
+    // shows it. Portrait: nine tabs do not fit one row of a phone's width
+    // (the labels run together), and the kit has no two-row bar: the tabs
+    // go in two rows of the kit's bar (`TwoRowTabScaffold`), the badges as
+    // dots.
+    final bool portrait =
+        MediaQuery.orientationOf(context) == Orientation.portrait;
+    final Widget host = portrait
+        ? TwoRowTabScaffold(
+            controller: _tabs,
+            topRow: 5,
+            items: <GlassTabItem>[
+              for (final _Section t in sections)
+                GlassTabItem(
+                  icon: Icon(t.icon),
+                  selectedIcon: t.selectedIcon == null
+                      ? null
+                      : Icon(t.selectedIcon),
+                  label: t.label,
+                ),
+            ],
+            pages: <Widget>[
+              for (final _Section t in sections) t.page,
+              searchPage,
+            ],
+            dots: <int>{
+              for (var i = 0; i < sections.length; i++)
+                if (sections[i].badge != null) i,
+            },
+            searchController: _search,
+            searchPlaceholder: 'Widgets, sections',
+            selectedColor: s.selectedColor,
+            unselectedColor: s.unselectedColor,
+            badgeColor: s.badgeColor,
+            glassColor: s.glassColor,
+            indicatorColor: s.indicatorColor,
+            lensColor: s.lensColor,
+            brightness: s.barBrightness,
+            adaptive: s.barAdaptive,
+            accessory: accessory,
+            minimizeOnScroll: s.minimizeOnScroll,
+            reduceTransparency: s.reduceTransparency,
+            backgroundColor: s.pageBackground,
+            barMargin: s.barMargin,
+            barPadding: s.barPadding,
+            labelStyle: labelStyle,
+          )
+        : GlassTabScaffold(
+            controller: _tabs,
+            selectedColor: s.selectedColor,
+            unselectedColor: s.unselectedColor,
+            badgeColor: s.badgeColor,
+            glassColor: s.glassColor,
+            indicatorColor: s.indicatorColor,
+            lensColor: s.lensColor,
+            brightness: s.barBrightness,
+            adaptive: s.barAdaptive,
+            accessory: accessory,
+            minimizeOnScroll: s.minimizeOnScroll,
+            reduceTransparency: s.reduceTransparency,
+            // Clear over the gradient layer below; the kit's default
+            // without it.
+            backgroundColor: s.pageBackground,
+            barMargin: s.barMargin == null
+                ? null
+                : EdgeInsets.all(s.barMargin!),
+            barPadding: s.barPadding == null
+                ? null
+                : EdgeInsets.all(s.barPadding!),
+            labelStyle: labelStyle,
+            tabs: <GlassTab>[
+              for (final _Section t in sections)
+                GlassTab(
+                  icon: t.icon,
+                  selectedIcon: t.selectedIcon,
+                  label: t.label,
+                  badge: t.badge,
+                  page: t.page,
+                ),
+              GlassTab.search(
+                controller: _search,
+                placeholder: 'Widgets, sections',
+                page: searchPage,
+              ),
+            ],
+          );
+    final Widget scaffold = TabScope(
       controller: _tabs,
-      selectedColor: s.selectedColor,
-      unselectedColor: s.unselectedColor,
-      badgeColor: s.badgeColor,
-      glassColor: s.glassColor,
-      indicatorColor: s.indicatorColor,
-      lensColor: s.lensColor,
-      brightness: s.barBrightness,
-      adaptive: s.barAdaptive,
-      accessory: s.accessory ? const NowPlaying() : null,
-      minimizeOnScroll: s.minimizeOnScroll,
-      reduceTransparency: s.reduceTransparency,
-      // Clear over the gradient layer below; the kit's default without it.
-      backgroundColor: s.pageBackground,
-      barMargin: s.barMargin == null ? null : EdgeInsets.all(s.barMargin!),
-      barPadding: s.barPadding == null ? null : EdgeInsets.all(s.barPadding!),
-      labelStyle: s.boldLabels
-          ? const TextStyle(fontWeight: FontWeight.w700)
-          : null,
-      tabs: <GlassTab>[
-        const GlassTab(
-          icon: CupertinoIcons.circle_grid_hex_fill,
-          label: 'Glass',
-          page: Dormant(tab: Tabs.glass, child: GlassSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.capsule_fill,
-          label: 'Buttons',
-          page: Dormant(tab: Tabs.buttons, child: ButtonsSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.slider_horizontal_3,
-          label: 'Controls',
-          page: Dormant(tab: Tabs.controls, child: ControlsSection()),
-        ),
-        GlassTab(
-          icon: CupertinoIcons.rectangle_split_3x1,
-          selectedIcon: CupertinoIcons.rectangle_split_3x1_fill,
-          label: 'Tab Bar',
-          badge: badge('New'),
-          page: const Dormant(tab: Tabs.tabBar, child: TabBarSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.macwindow,
-          label: 'Bars',
-          page: Dormant(tab: Tabs.bars, child: BarsSection()),
-        ),
-        GlassTab(
-          icon: CupertinoIcons.ellipsis_circle_fill,
-          label: 'Menus',
-          badge: badge('3'),
-          page: const Dormant(tab: Tabs.menus, child: MenusSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.calendar,
-          label: 'Date',
-          page: Dormant(tab: Tabs.date, child: DateSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.rectangle_stack_fill,
-          label: 'Sheets',
-          page: Dormant(tab: Tabs.sheets, child: SheetsSection()),
-        ),
-        const GlassTab(
-          icon: CupertinoIcons.gear_alt,
-          selectedIcon: CupertinoIcons.gear_alt_fill,
-          label: 'Settings',
-          page: Dormant(tab: Tabs.settings, child: SettingsSection()),
-        ),
-        GlassTab.search(
-          controller: _search,
-          placeholder: 'Widgets, sections',
-          page: Dormant(tab: Tabs.search, child: SearchSection(query: _search)),
-        ),
-      ],
+      child: GlassTabBarDebug(
+        options: GlassTabBarDebugOptions(optics: s.optics),
+        child: host,
       ),
     );
     // The gradient: one background layer under everything (pages, glass,
@@ -155,4 +230,22 @@ class _ShellState extends State<Shell> {
       ],
     );
   }
+}
+
+/// One section's tab: as a kit `GlassTab` (landscape) or `GlassTabItem`
+/// (portrait).
+class _Section {
+  const _Section({
+    required this.icon,
+    this.selectedIcon,
+    required this.label,
+    this.badge,
+    required this.page,
+  });
+
+  final IconData icon;
+  final IconData? selectedIcon;
+  final String label;
+  final String? badge;
+  final Widget page;
 }

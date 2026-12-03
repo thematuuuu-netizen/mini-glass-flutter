@@ -6,6 +6,7 @@ import '../settings/app_settings.dart';
 import '../shell.dart';
 import '../widgets/art.dart';
 import '../widgets/section_page.dart';
+import '../widgets/tab_scope.dart';
 
 /// Part 2 — the material: `Glass` (regular, clear, tinted, dark; capsules
 /// and continuous corners; 30 to 400pt; interactive; visible) and
@@ -402,7 +403,7 @@ class _TunedDescription extends StatelessWidget {
         GlassButton(
           label: 'Settings',
           icon: CupertinoIcons.slider_horizontal_3,
-          onPressed: () => GlassTabScaffold.of(context).index = Tabs.settings,
+          onPressed: () => TabScope.of(context).index = Tabs.settings,
         ),
       ],
     );

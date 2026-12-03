@@ -13,6 +13,7 @@ import 'package:liquidum/src/glass_backdrop.dart' show glassBackdropUnder;
 import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
 
@@ -35,7 +36,7 @@ void main() {
 
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
-    final GlassTabController tabs = GlassTabScaffold.of(
+    final GlassTabController tabs = TabScope.of(
       tester.element(find.byType(GlassSection)),
     );
     for (var i = 1; i <= 9; i++) {

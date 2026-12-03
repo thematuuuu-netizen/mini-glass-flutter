@@ -7,6 +7,7 @@ import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/sections/search_section.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
 
@@ -38,7 +39,7 @@ void main() {
 
       await tester.pumpWidget(const MiniGlassApp());
       await tester.pump();
-      GlassTabScaffold.of(tester.element(find.byType(GlassSection))).index =
+      TabScope.of(tester.element(find.byType(GlassSection))).index =
           tab;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

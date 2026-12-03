@@ -5,6 +5,8 @@ import 'package:mini_glass/app.dart';
 import 'package:mini_glass/gradient/gradient.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
+import 'package:mini_glass/widgets/two_row_tab_scaffold.dart';
 
 import 'roboto.dart';
 
@@ -26,7 +28,7 @@ void main() {
 
     await tester.pumpWidget(MiniGlassApp(settings: settings));
     await tester.pump();
-    final GlassTabController tabs = GlassTabScaffold.of(
+    final GlassTabController tabs = TabScope.of(
       tester.element(find.byType(GlassSection)),
     );
     for (var i = 0; i <= 9; i++) {
@@ -44,6 +46,11 @@ void main() {
         find.ancestor(of: gradients, matching: find.byType(GlassTabScaffold)),
         findsNothing,
         reason: 'tab $i: the gradient is inside the scaffold',
+      );
+      expect(
+        find.ancestor(of: gradients, matching: find.byType(TwoRowTabScaffold)),
+        findsNothing,
+        reason: 'tab $i: the gradient is inside the two-row host',
       );
     }
 

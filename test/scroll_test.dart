@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/sections/search_section.dart';

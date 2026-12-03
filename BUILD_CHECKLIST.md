@@ -9,7 +9,7 @@
 - The reference for every part is the **liquidum** kit (`mohamedalsamrai/liquidum`) and its README/showcase — build exactly as the repo instructs. The skill file `liquidum-glass` (in Muse's custom skills) holds the fine details; the repo's README is the authority.
 - **Do NOT delete this file in the rebuild.** Keep it in the repo and update it in the same commits as the code.
 
-**Target:** Android, arm64-v8a only (POCO X6 Pro). Landscape-locked. Flutter 3.50.1 / JDK 17 (CI workflow `.github/workflows/flutter-apk.yml`). `flutter analyze` must stay at 0 errors. Do NOT break the CI workflow. Do NOT move/delete the `.b64` binary files or `tools/decode-binaries.sh`. Do NOT put any new binary file under `android/app/src/main/res/`.
+**Target:** Android, arm64-v8a only (POCO X6 Pro). Portrait and landscape (portrait by default; was landscape-locked until fix F1). Flutter 3.50.1 / JDK 17 (CI workflow `.github/workflows/flutter-apk.yml`). `flutter analyze` must stay at 0 errors. Do NOT break the CI workflow. Do NOT move/delete the `.b64` binary files or `tools/decode-binaries.sh`. Do NOT put any new binary file under `android/app/src/main/res/`.
 
 **Standing rules (from the mini-glass build — do not repeat these mistakes):**
 - Do NOT force the selected segment's text to white. The kit adapts the label color; forcing white makes it invisible on a light pill.
@@ -133,6 +133,17 @@
 - [ ] **11.5** Update this file: every part above is `[x]`. If any part is still `[ ]`, the work is NOT done — say so plainly and name the unchecked part.
 
 ---
+
+## Fix pass (after the phone test of the debug APK)
+
+Fix only these; same rules (kit only, no restyling, no cuts).
+
+- [ ] **F1.1** Orientation: portrait AND landscape, follows the device. Settings → Orientation defaults to **Portrait**, and *Rotate with the device* is on by default. The landscape lock is removed (`lib/settings/orientation.dart`).
+- [ ] **F1.2** Portrait layout: `Columns` stacks below 640pt, and `Stage` grows to fit stacked content. The fixed-width Controls rows adapt. Landscape is unchanged.
+- [ ] **F1.3** Verify: `test/layout_test.dart` lays out every section and the search tab, scrolled to the end, at the POCO's portrait and landscape sizes, with no overflow. Then analyze clean and CI green. On the phone: rotate portrait → landscape → portrait.
+- [ ] **F2** Info (i) alert dismiss matches the kit's showcase.
+- [ ] **F3** Scrolling: glass stays with its content, with no sliding over text and no sinking into photos.
+- [ ] **F4** Performance: diagnose and optimize to the showcase's smoothness without cutting anything.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

@@ -125,6 +125,21 @@ class SettingsSection extends StatelessWidget {
                       },
                       onChanged: (int v) => s.appearance = _brightnessOf(v),
                     ),
+                    _Choice<AppOrientation>(
+                      label: 'Orientation',
+                      value: s.orientation,
+                      options: const <AppOrientation, String>{
+                        AppOrientation.portrait: 'Portrait',
+                        AppOrientation.landscape: 'Landscape',
+                      },
+                      onChanged: (AppOrientation v) => s.orientation = v,
+                    ),
+                    _Toggle(
+                      label: 'Rotate with the device',
+                      detail: 'follows the phone; off locks the orientation',
+                      value: s.rotateWithDevice,
+                      onChanged: (bool v) => s.rotateWithDevice = v,
+                    ),
                     _Toggle(
                       label: 'Reduce Transparency',
                       detail: 'passed to the kit as reduceTransparency',

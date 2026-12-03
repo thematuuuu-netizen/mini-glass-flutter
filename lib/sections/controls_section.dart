@@ -1,4 +1,6 @@
 // ignore: deprecated_member_use
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
@@ -53,7 +55,10 @@ class _ControlsSectionState extends State<ControlsSection> {
       children: <Widget>[
         const Caption('Segmented control · selection glassy at rest'),
         SizedBox(
-          height: 320,
+          // Taller in portrait, where the views stack.
+          height: MediaQuery.sizeOf(context).width < Columns.sideBySide
+              ? 440
+              : 320,
           child: Stack(
             children: <Widget>[
               Positioned.fill(child: Photo(_photos[_segment]!, radius: 28)),
@@ -425,25 +430,17 @@ class _ProjectState extends State<_Project> {
   @override
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    const Widget chips = Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: <Widget>[
-        const Expanded(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              Glass(child: Pill('Mini Glass', icon: CupertinoIcons.folder_fill)),
-              Glass(child: Pill('12 widgets', icon: CupertinoIcons.square_grid_2x2_fill)),
-              Glass(child: Pill('Landscape', icon: CupertinoIcons.device_phone_landscape)),
-              Glass(child: Pill('Android', icon: CupertinoIcons.hammer_fill)),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 380,
-          child: Panel(
+        Glass(child: Pill('Mini Glass', icon: CupertinoIcons.folder_fill)),
+        Glass(child: Pill('12 widgets', icon: CupertinoIcons.square_grid_2x2_fill)),
+        Glass(child: Pill('Landscape', icon: CupertinoIcons.device_phone_landscape)),
+        Glass(child: Pill('Android', icon: CupertinoIcons.hammer_fill)),
+      ],
+    );
+    final Widget panel = Panel(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,8 +468,21 @@ class _ProjectState extends State<_Project> {
                 ),
               ],
             ),
-          ),
-        ),
+    );
+    // Side by side where there is the room (landscape); the chips above
+    // the panel in portrait.
+    if (MediaQuery.sizeOf(context).width < Columns.sideBySide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[chips, const SizedBox(height: 12), panel],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        const Expanded(child: chips),
+        const SizedBox(width: 16),
+        SizedBox(width: 380, child: panel),
       ],
     );
   }

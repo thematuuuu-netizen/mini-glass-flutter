@@ -18,6 +18,10 @@ enum SegmentSelection {
   kit,
 }
 
+/// The orientation the app opens in, and keeps when it doesn't rotate with
+/// the device.
+enum AppOrientation { portrait, landscape }
+
 /// Everything the Settings section changes, live. Every section reads it,
 /// so a change shows at once everywhere.
 class AppSettings extends ChangeNotifier {
@@ -67,6 +71,19 @@ class AppSettings extends ChangeNotifier {
   /// appearance); null follows the system.
   Brightness? get appearance => _appearance;
   set appearance(Brightness? v) => _set(() => _appearance = v);
+
+  AppOrientation _orientation = AppOrientation.portrait;
+
+  /// The orientation the app opens in (portrait by default).
+  AppOrientation get orientation => _orientation;
+  set orientation(AppOrientation v) => _set(() => _orientation = v);
+
+  bool _rotateWithDevice = true;
+
+  /// Whether the app turns with the phone (portrait and landscape), as the
+  /// system's auto-rotate allows; off locks it to [orientation].
+  bool get rotateWithDevice => _rotateWithDevice;
+  set rotateWithDevice(bool v) => _set(() => _rotateWithDevice = v);
 
   bool _rtl = false;
   bool get rtl => _rtl;
@@ -250,6 +267,8 @@ class AppSettings extends ChangeNotifier {
     _palette = GradientPalette.ember;
     _speed = 1;
     _appearance = null;
+    _orientation = AppOrientation.portrait;
+    _rotateWithDevice = true;
     _rtl = false;
     _reduceMotion = false;
     _increaseContrast = false;
@@ -289,6 +308,8 @@ class AppSettings extends ChangeNotifier {
     'palette': _palette.name,
     'speed': _speed,
     'appearance': _appearance?.name,
+    'orientation': _orientation.name,
+    'rotateWithDevice': _rotateWithDevice,
     'rtl': _rtl,
     'reduceMotion': _reduceMotion,
     'increaseContrast': _increaseContrast,
@@ -353,6 +374,10 @@ class AppSettings extends ChangeNotifier {
       _palette = GradientPalette.named(pick<String?>('palette', _palette.name));
       _speed = number('speed', _speed) ?? _speed;
       _appearance = named(Brightness.values, 'appearance', _appearance);
+      _orientation =
+          named(AppOrientation.values, 'orientation', _orientation) ??
+          _orientation;
+      _rotateWithDevice = pick('rotateWithDevice', _rotateWithDevice);
       _rtl = pick('rtl', _rtl);
       _reduceMotion = pick('reduceMotion', _reduceMotion);
       _increaseContrast = pick('increaseContrast', _increaseContrast);

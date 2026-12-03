@@ -63,6 +63,9 @@ class SectionPage extends StatelessWidget {
 /// Rich content for glass to float over: a [photo] filling the stage, with
 /// [child] laid over it. The glass is a sibling painted after the photo,
 /// never inside its clip (the kit: paint glass after what it floats over).
+///
+/// [height] is the stage's height when [child] fits in it (landscape); a
+/// taller child (stacked in portrait) makes the stage grow to hold it.
 class Stage extends StatelessWidget {
   const Stage({
     super.key,
@@ -81,17 +84,13 @@ class Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: Stack(
+        alignment: alignment,
         children: <Widget>[
           Positioned.fill(child: Photo(photo, radius: 28)),
-          Positioned.fill(
-            child: Padding(
-              padding: padding,
-              child: Align(alignment: alignment, child: child),
-            ),
-          ),
+          Padding(padding: padding, child: child),
         ],
       ),
     );
@@ -136,23 +135,42 @@ class Panel extends StatelessWidget {
   }
 }
 
-/// Two widgets side by side (landscape has the width).
+/// Two widgets side by side when there is the width (landscape), one
+/// above the other when there isn't (portrait).
 class Columns extends StatelessWidget {
   const Columns({super.key, required this.children, this.gap = 16});
+
+  /// Narrower than this, the children stack.
+  static const double sideBySide = 640;
 
   final List<Widget> children;
   final double gap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (var i = 0; i < children.length; i++) ...<Widget>[
-          if (i > 0) SizedBox(width: gap),
-          Expanded(child: children[i]),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth < sideBySide) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (var i = 0; i < children.length; i++) ...<Widget>[
+                if (i > 0) SizedBox(height: gap),
+                children[i],
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (var i = 0; i < children.length; i++) ...<Widget>[
+              if (i > 0) SizedBox(width: gap),
+              Expanded(child: children[i]),
+            ],
+          ],
+        );
+      },
     );
   }
 }

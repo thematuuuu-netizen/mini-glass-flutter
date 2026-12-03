@@ -76,6 +76,27 @@ jobs:
           name: mini-glass-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
 
+      # The speed to judge on the phone: the kit's README asks for profile or
+      # release mode ("debug builds are much slower"). Built after the debug
+      # APK is uploaded, so that one never depends on it. Signed with the
+      # debug keys (android/app/build.gradle.kts), for sideloading.
+      - name: Build release APK (arm64-v8a)
+        run: |
+          set -o pipefail
+          flutter build apk --release --target-platform android-arm64 2>&1 | tee release.txt
+
+      - name: Report release build
+        if: failure()
+        run: |
+          [ -s release.txt ] || exit 0
+          echo "::error title=release::$(tail -n 60 release.txt | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-glass-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
       - name: Upload resolved pubspec.lock
         if: always()
         uses: actions/upload-artifact@v4

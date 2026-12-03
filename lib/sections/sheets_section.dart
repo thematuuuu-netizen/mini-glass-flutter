@@ -285,9 +285,6 @@ class _Group extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFFFFFFFF),
-                shadows: <Shadow>[
-                  Shadow(color: Color(0x99000000), blurRadius: 8),
-                ],
               ),
             ),
           ),

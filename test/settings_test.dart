@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/painting.dart';
+import 'dart:ui' show Brightness, Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/gradient/gradient.dart';

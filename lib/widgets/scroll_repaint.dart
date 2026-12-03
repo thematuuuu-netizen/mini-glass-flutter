@@ -23,21 +23,24 @@ class ScrollRepaintBoundary extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderScrollRepaintBoundary(Scrollable.maybeOf(context)?.position);
+      RenderScrollRepaintBoundary(Scrollable.maybeOf(context)?.position);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    _RenderScrollRepaintBoundary renderObject,
+    RenderScrollRepaintBoundary renderObject,
   ) {
     renderObject.position = Scrollable.maybeOf(context)?.position;
   }
 }
 
-class _RenderScrollRepaintBoundary extends RenderRepaintBoundary {
-  _RenderScrollRepaintBoundary(this._position);
+/// The render object of a [ScrollRepaintBoundary].
+class RenderScrollRepaintBoundary extends RenderRepaintBoundary {
+  RenderScrollRepaintBoundary(this._position);
 
   ScrollPosition? _position;
+
+  /// The scroll position whose moves repaint it.
   set position(ScrollPosition? value) {
     if (identical(value, _position)) {
       return;

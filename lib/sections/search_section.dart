@@ -2,8 +2,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-import '../gradient/gradient.dart';
-import '../settings/app_settings.dart';
 import '../shell.dart';
 import '../widgets/art.dart';
 import '../widgets/scroll_repaint.dart';
@@ -51,11 +49,9 @@ class SearchSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppSettings s = AppScope.of(context);
     final EdgeInsets pad = MediaQuery.paddingOf(context);
     return Stack(
       children: <Widget>[
-        Positioned.fill(child: AnimatedGradient(palette: s.palette)),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: query,
           builder: (BuildContext context, TextEditingValue value, _) {
@@ -69,6 +65,7 @@ class SearchSection extends StatelessWidget {
                   e,
             ];
             return ListView(
+              key: const PageStorageKey<String>('search'),
               padding: EdgeInsets.fromLTRB(
                 pad.left + 20,
                 pad.top + 16,

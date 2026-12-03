@@ -39,6 +39,12 @@ class SettingsSection extends StatelessWidget {
                 const Caption('Background'),
                 _Card(
                   children: <Widget>[
+                    _Toggle(
+                      label: 'Gradient',
+                      detail: 'the animated background, behind everything',
+                      value: s.gradient,
+                      onChanged: (bool v) => s.gradient = v,
+                    ),
                     _Choice<GradientPalette>(
                       label: 'Palette',
                       value: s.palette,

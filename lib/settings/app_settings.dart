@@ -57,6 +57,18 @@ class AppSettings extends ChangeNotifier {
   GradientPalette get palette => _palette;
   set palette(GradientPalette v) => _set(() => _palette = v);
 
+  bool _gradient = true;
+
+  /// Whether the animated gradient is drawn, as one background layer behind
+  /// the whole app. Off, pages take the kit's default background.
+  bool get gradient => _gradient;
+  set gradient(bool v) => _set(() => _gradient = v);
+
+  /// The color the kit's backgrounds (`GlassTabScaffold.backgroundColor`,
+  /// `GlassPage.backgroundColor`) take: clear over the gradient layer, so
+  /// the gradient shows through; the kit's default (null) without it.
+  Color? get pageBackground => _gradient ? const Color(0x00000000) : null;
+
   double _speed = 1;
 
   /// How fast the gradient drifts (1: a 60 s loop).
@@ -265,6 +277,7 @@ class AppSettings extends ChangeNotifier {
   /// Every setting back to the kit's defaults.
   void reset() => _set(() {
     _palette = GradientPalette.ember;
+    _gradient = true;
     _speed = 1;
     _appearance = null;
     _orientation = AppOrientation.portrait;
@@ -306,6 +319,7 @@ class AppSettings extends ChangeNotifier {
   /// Every setting, as plain values (saved by `SettingsStore`).
   Map<String, Object?> toMap() => <String, Object?>{
     'palette': _palette.name,
+    'gradient': _gradient,
     'speed': _speed,
     'appearance': _appearance?.name,
     'orientation': _orientation.name,
@@ -372,6 +386,7 @@ class AppSettings extends ChangeNotifier {
 
     _set(() {
       _palette = GradientPalette.named(pick<String?>('palette', _palette.name));
+      _gradient = pick('gradient', _gradient);
       _speed = number('speed', _speed) ?? _speed;
       _appearance = named(Brightness.values, 'appearance', _appearance);
       _orientation =

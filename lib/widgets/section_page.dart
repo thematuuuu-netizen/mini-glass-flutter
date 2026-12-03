@@ -2,13 +2,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-import '../gradient/gradient.dart';
 import '../settings/app_settings.dart';
 import 'art.dart';
 import 'scroll_repaint.dart';
 
 /// A section of the showcase: the kit's `GlassPage` (a navigation bar of
-/// glass, and a toolbar when given one) over the animated gradient, with
+/// glass, and a toolbar when given one) over the app's gradient layer, with
 /// [children] scrolling under the bars, as the kit's showcase pages do.
 class SectionPage extends StatelessWidget {
   const SectionPage({
@@ -37,26 +36,24 @@ class SectionPage extends StatelessWidget {
       onBack: onBack,
       actions: actions,
       toolbar: toolbar,
-      backgroundColor: s.palette.base.first,
+      // Clear, so the app's one gradient layer (behind the tab scaffold)
+      // shows through; the kit's default background when it is off.
+      backgroundColor: s.pageBackground,
       child: Builder(
         builder: (BuildContext context) {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
-          return Stack(
-            children: <Widget>[
-              Positioned.fill(child: AnimatedGradient(palette: s.palette)),
-              ListView(
-                padding: EdgeInsets.fromLTRB(
-                  pad.left + 20,
-                  pad.top + 4,
-                  pad.right + 20,
-                  pad.bottom + 24,
-                ),
-                // Glass is painted where it scrolls to (see
-                // ScrollRepaintBoundary).
-                addRepaintBoundaries: false,
-                children: ScrollRepaintBoundary.wrap(children),
-              ),
-            ],
+          return ListView(
+            key: PageStorageKey<String>(title),
+            padding: EdgeInsets.fromLTRB(
+              pad.left + 20,
+              pad.top + 4,
+              pad.right + 20,
+              pad.bottom + 24,
+            ),
+            // Glass is painted where it scrolls to (see
+            // ScrollRepaintBoundary).
+            addRepaintBoundaries: false,
+            children: ScrollRepaintBoundary.wrap(children),
           );
         },
       ),

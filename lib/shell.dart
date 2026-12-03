@@ -6,6 +6,7 @@ import 'package:liquidum/liquidum.dart';
 import 'package:liquidum/liquidum_debug.dart'
     show GlassTabBarDebug, GlassTabBarDebugOptions;
 
+import 'gradient/gradient.dart';
 import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
@@ -58,7 +59,7 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
     String? badge(String text) => s.badges ? text : null;
-    return GlassTabBarDebug(
+    final Widget scaffold = GlassTabBarDebug(
       options: GlassTabBarDebugOptions(optics: s.optics),
       child: GlassTabScaffold(
       controller: _tabs,
@@ -73,7 +74,8 @@ class _ShellState extends State<Shell> {
       accessory: s.accessory ? const NowPlaying() : null,
       minimizeOnScroll: s.minimizeOnScroll,
       reduceTransparency: s.reduceTransparency,
-      backgroundColor: s.palette.base.first,
+      // Clear over the gradient layer below; the kit's default without it.
+      backgroundColor: s.pageBackground,
       barMargin: s.barMargin == null ? null : EdgeInsets.all(s.barMargin!),
       barPadding: s.barPadding == null ? null : EdgeInsets.all(s.barPadding!),
       labelStyle: s.boldLabels
@@ -136,6 +138,20 @@ class _ShellState extends State<Shell> {
         ),
       ],
       ),
+    );
+    // The gradient: one background layer under everything (pages, glass,
+    // bars), drawn once, never inside a page or a glass's backdrop. Off
+    // (Settings), nothing is drawn there and the pages take the kit's
+    // default background.
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (s.gradient)
+          AnimatedGradient(palette: s.palette)
+        else
+          const SizedBox.shrink(),
+        scaffold,
+      ],
     );
   }
 }

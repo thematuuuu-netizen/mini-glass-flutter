@@ -57,6 +57,7 @@ jobs:
           note notice perf perf.txt 40
           note notice layout layout.txt 40
           note notice scroll scroll.txt 20
+          note notice alert alert.txt 20
           [ "${{ job.status }}" = success ] || note error test test.txt 80
           [ "${{ job.status }}" = success ] || note error build build.txt 60
           grep -A5 '^  liquidum:' pubspec.lock > liquidum.txt || true

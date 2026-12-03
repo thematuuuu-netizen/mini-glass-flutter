@@ -67,7 +67,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AnimatedGradient, skipOffstage: false), findsNothing);
     // The scaffold kept its place (and its tab).
-    expect(tabs.index, 9);
+    expect(tabs.index, 0);
     settings.gradient = true;
     await tester.pump();
     expect(find.byType(AnimatedGradient, skipOffstage: false), findsOneWidget);

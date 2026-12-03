@@ -236,6 +236,12 @@ class _GlassSectionState extends State<GlassSection> {
 }
 
 /// Regular, clear, tinted and dark glass (the kit's README and showcase).
+///
+/// The showcase's are still glass, with no action. Here they also take a
+/// finger, with the kit's own press (`interactive`, as the showcase's
+/// "Press and drag" glass): on pointer-down they swell and glow under the
+/// finger, and stretch toward a drag. No action: the showcase gives them
+/// none.
 class _Materials extends StatelessWidget {
   const _Materials();
 
@@ -246,10 +252,22 @@ class _Materials extends StatelessWidget {
       runSpacing: 10,
       alignment: WrapAlignment.center,
       children: <Widget>[
-        Glass(child: Pill('Regular')),
-        Glass(style: GlassStyle.clear, child: Pill('Clear')),
-        Glass(tint: Color(0xB3FF8D28), child: Pill('Tinted')),
-        Glass(brightness: Brightness.dark, child: Pill('Dark')),
+        Glass(interactive: true, child: Pill('Regular')),
+        Glass(
+          interactive: true,
+          style: GlassStyle.clear,
+          child: Pill('Clear'),
+        ),
+        Glass(
+          interactive: true,
+          tint: Color(0xB3FF8D28),
+          child: Pill('Tinted'),
+        ),
+        Glass(
+          interactive: true,
+          brightness: Brightness.dark,
+          child: Pill('Dark'),
+        ),
       ],
     );
   }

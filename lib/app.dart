@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'gradient/gradient.dart';
 import 'settings/app_settings.dart';
 import 'shell.dart';
+import 'widgets/activity.dart';
 
 /// The app: the settings over everything, one gradient clock for every
 /// page, and the accessibility settings applied as the kit reads them
@@ -64,7 +65,18 @@ class _Environment extends StatelessWidget {
       ),
       child: Directionality(
         textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-        child: GradientClock(speed: s.speed, child: child),
+        // The gradient moves only while the user is active (a finger down,
+        // or a scroll): at rest the app draws no frames, as the kit's
+        // showcase. Speed 0 holds it still.
+        child: Activity(
+          builder: (BuildContext context, bool active, Widget child) =>
+              GradientClock(
+                speed: s.speed > 0 ? s.speed : 1,
+                running: s.gradient && active && s.speed > 0,
+                child: child,
+              ),
+          child: child,
+        ),
       ),
     );
   }

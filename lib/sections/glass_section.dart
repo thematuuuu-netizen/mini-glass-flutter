@@ -252,7 +252,11 @@ class _GlassSectionState extends State<GlassSection> {
 /// cards beside darker ones, and a pill reads its backdrop at its place of
 /// the frame before, so a fast scroll can read the dark card next to it:
 /// the pill turns dark, and the photo is never bright enough to turn it back.
-/// The glass's colors still follow what is behind it.
+/// The glass's colors still follow what is behind it. Their labels read
+/// the backdrop the same way (`GlassBrightness`, in the showcase's
+/// `GlassLabel`) and could turn white on light glass; they take the system's
+/// appearance too, which is what the showcase's labels show over its photo
+/// (luma above 0.210: no switch).
 class _Materials extends StatelessWidget {
   const _Materials();
 
@@ -267,24 +271,24 @@ class _Materials extends StatelessWidget {
         Glass(
           interactive: true,
           brightness: system,
-          child: const Pill('Regular'),
+          child: Pill('Regular', brightness: system),
         ),
         Glass(
           interactive: true,
           brightness: system,
           style: GlassStyle.clear,
-          child: const Pill('Clear'),
+          child: Pill('Clear', brightness: system),
         ),
         Glass(
           interactive: true,
           brightness: system,
           tint: const Color(0xB3FF8D28),
-          child: const Pill('Tinted'),
+          child: Pill('Tinted', brightness: system),
         ),
-        const Glass(
+        Glass(
           interactive: true,
           brightness: Brightness.dark,
-          child: Pill('Dark'),
+          child: Pill('Dark', brightness: system),
         ),
       ],
     );

@@ -38,10 +38,21 @@ class Photo extends StatelessWidget {
 /// black on light glass and white on dark, turning with it as it adapts to
 /// what is behind it.
 class GlassLabel extends StatelessWidget {
-  const GlassLabel(this.text, {super.key, this.icon, this.wrap = false});
+  const GlassLabel(
+    this.text, {
+    super.key,
+    this.icon,
+    this.wrap = false,
+    this.brightness,
+  });
 
   final String text;
   final IconData? icon;
+
+  /// The glass's appearance, when it is set rather than read from what is
+  /// behind it (`GlassBrightness`): the text takes it at once, and reads
+  /// nothing.
+  final Brightness? brightness;
 
   /// Wraps onto more lines when the width is too narrow for one. Only where
   /// the width is bounded.
@@ -49,14 +60,23 @@ class GlassLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Brightness? fixed = brightness;
+    if (fixed != null) {
+      return _row(fixed == Brightness.dark ? 1 : 0);
+    }
     return GlassBrightness(
-      builder: (BuildContext context, double dark, Widget? child) {
-        final Color color = Color.lerp(
-          const Color(0xFF000000),
-          const Color(0xFFFFFFFF),
-          dark,
-        )!;
-        return Row(
+      builder: (BuildContext context, double dark, Widget? child) =>
+          _row(dark),
+    );
+  }
+
+  Widget _row(double dark) {
+    final Color color = Color.lerp(
+      const Color(0xFF000000),
+      const Color(0xFFFFFFFF),
+      dark,
+    )!;
+    return Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (icon != null) ...<Widget>[
@@ -66,8 +86,6 @@ class GlassLabel extends StatelessWidget {
             if (wrap) Flexible(child: _text(color)) else _text(color),
           ],
         );
-      },
-    );
   }
 
   Widget _text(Color color) => Text(
@@ -78,10 +96,19 @@ class GlassLabel extends StatelessWidget {
 
 /// A label inside a capsule of small glass.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.icon, this.wrap = false});
+  const Pill(
+    this.text, {
+    super.key,
+    this.icon,
+    this.wrap = false,
+    this.brightness,
+  });
 
   final String text;
   final IconData? icon;
+
+  /// See [GlassLabel.brightness].
+  final Brightness? brightness;
 
   /// See [GlassLabel.wrap].
   final bool wrap;
@@ -90,7 +117,12 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-      child: GlassLabel(text, icon: icon, wrap: wrap),
+      child: GlassLabel(
+        text,
+        icon: icon,
+        wrap: wrap,
+        brightness: brightness,
+      ),
     );
   }
 }

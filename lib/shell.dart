@@ -6,6 +6,7 @@ import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
 import 'sections/glass_section.dart';
+import 'sections/menus_section.dart';
 import 'sections/search_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
@@ -89,6 +90,12 @@ class _ShellState extends State<Shell> {
           icon: CupertinoIcons.macwindow,
           label: 'Bars',
           page: BarsSection(),
+        ),
+        GlassTab(
+          icon: CupertinoIcons.ellipsis_circle_fill,
+          label: 'Menus',
+          badge: badge('3'),
+          page: const MenusSection(),
         ),
         GlassTab.search(
           controller: _search,

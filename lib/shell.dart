@@ -5,6 +5,7 @@ import 'package:liquidum/liquidum.dart';
 import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
+import 'sections/date_section.dart';
 import 'sections/glass_section.dart';
 import 'sections/menus_section.dart';
 import 'sections/search_section.dart';
@@ -96,6 +97,11 @@ class _ShellState extends State<Shell> {
           label: 'Menus',
           badge: badge('3'),
           page: const MenusSection(),
+        ),
+        const GlassTab(
+          icon: CupertinoIcons.calendar,
+          label: 'Date',
+          page: DateSection(),
         ),
         GlassTab.search(
           controller: _search,

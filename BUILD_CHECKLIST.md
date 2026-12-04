@@ -338,6 +338,14 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
   - **Second cause (run 47347571772).** Still cut off: the kit lays its accessory out at the bar's width less its circles and 32pt (`tab_bar.dart`, `_accessory?.layout`), 185pt in this demo on a 375pt phone (216pt at 406pt), less than the kit playground's own row needs (about 116pt plus the 120pt title). The title may now wrap onto a second line (maxLines 2; two 15pt lines fit the kit's 48pt accessory) instead of being cut off.
   - **Verification.** Run 47348156868 (`c058a6b`): analyze no issues; 21 tests passed; `design_test` 0 defects at 406pt, 375pt, 1.2× text and with system bars ("Late Night Radio" listed as tight, not counted, since it wraps); perf unchanged (0 frames/s at rest and under a resting finger, 60 frames/s dragging, 317ms linger, no hidden-tab sampling); debug and release APKs built. `PanelTitle(title, {key, subtitle})`, its five callers updated.
 
+## Part 2 — full optimization pass (Master Prompt Part 2)
+
+Part 1's rebuilt showcase is final: nothing here changes the design, the glass, the palette or the gradient. Measure first (skill 03): there is no phone in this sandbox, so every number below is measured in CI's widget tests (debug mode, the POCO X6 Pro's 2.75 ratio). These numbers count work (frames asked for, glass draws, rebuilds, backdrop samples, decoded bytes), not milliseconds. Profile-mode timings on the phone are for the user.
+
+- [x] **P2-0** Measure before changing anything (skill 03; skill 14, Phase 1).
+  - **Added.** `test/perf_test.dart`: the photos decoded after visiting every tab (images and MB in the image cache, the decodes left to finish). `test/pages_test.dart`: the widgets rebuilt in each frame of a drag, per page (`debugOnRebuildDirtyWidget`), next to the glass draws, repaints and samples it already counted.
+  - **Verify.** CI notices `perf` and `pages`: the baseline in `docs/PERFORMANCE.md`.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

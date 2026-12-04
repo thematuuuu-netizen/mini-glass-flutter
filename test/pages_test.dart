@@ -76,6 +76,9 @@ void main() {
       }
     };
     addTearDown(() => debugOnProfilePaint = null);
+    var rebuilds = 0;
+    debugOnRebuildDirtyWidget = (Element e, bool builtOnce) => rebuilds++;
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
     var samples = 0;
     FrameSampler.debugOnSample = (_) => samples++;
     addTearDown(() => FrameSampler.debugOnSample = null);
@@ -94,8 +97,8 @@ void main() {
     ];
     final List<String> report = <String>[
       'page: glass built / on screen; labels reading the backdrop; per drag '
-          'frame: glass draws, list items repainted (holding no glass); '
-          'samples/s while dragging',
+          'frame: glass draws, list items repainted (holding no glass), '
+          'widgets rebuilt; samples/s while dragging',
     ];
     for (var tab = 0; tab < names.length; tab++) {
       tabs.index = tab;
@@ -129,6 +132,7 @@ void main() {
       glassDraws = 0;
       items = 0;
       plainItems = 0;
+      rebuilds = 0;
       samples = 0;
       const int frames = 60;
       for (var i = 0; i < frames; i++) {
@@ -138,6 +142,7 @@ void main() {
       final double draws = glassDraws / frames;
       final double repainted = items / frames;
       final double plain = plainItems / frames;
+      final double rebuilt = rebuilds / frames;
       final int sampled = samples;
       await finger.up();
       for (var i = 0; i < 120; i++) {
@@ -146,10 +151,12 @@ void main() {
       report.add(
         '${names[tab]}: $built / $shown; $labels; '
         '${draws.toStringAsFixed(1)}, ${repainted.toStringAsFixed(1)} '
-        '(${plain.toStringAsFixed(1)}); $sampled/s',
+        '(${plain.toStringAsFixed(1)}), ${rebuilt.toStringAsFixed(1)}; '
+        '$sampled/s',
       );
     }
     debugOnProfilePaint = null;
+    debugOnRebuildDirtyWidget = null;
     FrameSampler.debugOnSample = null;
     File('pages.txt').writeAsStringSync('${report.join('\n')}\n');
     // ignore: avoid_print

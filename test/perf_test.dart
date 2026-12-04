@@ -46,6 +46,14 @@ void main() {
     }
     tabs.index = 0;
     await tester.pump();
+    // Lets the photos' decodes (real, off the fake clock) finish, so the
+    // image cache holds what visiting every tab decoded.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 2)),
+    );
+    final ImageCache images = PaintingBinding.instance.imageCache;
+    final double decodedMb = images.currentSizeBytes / (1024 * 1024);
+    final int decodedImages = images.currentSize;
     // Let every spring settle (they step frame by frame).
     for (var i = 0; i < 240; i++) {
       await tester.pump(const Duration(microseconds: 16667));
@@ -159,6 +167,8 @@ void main() {
           'samples ${afterSamples.toStringAsFixed(1)}/s',
       'mounted after visiting every tab: $mountedGlass glass, '
           '$mountedWidgets widgets',
+      'photos decoded after visiting every tab: $decodedImages images, '
+          '${decodedMb.toStringAsFixed(1)} MB',
       'glass that sample a backdrop: $sampling '
           '(on hidden tabs: $hiddenSampling)',
       'visible Glass-page glass sampling its own page: '

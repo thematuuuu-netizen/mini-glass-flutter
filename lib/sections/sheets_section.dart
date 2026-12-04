@@ -2,16 +2,31 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-import '../widgets/art.dart';
+import '../design/tokens.dart';
+import '../widgets/pressable.dart';
 import '../widgets/section_page.dart';
 
-/// Part 9 — presentations: `showGlassSheet` (detents medium, large and
+/// Presentations: `showGlassSheet` (detents medium, large and
 /// `GlassSheetDetent.height`; glass below the large detent, opaque at it),
 /// `showGlassAlert` (two actions side by side, more stacked, text fields;
 /// completes with the action chosen), `showGlassActionSheet` (like an alert
 /// without a source, a popover by its source with one) and
 /// `showGlassPopover` (beside its source, sized to its content). Usage as
-/// in the kit's README and its showcase's Plan tab.
+/// in the kit's README and its showcase's Plan tab (glass buttons over the
+/// backdrop open them; their results land in a plain row).
+///
+/// ```text
+/// compact                            regular
+/// Sheets & Alerts                    Sheets & Alerts
+/// RESULT                             RESULT
+/// [(i) Open something: ...       ]   [(i) Open something: its result ...]
+/// SHEETS                             SHEETS              ALERTS
+/// (Medium + large)(Large only)       (Medium + large)    (Two actions)
+/// (240pt + large)                    (Large only) ...    (Stacked) ...
+/// ALERTS                             ACTION SHEETS       POPOVERS
+/// (Two actions)(Stacked)(Text field) (No source)         (Forecast) (Aa)
+/// ACTION SHEETS / POPOVERS           (From this button)
+/// ```
 class SheetsSection extends StatefulWidget {
   const SheetsSection({super.key});
 
@@ -140,30 +155,39 @@ class _SheetsSectionState extends State<SheetsSection> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    Widget wrap(List<Widget> children) => Wrap(
+      spacing: t.space8,
+      runSpacing: t.space12,
+      children: children,
+    );
     return SectionPage(
       title: 'Sheets & Alerts',
       children: <Widget>[
-        Stage(
-          photo: 'golden_gate',
-          height: 120,
-          child: Glass(
-            radius: 24,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: GlassLabel(
-                _result,
-                icon: CupertinoIcons.info,
-                wrap: true,
+        Block(
+          caption: 'Result',
+          plain: true,
+          child: Group(
+            children: <Widget>[
+              GroupRow(
+                leading: Icon(
+                  CupertinoIcons.info,
+                  size: t.iconRow,
+                  color: t.colors.secondaryLabel.resolveFrom(context),
+                ),
+                label: _result,
               ),
-            ),
+            ],
           ),
         ),
         Columns(
           children: <Widget>[
-            _Group(
-              photo: 'aurora',
-              caption: 'Sheets · drag between detents, down or outside to close',
-              children: <Widget>[
+            Block(
+              caption: 'Sheets',
+              footer: 'Drag between the detents; drag down or tap outside '
+                  'to close.',
+              framed: false,
+              child: wrap(<Widget>[
                 GlassButton(
                   label: 'Medium + large',
                   icon: CupertinoIcons.rectangle_stack_fill,
@@ -185,27 +209,29 @@ class _SheetsSectionState extends State<SheetsSection> {
                     GlassSheetDetent.large,
                   ], '240pt + large'),
                 ),
-              ],
+              ]),
             ),
-            _Group(
-              photo: 'neuschwanstein',
-              caption: 'Alerts · they complete with the action chosen',
-              children: <Widget>[
+            Block(
+              caption: 'Alerts',
+              footer: 'An alert completes with the action chosen.',
+              framed: false,
+              child: wrap(<Widget>[
                 GlassButton(label: 'Two actions', onPressed: _deleteAlert),
                 GlassButton(label: 'Stacked', onPressed: _stackedAlert),
                 GlassButton(label: 'Text field', onPressed: _renameAlert),
                 GlassButton(label: 'Two fields', onPressed: _signInAlert),
-              ],
+              ]),
             ),
           ],
         ),
-        const SizedBox(height: 16),
         Columns(
           children: <Widget>[
-            _Group(
-              photo: 'fjords',
-              caption: 'Action sheets · centered, or a popover by its source',
-              children: <Widget>[
+            Block(
+              caption: 'Action sheets',
+              footer: 'Without a source it rises from the bottom; from a '
+                  'button it is a popover.',
+              framed: false,
+              child: wrap(<Widget>[
                 GlassButton(
                   label: 'No source',
                   icon: CupertinoIcons.share,
@@ -219,12 +245,14 @@ class _SheetsSectionState extends State<SheetsSection> {
                     onPressed: () => _actionSheet(source: source),
                   ),
                 ),
-              ],
+              ]),
             ),
-            _Group(
-              photo: 'skye',
-              caption: 'Popovers · beside the widget they point at',
-              children: <Widget>[
+            Block(
+              caption: 'Popovers',
+              footer: 'Beside what they point at, sized to their content '
+                  'or to a size given.',
+              framed: false,
+              child: wrap(<Widget>[
                 Builder(
                   builder: (BuildContext source) => GlassButton(
                     label: 'Forecast',
@@ -239,71 +267,27 @@ class _SheetsSectionState extends State<SheetsSection> {
                   ),
                 ),
                 Builder(
-                  builder: (BuildContext source) => GlassButton(
-                    icon: CupertinoIcons.textformat,
-                    onPressed: () async {
-                      final String? size = await showGlassPopover<String>(
-                        context: source,
-                        size: const Size(220, 150),
-                        builder: (BuildContext context) => const _TextSize(),
-                      );
-                      _report('Text size: ${size ?? 'unchanged'}');
-                    },
+                  builder: (BuildContext source) => Semantics(
+                    label: 'Text Size',
+                    child: GlassButton(
+                      icon: CupertinoIcons.textformat,
+                      onPressed: () async {
+                        final String? size = await showGlassPopover<String>(
+                          context: source,
+                          size: const Size(220, 150),
+                          builder: (BuildContext context) =>
+                              const _TextSize(),
+                        );
+                        _report('Text size: ${size ?? 'unchanged'}');
+                      },
+                    ),
                   ),
                 ),
-              ],
+              ]),
             ),
           ],
         ),
       ],
-    );
-  }
-}
-
-/// A photo with a caption and a row of buttons over it.
-class _Group extends StatelessWidget {
-  const _Group({
-    required this.photo,
-    required this.caption,
-    required this.children,
-  });
-
-  final String photo;
-  final String caption;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    // The caption over its buttons, both at the photo's foot, 16pt in:
-    // 190pt, or taller when the buttons wrap onto more rows, so the
-    // caption and the buttons never cover each other.
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 190),
-      child: Stack(
-        alignment: AlignmentDirectional.bottomStart,
-        children: <Widget>[
-          Positioned.fill(child: Photo(photo, radius: 28)),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  caption,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFFFFFFF),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: children),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -328,66 +312,74 @@ class _PackingListState extends State<_PackingList> {
 
   @override
   Widget build(BuildContext context) {
-    final Color label = CupertinoColors.label.resolveFrom(context);
-    final Color secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final AppTokens t = context.tokens;
+    final Color label = t.colors.label.resolveFrom(context);
+    final Color secondary = t.colors.secondaryLabel.resolveFrom(context);
+    final TextStyle body = TextStyle(
+      fontSize: t.body,
+      fontWeight: t.regular,
+      color: label,
+    );
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      padding: EdgeInsets.all(t.space24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             'Packing List',
             style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
+              fontSize: t.title,
+              fontWeight: t.emphasis,
               color: label,
             ),
           ),
           Text(
             '${_items.values.where((bool v) => v).length} of '
             '${_items.length} packed',
-            style: TextStyle(fontSize: 17, color: secondary),
+            style: TextStyle(
+              fontSize: t.body,
+              fontWeight: t.regular,
+              color: secondary,
+            ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: t.space16),
           for (final String item in _items.keys)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _items[item] = !_items[item]!),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
+            Pressable(
+              onPressed: () => setState(() => _items[item] = !_items[item]!),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: t.target),
                 child: Row(
                   children: <Widget>[
                     Icon(
                       _items[item]!
                           ? CupertinoIcons.checkmark_circle_fill
                           : CupertinoIcons.circle,
-                      size: 26,
+                      size: t.iconCheck,
                       color: _items[item]!
                           ? CupertinoColors.systemBlue.resolveFrom(context)
                           : secondary,
+                      semanticLabel: _items[item]! ? 'Packed' : 'Not packed',
                     ),
-                    const SizedBox(width: 12),
-                    Text(item, style: TextStyle(fontSize: 17, color: label)),
+                    SizedBox(width: t.space12),
+                    Expanded(child: Text(item, style: body)),
                   ],
                 ),
               ),
             ),
-          const SizedBox(height: 12),
+          SizedBox(height: t.space12),
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  'Remind me the night before',
-                  style: TextStyle(fontSize: 17, color: label),
-                ),
+                child: Text('Remind me the night before', style: body),
               ),
+              SizedBox(width: t.space8),
               GlassSwitch(
                 value: _remind,
                 onChanged: (bool v) => setState(() => _remind = v),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: t.space24),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: GlassButton(
@@ -416,10 +408,11 @@ class _Forecast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color label = CupertinoColors.label.resolveFrom(context);
-    final Color secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final AppTokens t = context.tokens;
+    final Color label = t.colors.label.resolveFrom(context);
+    final Color secondary = t.colors.secondaryLabel.resolveFrom(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      padding: EdgeInsets.all(t.space16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,25 +420,42 @@ class _Forecast extends StatelessWidget {
           Text(
             'Troms\u00f8 this week',
             style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontSize: t.body,
+              fontWeight: t.emphasis,
               color: label,
             ),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: t.space12),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              for (final (String day, IconData icon, int t) in _days)
+              for (final (String day, IconData icon, int temp) in _days)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: EdgeInsets.symmetric(horizontal: t.space8),
                   child: Column(
                     children: <Widget>[
-                      Text(day, style: TextStyle(fontSize: 13, color: secondary)),
-                      const SizedBox(height: 8),
-                      Icon(icon, size: 22, color: label),
-                      const SizedBox(height: 8),
-                      Text('$t°', style: TextStyle(fontSize: 15, color: label)),
+                      Text(
+                        day,
+                        style: TextStyle(
+                          fontSize: t.caption,
+                          fontWeight: t.regular,
+                          color: secondary,
+                        ),
+                      ),
+                      SizedBox(height: t.space8),
+                      Icon(icon, size: t.iconBadge, color: label),
+                      SizedBox(height: t.space8),
+                      Text(
+                        '$temp°',
+                        style: TextStyle(
+                          fontSize: t.label,
+                          fontWeight: t.regular,
+                          color: label,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -463,18 +473,18 @@ class _TextSize extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color label = CupertinoColors.label.resolveFrom(context);
+    final AppTokens t = context.tokens;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(t.space16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             'Text Size',
             style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: label,
+              fontSize: t.body,
+              fontWeight: t.emphasis,
+              color: t.colors.label.resolveFrom(context),
             ),
           ),
           const Spacer(),

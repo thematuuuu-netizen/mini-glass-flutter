@@ -2,17 +2,33 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
 import '../widgets/art.dart';
-import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
 
-/// Part 7 — menus: pull-down menus (`GlassMenuItem`) that grow out of a
+/// Menus: pull-down menus (`GlassMenuItem`) that grow out of a
 /// `GlassButton` or a `GlassBarItem` with UIKit's liquid morph (icons,
 /// checkmarks, dividers, destructive items, submenus; slide a finger from
 /// the button onto a row and lift to choose it), `GlassContextMenu` (hold a
 /// photo: it lifts over the dimmed screen and its menu opens beside it) and
 /// `GlassEditMenu` (select a word). Usage as in the kit's README and its
 /// showcase (explore.dart, plan.dart, studio.dart).
+///
+/// ```text
+/// compact                           regular
+/// Menus                       (=)   Menus                            (=)
+/// PULL-DOWN MENUS                   PULL-DOWN MENUS       CHOSEN
+/// (Sort v)(...)(New v)(Share v)     (Sort v)(...)(New v)  [Sort    Name]
+/// CHOSEN                                                  [Show     All]
+/// [Sort order             Name]     CONTEXT MENUS
+/// [Show                    All]     [photo][photo][photo][photo][photo]
+/// [Last chosen         Nothing]      Lisbon Yosemite ...
+/// CONTEXT MENUS                     EDIT MENU
+/// [photo][photo][ph ->              [Select a word in this note: ...   ]
+///  Lisbon Yosemite
+/// EDIT MENU
+/// [Select a word in this note ...]
+/// ```
 class MenusSection extends StatefulWidget {
   const MenusSection({super.key});
 
@@ -23,16 +39,19 @@ class MenusSection extends StatefulWidget {
 class _MenusSectionState extends State<MenusSection> {
   String _sort = 'Name';
   String _show = 'All';
-  String _last = 'Nothing chosen yet';
+  String _last = 'Nothing yet';
   final Set<String> _saved = <String>{'lisbon'};
 
-  static const List<String> _gallery = <String>[
-    'lisbon',
-    'yosemite',
-    'neuschwanstein',
-    'wanaka',
-    'golden_gate',
+  static const List<(String, String)> _gallery = <(String, String)>[
+    ('lisbon', 'Lisbon'),
+    ('yosemite', 'Yosemite'),
+    ('neuschwanstein', 'Neuschwanstein'),
+    ('wanaka', 'Wanaka'),
+    ('golden_gate', 'Golden Gate'),
   ];
+
+  /// A gallery photo's side (liquidum's showcase photo tile, 200pt).
+  static const double _tile = 200;
   final TextEditingController _notes = TextEditingController(
     text:
         'Select a word in this note: the edit menu opens on a capsule of '
@@ -50,6 +69,7 @@ class _MenusSectionState extends State<MenusSection> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return SectionPage(
       title: 'Menus',
       actions: <GlassBarItem>[
@@ -87,17 +107,16 @@ class _MenusSectionState extends State<MenusSection> {
         ),
       ],
       children: <Widget>[
-        const Caption('Pull-down menus · from glass buttons'),
-        Stage(
-          photo: 'jellyfish',
-          height: 150,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
+        Columns(
+          children: <Widget>[
+            Block(
+              caption: 'Pull-down menus',
+              footer: 'Touch a button: its menu grows out of it. Slide onto '
+                  'a row and lift to choose it.',
+              framed: false,
+              child: Wrap(
+                spacing: t.space8,
+                runSpacing: t.space12,
                 children: <Widget>[
                   // The README's menu.
                   GlassButton(
@@ -205,95 +224,152 @@ class _MenusSectionState extends State<MenusSection> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              // Wraps onto a second line where the screen is narrow, never
-              // past its edge; a rounded rectangle (the showcase's card
-              // radius, explore.dart) so two lines keep their corners clear.
-              Glass(
-                radius: 22,
-                child: Pill(
-                  'Sort: $_sort · Show: $_show · Last: $_last',
-                  icon: CupertinoIcons.checkmark_alt,
-                  wrap: true,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const Caption('Context menus · hold a photo'),
-        // A gallery row, as a folder in a photo app: each photo at its own
-        // shape (these are square, 1000 x 1000), 200pt, cropped by
-        // BoxFit.cover only where a photo is not square, side by side and
-        // scrolled sideways; not shrunk to fit them all on the screen.
-        // Photos only: the menu and the lifted photo are drawn in the
-        // overlay, so the list moves this row instead of repainting it.
-        PlainItem(
-          child: SizedBox(
-            height: 200,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              itemCount: _gallery.length,
-              separatorBuilder: (BuildContext context, int i) =>
-                  const SizedBox(width: 12),
-              itemBuilder: (BuildContext context, int i) {
-                final String photo = _gallery[i];
-                return GlassContextMenu(
-                  items: <GlassMenuItem>[
-                    GlassMenuItem(
-                      label: _saved.contains(photo) ? 'Saved' : 'Save',
-                      icon: _saved.contains(photo)
-                          ? CupertinoIcons.heart_fill
-                          : CupertinoIcons.heart,
-                      onPressed: () => setState(
-                        () => _saved.contains(photo)
-                            ? _saved.remove(photo)
-                            : _saved.add(photo),
-                      ),
-                    ),
-                    GlassMenuItem(
-                      label: 'Share',
-                      icon: CupertinoIcons.share,
-                      onPressed: () => _chose('Share $photo'),
-                    ),
-                    GlassMenuItem(
-                      label: 'Show on Map',
-                      icon: CupertinoIcons.map,
-                      onPressed: () => _chose('Map $photo'),
-                    ),
-                    const GlassMenuItem.divider(),
-                    GlassMenuItem(
-                      label: 'Not Interested',
-                      icon: CupertinoIcons.hand_thumbsdown,
-                      destructive: true,
-                      onPressed: () => _chose('Not Interested'),
-                    ),
-                  ],
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Photo(photo, radius: 22),
-                  ),
-                );
-              },
             ),
+            Block(
+              caption: 'Chosen',
+              plain: true,
+              child: Group(
+                children: <Widget>[
+                  GroupRow(label: 'Sort order', trailing: _Value(_sort)),
+                  GroupRow(label: 'Show', trailing: _Value(_show)),
+                  GroupRow(label: 'Last chosen', trailing: _Value(_last)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        // A gallery row, as a folder in a photo app (liquidum's showcase
+        // photo tiles): square photos 200pt, a name under each, scrolled
+        // sideways to the screen's edges. Photos only: the menu and the
+        // lifted photo are drawn in the overlay, so the list moves this row
+        // instead of repainting it.
+        Block(
+          caption: 'Context menus',
+          footer: 'Hold a photo: it lifts over the dimmed screen and its '
+              'menu opens beside it.',
+          framed: false,
+          bleed: true,
+          plain: true,
+          child: Builder(
+            builder: (BuildContext context) {
+              final EdgeInsets page = PageInsets.of(context);
+              final TextScaler scaler = MediaQuery.textScalerOf(context);
+              final double names =
+                  t.space8 + (scaler.scale(t.body) + scaler.scale(t.label)) *
+                      1.3;
+              return SizedBox(
+                height: _tile + names,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.only(left: page.left, right: page.right),
+                  itemCount: _gallery.length,
+                  separatorBuilder: (BuildContext context, int i) =>
+                      SizedBox(width: t.space12),
+                  itemBuilder: (BuildContext context, int i) {
+                    final (String photo, String name) = _gallery[i];
+                    final bool saved = _saved.contains(photo);
+                    return SizedBox(
+                      width: _tile,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          SizedBox.square(
+                            dimension: _tile,
+                            child: GlassContextMenu(
+
+                              items: <GlassMenuItem>[
+                                GlassMenuItem(
+                                  label: saved ? 'Saved' : 'Save',
+                                  icon: saved
+                                      ? CupertinoIcons.heart_fill
+                                      : CupertinoIcons.heart,
+                                  onPressed: () => setState(
+                                    () => saved
+                                        ? _saved.remove(photo)
+                                        : _saved.add(photo),
+                                  ),
+                                ),
+                                GlassMenuItem(
+                                  label: 'Share',
+                                  icon: CupertinoIcons.share,
+                                  onPressed: () => _chose('Share $name'),
+                                ),
+                                GlassMenuItem(
+                                  label: 'Show on Map',
+                                  icon: CupertinoIcons.map,
+                                  onPressed: () => _chose('$name on the map'),
+                                ),
+                                const GlassMenuItem.divider(),
+                                GlassMenuItem(
+                                  label: 'Not Interested',
+                                  icon: CupertinoIcons.hand_thumbsdown,
+                                  destructive: true,
+                                  onPressed: () => _chose('Not Interested'),
+                                ),
+                              ],
+                              child: Photo(
+                                photo,
+                                radius: t.radiusPhoto,
+                                semanticLabel: name,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: t.space8),
+                          Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: t.space4,
+                            ),
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: t.body,
+                                fontWeight: t.emphasis,
+                                color: Block.captionColor(context),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: t.space4,
+                            ),
+                            child: Text(
+                              saved ? 'Saved' : 'Hold for its menu',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: t.label,
+                                fontWeight: t.regular,
+                                color: Block.captionColor(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ),
-        const Caption('Edit menu · select a word'),
-        // As the kit's showcase's notes: a plain grouped section
-        // (example/lib/showcase/plan.dart, NOTES). Its edit menu is drawn in
-        // the overlay, so the list moves it instead of repainting it.
-        PlainItem(
+        // As the kit's showcase's notes: a plain grouped list
+        // (example/lib/showcase/plan.dart, NOTES). Its edit menu is drawn
+        // in the overlay, so the list moves it instead of repainting it.
+        Block(
+          caption: 'Edit menu',
+          plain: true,
           child: Group(
             children: <Widget>[
               CupertinoTextField(
+                key: const ValueKey<String>('menus-note'),
                 controller: _notes,
                 maxLines: null,
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(t.space16),
                 decoration: null,
                 style: TextStyle(
-                  fontSize: 17,
-                  height: 1.35,
-                  color: CupertinoColors.label.resolveFrom(context),
+                  fontSize: t.body,
+                  fontWeight: t.regular,
+                  color: t.colors.label.resolveFrom(context),
                 ),
                 contextMenuBuilder: GlassEditMenu.builder,
               ),
@@ -301,6 +377,30 @@ class _MenusSectionState extends State<MenusSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A row's value, at its end, in the secondary label colour; it wraps
+/// rather than being cut off.
+class _Value extends StatelessWidget {
+  const _Value(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    return Flexible(
+      child: Text(
+        text,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontSize: t.body,
+          fontWeight: t.regular,
+          color: t.colors.secondaryLabel.resolveFrom(context),
+        ),
+      ),
     );
   }
 }

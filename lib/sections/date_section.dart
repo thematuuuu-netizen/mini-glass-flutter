@@ -2,13 +2,25 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-import '../widgets/art.dart';
 import '../widgets/section_page.dart';
 
-/// Part 8 — `GlassDatePicker`: the date, the time or both on gray
-/// capsules; a tap opens UIKit's calendar (with month and year wheels) or
-/// its time wheels on a platter of glass. Usage as in the kit's README,
-/// its showcase's Plan tab and its playground.
+/// `GlassDatePicker`: the date, the time or both on gray capsules; a tap
+/// opens UIKit's calendar (with month and year wheels) or its time wheels
+/// on a platter of glass. Laid out as the kit's showcase's Plan tab: the
+/// pickers in plain grouped lists (example/lib/showcase/plan.dart).
+///
+/// ```text
+/// compact                          regular
+/// Date Picker                      Date Picker
+/// A TRIP                           A TRIP                REMINDER, RELEASE
+/// [Depart       (Feb 12, 2027)]    [Depart  (Feb 12..)]  [Reminder (..)(..)]
+/// [Return       (Feb 19, 2027)]    [Return  (Feb 19..)]  [Release  (Jan 15)]
+/// [Flight            (07:40)]      [Flight     (07:40)]
+/// REMINDER AND RELEASE             CHOSEN
+/// [Reminder  (Dec 3, 2026)(..)]    [Trip      Feb 12, 2027 – Feb 19, 2027]
+/// [Release      (Jan 15, 2027)]    [Flight                         07:40]
+/// CHOSEN: Trip / Flight / Reminder / Release
+/// ```
 class DateSection extends StatefulWidget {
   const DateSection({super.key});
 
@@ -28,9 +40,17 @@ class _DateSectionState extends State<DateSection> {
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
+  // As the kit's pickers write them on their capsules (its `_dateText` and
+  // `_timeText`), so the summary reads as the pickers do.
   String _day(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
-  String _time(DateTime d) =>
-      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  String _time(DateTime d) {
+    final String mm = d.minute.toString().padLeft(2, '0');
+    if (MediaQuery.alwaysUse24HourFormatOf(context)) {
+      return '${d.hour.toString().padLeft(2, '0')}:$mm';
+    }
+    final int h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h:$mm ${d.hour < 12 ? 'AM' : 'PM'}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,135 +60,82 @@ class _DateSectionState extends State<DateSection> {
       children: <Widget>[
         Columns(
           children: <Widget>[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Caption('Date, and time · a trip'),
-                // The kit's showcase puts its date pickers in a plain
-                // grouped section (example/lib/showcase/plan.dart).
-                Group(
-                  children: <Widget>[
-                    _Row(
-                      label: 'Depart',
-                      child: GlassDatePicker(
-                        value: _depart,
-                        onChanged: (DateTime d) =>
-                            setState(() => _depart = d),
-                      ),
+            Block(
+              caption: 'A trip',
+              child: Group(
+                children: <Widget>[
+                  GroupRow(
+                    label: 'Depart',
+                    trailing: GlassDatePicker(
+                      value: _depart,
+                      onChanged: (DateTime d) => setState(() => _depart = d),
                     ),
-                    _Row(
-                      label: 'Return',
-                      child: GlassDatePicker(
-                        value: _return,
-                        firstDate: _depart,
-                        onChanged: (DateTime d) =>
-                            setState(() => _return = d),
-                      ),
+                  ),
+                  GroupRow(
+                    label: 'Return',
+                    trailing: GlassDatePicker(
+                      value: _return,
+                      firstDate: _depart,
+                      onChanged: (DateTime d) => setState(() => _return = d),
                     ),
-                    _Row(
-                      label: 'Flight',
-                      child: GlassDatePicker(
-                        value: _flight,
-                        mode: GlassDatePickerMode.time,
-                        onChanged: (DateTime d) =>
-                            setState(() => _flight = d),
-                      ),
+                  ),
+                  GroupRow(
+                    label: 'Flight',
+                    trailing: GlassDatePicker(
+                      value: _flight,
+                      mode: GlassDatePickerMode.time,
+                      onChanged: (DateTime d) => setState(() => _flight = d),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Caption('Date and time'),
-                // The kit's showcase puts its date pickers in a plain
-                // grouped section (example/lib/showcase/plan.dart).
-                Group(
-                  children: <Widget>[
-                    _Row(
-                      label: 'Reminder',
-                      child: GlassDatePicker(
-                        value: _when,
-                        mode: GlassDatePickerMode.dateAndTime,
-                        onChanged: (DateTime d) =>
-                            setState(() => _when = d),
-                      ),
+            Block(
+              caption: 'Reminder and release',
+              footer: 'Release takes a day from this year to two years on.',
+              child: Group(
+                children: <Widget>[
+                  GroupRow(
+                    label: 'Reminder',
+                    trailing: GlassDatePicker(
+                      value: _when,
+                      mode: GlassDatePickerMode.dateAndTime,
+                      onChanged: (DateTime d) => setState(() => _when = d),
                     ),
-                    _Row(
-                      label: 'Release (this year on)',
-                      child: GlassDatePicker(
-                        value: _release,
-                        firstDate: DateTime(today.year),
-                        lastDate: DateTime(today.year + 2, 12, 31),
-                        onChanged: (DateTime d) =>
-                            setState(() => _release = d),
-                      ),
+                  ),
+                  GroupRow(
+                    label: 'Release',
+                    trailing: GlassDatePicker(
+                      value: _release,
+                      firstDate: DateTime(today.year),
+                      lastDate: DateTime(today.year + 2, 12, 31),
+                      onChanged: (DateTime d) => setState(() => _release = d),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-        const Caption('Chosen'),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: <Widget>[
-            Glass(
-              child: Pill(
-                '${_day(_depart)} \u2013 ${_day(_return)}',
-                icon: CupertinoIcons.calendar,
+        Block(
+          caption: 'Chosen',
+          plain: true,
+          child: Group(
+            children: <Widget>[
+              GroupRow(
+                label: 'Trip',
+                subtitle: '${_day(_depart)} \u2013 ${_day(_return)}',
               ),
-            ),
-            Glass(
-              child: Pill(
-                'Flight ${_time(_flight)}',
-                icon: CupertinoIcons.airplane,
+              GroupRow(label: 'Flight', subtitle: _time(_flight)),
+              GroupRow(
+                label: 'Reminder',
+                subtitle: '${_day(_when)}, ${_time(_when)}',
               ),
-            ),
-            Glass(
-              child: Pill(
-                '${_day(_when)} ${_time(_when)}',
-                icon: CupertinoIcons.bell_fill,
-              ),
-            ),
-            Glass(
-              child: Pill(_day(_release), icon: CupertinoIcons.music_note_2),
-            ),
-          ],
+              GroupRow(label: 'Release', subtitle: _day(_release)),
+            ],
+          ),
         ),
       ],
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.child});
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    // The showcase's grouped row (plan.dart, `_Row`).
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 17,
-                color: CupertinoColors.label.resolveFrom(context),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
     );
   }
 }

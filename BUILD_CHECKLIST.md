@@ -319,6 +319,8 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 
 - [x] **P1-4** Tab Bar and Navigation bars rebuilt: the four tab-bar demos over the gradient, the app's bar options as a plain group, 30 rows to scroll; the bars' sort, add and edit, Albums, Search and Place pages, photos as content with the glass chips over them.
 
+- [x] **P1-5** Menus, Date and Sheets rebuilt: pull-down menus and the chosen values; the context-menu gallery as a sideways list of 200pt tiles; the edit menu; the five date pickers and what they chose (dates written as the kit's picker writes them, 24-hour when the phone is); sheets, alerts, action sheets and popovers, the packing list, forecast and text size on the tokens.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

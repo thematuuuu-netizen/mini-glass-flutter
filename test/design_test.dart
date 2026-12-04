@@ -152,6 +152,23 @@ void main() {
       return true;
     }
 
+    // What of [b] can be seen: its rectangle cut by its ancestors' clips
+    // (the kit's search pill clips its field to its glass).
+    Rect seen(RenderBox b) {
+      Rect r = rectOf(b);
+      RenderObject child = b;
+      for (RenderObject? p = b.parent; p != null; p = p.parent) {
+        final Rect? clip = p.describeApproximatePaintClip(child);
+        if (clip != null && p is RenderBox && p.attached) {
+          r = r.intersect(
+            MatrixUtils.transformRect(p.getTransformTo(null), clip),
+          );
+        }
+        child = p;
+      }
+      return r;
+    }
+
     bool inHorizontal(RenderObject o) {
       for (RenderObject? p = o.parent; p != null; p = p.parent) {
         if (p is RenderViewportBase && p.axis == Axis.horizontal) {
@@ -328,8 +345,10 @@ void main() {
           if (text.length >= 4 && r.width < size * 1.8 && r.height > size * 3) {
             note('$name: one letter per line: "$short"');
           }
+          final Rect shown = seen(p);
           if (!inHorizontal(p) &&
-              (r.right > screen.width + 0.5 || r.left < -0.5)) {
+              shown.width > 0 &&
+              (shown.right > screen.width + 0.5 || shown.left < -0.5)) {
             final List<String> chain = <String>[];
             for (RenderObject? q = p.parent;
                 q != null && chain.length < 8;

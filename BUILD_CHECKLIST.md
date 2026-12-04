@@ -321,6 +321,12 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 
 - [x] **P1-5** Menus, Date and Sheets rebuilt: pull-down menus and the chosen values; the context-menu gallery as a sideways list of 200pt tiles; the edit menu; the five date pickers and what they chose (dates written as the kit's picker writes them, 24-hour when the phone is); sheets, alerts, action sheets and popovers, the packing list, forecast and text size on the tokens.
 
+- [x] **P1-6** Settings, Search and the now-playing accessory rebuilt.
+  - **Settings.** A live preview on glass, then plain grouped lists as iOS's Settings; a choice's segments and a slider sit under their label, so no label is squeezed at any width or text size; swatches are 44pt targets through `Pressable`. Every setting kept.
+  - **Search.** The kit showcase's search page: its large title, then each section's widgets as a plain grouped list under the section's caption; an empty field lists everything (never blank); a tap opens the section.
+  - **Now playing.** The kit playground's `_NowPlaying`, with play and next as 44pt targets labelled for screen readers (skills 10, 19).
+  - **Verify.** CI green, analyze 0, `design_test` 0 defects.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

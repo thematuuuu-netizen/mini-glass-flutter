@@ -1,8 +1,14 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 
+import '../design/tokens.dart';
+import 'pressable.dart';
+
 /// A now-playing control for the tab bar's bottom accessory, as Apple
-/// Music's (the kit's playground's `_NowPlaying`).
+/// Music's (the kit's playground's `_NowPlaying`: 30pt art with 6pt corners,
+/// the title, play and next). The kit draws the two symbols bare; here each
+/// is a 44pt target (skill 10) through the house [Pressable], with a label
+/// for screen readers (skill 19), inside the kit's 48pt accessory.
 class NowPlaying extends StatefulWidget {
   const NowPlaying({super.key});
 
@@ -15,36 +21,53 @@ class _NowPlayingState extends State<NowPlaying> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    Widget button(String label, IconData icon, VoidCallback onPressed) =>
+        Pressable(
+          key: ValueKey<String>('now-playing-${label.toLowerCase()}'),
+          semanticLabel: label,
+          onPressed: onPressed,
+          child: SizedBox.square(
+            dimension: t.target,
+            child: Center(child: ExcludeSemantics(child: Icon(icon))),
+          ),
+        );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                const HSVColor.fromAHSV(1, 282, 0.75, 0.95).toColor(),
-                const HSVColor.fromAHSV(1, 342, 0.9, 0.55).toColor(),
-              ],
+        ExcludeSemantics(
+          child: Container(
+            width: t.nowPlayingArt,
+            height: t.nowPlayingArt,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(t.radiusArt),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[t.colors.artFrom, t.colors.artTo],
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        const Text('Late Night Radio'),
-        const SizedBox(width: 20),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _playing = !_playing),
-          child: Icon(
-            _playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+        SizedBox(width: t.space12),
+        const Flexible(
+          child: Text(
+            'Late Night Radio',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(width: 16),
-        const Icon(CupertinoIcons.forward_fill),
+        SizedBox(width: t.space8),
+        button(
+          _playing ? 'Pause' : 'Play',
+          _playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+          () => setState(() => _playing = !_playing),
+        ),
+        button(
+          'Next',
+          CupertinoIcons.forward_fill,
+          () => setState(() => _playing = true),
+        ),
       ],
     );
   }

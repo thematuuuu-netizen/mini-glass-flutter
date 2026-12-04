@@ -382,7 +382,10 @@ class _Tuned extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        PanelTitle('This glass follows Settings', '$style, $tint, $look, $press.'),
+        PanelTitle(
+          'This glass follows Settings',
+          subtitle: '$style, $tint, $look, $press.',
+        ),
         SizedBox(height: t.space12),
         GlassButton(
           label: 'Open Settings',

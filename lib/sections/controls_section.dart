@@ -113,7 +113,7 @@ class _ControlsSectionState extends State<ControlsSection> {
                         Expanded(
                           child: PanelTitle(
                             'Living Room',
-                            _lights
+                            subtitle: _lights
                                 ? '${(_brightness * 100).round()}% · warm'
                                 : 'Off',
                           ),
@@ -490,7 +490,7 @@ class _ProjectState extends State<_Project> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              PanelTitle('Progress', '${(_done * 100).round()}% done'),
+              PanelTitle('Progress', subtitle: '${(_done * 100).round()}% done'),
               SizedBox(height: t.space12),
               GlassSlider(
                 value: _done,
@@ -543,7 +543,7 @@ class _SettingsState extends State<_Settings> {
           for (final String name in _on.keys) ...<Widget>[
             Row(
               children: <Widget>[
-                Expanded(child: PanelTitle(name, _on[name]! ? 'On' : 'Off')),
+                Expanded(child: PanelTitle(name, subtitle: _on[name]! ? 'On' : 'Off')),
                 SizedBox(width: t.space8),
                 GlassSwitch(
                   value: _on[name]!,
@@ -705,7 +705,7 @@ class _Device extends StatelessWidget {
               ],
             ),
             SizedBox(height: t.space12),
-            PanelTitle(name, on ? 'On' : 'Off'),
+            PanelTitle(name, subtitle: on ? 'On' : 'Off'),
           ],
         ),
       ),

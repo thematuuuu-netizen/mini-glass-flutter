@@ -7,7 +7,7 @@ import 'pressable.dart';
 /// A now-playing control for the tab bar's bottom accessory, as Apple
 /// Music's (the kit's playground's `_NowPlaying`: 30pt art with 6pt corners,
 /// the title, play and next). The kit draws the two symbols bare; here each
-/// is a 44pt target (skill 10) through the house [Pressable], with a label
+/// is a 44pt-high target (skill 10) through the house [Pressable], with a label
 /// for screen readers (skill 19), inside the kit's 48pt accessory.
 class NowPlaying extends StatefulWidget {
   const NowPlaying({super.key});
@@ -27,9 +27,15 @@ class _NowPlayingState extends State<NowPlaying> {
           key: ValueKey<String>('now-playing-${label.toLowerCase()}'),
           semanticLabel: label,
           onPressed: onPressed,
-          child: SizedBox.square(
-            dimension: t.target,
-            child: Center(child: ExcludeSemantics(child: Icon(icon))),
+          // The full 44pt high (skill 10) and the symbol's width plus 8pt
+          // each side, so the accessory keeps the kit's width for the
+          // title: the symbols stay the kit's 16pt apart.
+          child: SizedBox(
+            height: t.target,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: t.space8),
+              child: Center(child: ExcludeSemantics(child: Icon(icon))),
+            ),
           ),
         );
     return Row(
@@ -49,7 +55,7 @@ class _NowPlayingState extends State<NowPlaying> {
             ),
           ),
         ),
-        SizedBox(width: t.space12),
+        SizedBox(width: t.space8),
         const Flexible(
           child: Text(
             'Late Night Radio',
@@ -57,7 +63,7 @@ class _NowPlayingState extends State<NowPlaying> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        SizedBox(width: t.space8),
+        SizedBox(width: t.space4),
         button(
           _playing ? 'Pause' : 'Play',
           _playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,

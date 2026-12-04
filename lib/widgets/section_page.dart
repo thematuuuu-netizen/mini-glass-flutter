@@ -280,7 +280,7 @@ class Panel extends StatelessWidget {
 /// A title and a subtitle on large glass or a grouped list (liquidum's
 /// showcase `_Title`): 17pt semibold over 15pt secondary, both wrapping.
 class PanelTitle extends StatelessWidget {
-  const PanelTitle(this.title, [this.subtitle]);
+  const PanelTitle(this.title, {super.key, this.subtitle});
 
   final String title;
   final String? subtitle;

@@ -324,13 +324,17 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 - [x] **P1-6** Settings, Search and the now-playing accessory rebuilt.
   - **Settings.** A live preview on glass, then plain grouped lists as iOS's Settings; a choice's segments and a slider sit under their label, so no label is squeezed at any width or text size; swatches are 44pt targets through `Pressable`. Every setting kept.
   - **Search.** The kit showcase's search page: its large title, then each section's widgets as a plain grouped list under the section's caption; an empty field lists everything (never blank); a tap opens the section.
-  - **Now playing.** The kit playground's `_NowPlaying`, with play and next as 44pt targets labelled for screen readers (skills 10, 19).
+  - **Now playing.** The kit playground's `_NowPlaying`, with play and next as 44pt-high targets labelled for screen readers (skills 10, 19; see P1-8).
   - **Verify.** CI green, analyze 0, `design_test` 0 defects.
 
 - [x] **P1-7** Design review and plans (skill 21): `docs/improvements/design/findings.md` and `docs/improvements/design/plans/`.
   - Every catalog rule hunted on the rebuilt code: 10 fixed by the rebuild, 1 kept, 6 declined with the rule that forbids them (skill 19 over the text clamp; the kit's no-`ShaderMask`, no-timer and RULE 2 rules; the kit's landscape reselect is internal), the rest not applicable.
   - Planned and fixed here: `plans/unfocus-before-modal.md`: the Menus note puts the keyboard away on any touch outside it (`onTapOutside`), before a kit menu opens.
 - [ ] **P1-V** Phone check (POCO X6 Pro, the only acceptance test): every tab in portrait and landscape; no text cut off, squeezed or under glass; nothing ending near the tab bar; the portrait two-row bar; 1.3× system text.
+
+- [x] **P1-8** CI run 47347085226 (`7a96001`): analyze 0 errors, 1 info; `design_test` 2 defects, both the now-playing title cut off ("Late Night Radio") on the Tab Bar demo's accessory.
+  - **Cause.** P1-6 made play and next 44 × 44 boxes; the accessory has the kit's fixed width, so the title lost 14pt and was ellipsized. The info: `PanelTitle` had no `key` parameter.
+  - **Change.** `lib/widgets/now_playing.dart`: each button is 44pt high and the symbol plus 8pt each side wide (the kit's 16pt between the symbols kept), 8pt after the art; the row is 2pt narrower than the kit's. `PanelTitle(title, {key, subtitle})`, its five callers updated.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

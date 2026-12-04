@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import 'pressable.dart';
@@ -41,6 +42,7 @@ class SectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(SectionPage);
     final AppSettings s = AppScope.of(context);
     return GlassPage(
       title: title,
@@ -177,6 +179,7 @@ class Block extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(Block);
     final AppTokens t = context.tokens;
     final double inset = framed ? t.space16 : t.space4;
     final EdgeInsets page = bleed ? PageInsets.of(context) : EdgeInsets.zero;
@@ -269,6 +272,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(Panel);
     final AppTokens t = context.tokens;
     return TunedGlass(
       radius: t.radiusPanel,

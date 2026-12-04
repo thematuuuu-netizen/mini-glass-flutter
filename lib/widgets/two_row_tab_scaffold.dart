@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 
 /// The portrait tab host: the app's tabs in two rows of the kit's
@@ -175,6 +176,8 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
   }
 
   void _changed() {
+    // The tab-switch measurement window (Fix Prompt 8, Phase 1).
+    RebuildCounter.pulse('tab switch');
     setState(() {
       _minimized = false;
       _remember();
@@ -222,6 +225,7 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(TwoRowTabScaffold);
     while (_navigators.length < widget.pages.length) {
       _navigators.add(GlobalKey<NavigatorState>());
       _heroes.add(HeroController());

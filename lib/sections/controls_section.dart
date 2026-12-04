@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../widgets/art.dart';
@@ -58,6 +59,7 @@ class _ControlsSectionState extends State<ControlsSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(ControlsSection);
     final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
     const Map<String, Widget> spans = <String, Widget>{
@@ -133,8 +135,12 @@ class _ControlsSectionState extends State<ControlsSection> {
                       child: GlassSlider(
                         value: _brightness,
                         activeColor: s.controlColor,
-                        onChanged: (double v) =>
-                            setState(() => _brightness = v),
+                        onChanged: (double v) {
+                          // The slider-drag measurement window (Fix Prompt
+                          // 8, Phase 1).
+                          RebuildCounter.flow('slider drag');
+                          setState(() => _brightness = v);
+                        },
                       ),
                     ),
                     SizedBox(height: t.space8),

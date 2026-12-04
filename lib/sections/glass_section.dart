@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../widgets/art.dart';
@@ -47,6 +48,7 @@ class _GlassSectionState extends State<GlassSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(GlassSection);
     final AppTokens t = context.tokens;
     final Brightness system = MediaQuery.platformBrightnessOf(context);
     return SectionPage(

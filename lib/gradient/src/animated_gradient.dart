@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../debug/rebuild_counter.dart';
+
 import 'blob.dart';
 import 'painter.dart';
 import 'palette.dart';
@@ -85,8 +87,10 @@ class _GradientClockState extends State<GradientClock>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _ClockScope(clock: _controller, child: widget.child);
+  Widget build(BuildContext context) {
+    RebuildCounter.record(GradientClock);
+    return _ClockScope(clock: _controller, child: widget.child);
+  }
 }
 
 class _ClockScope extends InheritedWidget {

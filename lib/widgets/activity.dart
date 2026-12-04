@@ -1,6 +1,8 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../debug/rebuild_counter.dart';
+
 /// Whether something the user does is moving: a finger moving on the screen,
 /// or something scrolling (a drag that moves, or the glide after it). A
 /// finger that touches, or rests, moves nothing.
@@ -92,6 +94,7 @@ class _ActivityState extends State<Activity> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(Activity);
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerMove: (PointerMoveEvent e) {

@@ -6,6 +6,7 @@ import 'package:liquidum/liquidum.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Theme;
 
+import 'debug/rebuild_counter.dart';
 import 'design/tokens.dart';
 import 'gradient/gradient.dart';
 import 'settings/app_settings.dart';
@@ -85,7 +86,7 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
           title: 'Mini Glass',
           debugShowCheckedModeBanner: false,
           builder: (BuildContext context, Widget? child) =>
-              _Environment(child: child!),
+              _Environment(child: RebuildCounter.wrap(child!)),
           home: const Shell(),
         ),
       ),
@@ -102,6 +103,7 @@ class _Environment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(_Environment);
     final AppSettings s = AppScope.of(context);
     final MediaQueryData media = MediaQuery.of(context);
     return MediaQuery(

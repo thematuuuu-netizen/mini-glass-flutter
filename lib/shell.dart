@@ -6,6 +6,7 @@ import 'package:liquidum/liquidum.dart';
 import 'package:liquidum/liquidum_debug.dart'
     show GlassTabBarDebug, GlassTabBarDebugOptions;
 
+import 'debug/rebuild_counter.dart';
 import 'gradient/gradient.dart';
 import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
@@ -46,6 +47,7 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(Shell);
     final AppSettings s = AppScope.of(context);
     String? badge(String text) => s.badges ? text : null;
     final List<_Section> sections = <_Section>[

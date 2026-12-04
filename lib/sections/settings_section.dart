@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:liquidum/liquidum_debug.dart' show GlassTabBarOptics;
 
+import '../debug/rebuild_counter.dart';
 import '../gradient/gradient.dart';
 import '../settings/app_settings.dart';
 import '../design/tokens.dart';
@@ -42,6 +43,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(SettingsSection);
     final AppSettings s = AppScope.of(context);
     return SectionPage(
       title: 'Settings',

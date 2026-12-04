@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/pressable.dart';
@@ -35,6 +36,7 @@ class _BarsSectionState extends State<BarsSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(BarsSection);
     final AppTokens t = context.tokens;
     final Widget chevron = Icon(
       CupertinoIcons.chevron_forward,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../widgets/section_page.dart';
@@ -70,6 +71,7 @@ class SearchSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(SearchSection);
     final AppTokens t = context.tokens;
     final EdgeInsets pad = MediaQuery.paddingOf(context);
     final bool gradient = AppScope.of(context).gradient;

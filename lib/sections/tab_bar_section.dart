@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../widgets/now_playing.dart';
@@ -89,6 +90,7 @@ class _TabBarSectionState extends State<TabBarSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(TabBarSection);
     final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
     final AppColors c = t.colors;

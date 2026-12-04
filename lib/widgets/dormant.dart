@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import 'tab_scope.dart';
 
 /// A tab's page that exists only while its tab is shown: culling, as games
@@ -34,8 +35,13 @@ class Dormant extends StatelessWidget {
     final GlassTabController tabs = TabScope.of(context);
     return ListenableBuilder(
       listenable: tabs,
-      builder: (BuildContext context, Widget? child) =>
-          tabs.index == tab ? child! : const SizedBox.shrink(),
+      builder: (BuildContext context, Widget? child) {
+        // Counted here (not in Dormant.build): this builder runs for every
+        // mounted page on every tab change — the per-switch work the
+        // profile must account for.
+        RebuildCounter.record(Dormant);
+        return tabs.index == tab ? child! : const SizedBox.shrink();
+      },
       child: child,
     );
   }

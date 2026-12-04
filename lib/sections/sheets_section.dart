@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../widgets/pressable.dart';
 import '../widgets/section_page.dart';
@@ -155,6 +156,7 @@ class _SheetsSectionState extends State<SheetsSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(SheetsSection);
     final AppTokens t = context.tokens;
     Widget wrap(List<Widget> children) => Wrap(
       spacing: t.space8,

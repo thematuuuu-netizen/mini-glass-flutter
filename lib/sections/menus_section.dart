@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/section_page.dart';
@@ -69,6 +70,7 @@ class _MenusSectionState extends State<MenusSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(MenusSection);
     final AppTokens t = context.tokens;
     return SectionPage(
       title: 'Menus',

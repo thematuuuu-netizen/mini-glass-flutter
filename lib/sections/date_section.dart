@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
 import '../widgets/section_page.dart';
 
 /// `GlassDatePicker`: the date, the time or both on gray capsules; a tap
@@ -54,6 +55,7 @@ class _DateSectionState extends State<DateSection> {
 
   @override
   Widget build(BuildContext context) {
+    RebuildCounter.record(DateSection);
     final DateTime today = DateTime.now();
     return SectionPage(
       title: 'Date Picker',

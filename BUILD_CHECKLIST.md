@@ -239,10 +239,11 @@ Verified in CI run **47224300216**: analyze clean, 14 tests green, debug and rel
 
 Note: the phone test was made with run #34's APK (`df4ce71`), from before Round 4 (R4-1 to R4-4). Each defect below is checked again against the current code.
 
-- [ ] **R5-1** Gradient: static by default, moving only while something moves, stopping about 300ms after the last movement (Fix 6.1, Fix Prompt 4 F1).
+- [x] **R5-1** Gradient: static by default, moving only while something moves, stopping about 300ms after the last movement (Fix 6.1, Fix Prompt 4 F1).
   - **Cause.** In run #34's APK the gradient ran while any finger touched the screen (`activity.dart` counted pointer-down). R4-1 (`55f65c0`) already changed this to movement only and fixed `perf_test.dart`'s assertion (it had asserted 60 frames/s under a held finger); it stopped one frame after the last movement, not ~300ms as F1 asks.
   - **Change.** `lib/widgets/activity.dart`: `linger` (300ms). After each drawn frame it compares the frame's time with the last frame in which something moved; past 300ms it reports rest. No timer, no frame rate set anywhere; the Settings gradient toggle and speed unchanged.
-  - **Verification.** `test/perf_test.dart`: after a drag stops (finger still down) the frames last 250–400ms, then 0/s.
+  - **Verification.** `test/perf_test.dart`: after a drag stops (finger still down) the frames last 250–400ms, then 0/s. Run 47323250111 (`21547a4`): at rest 0 frames/s; finger resting 0 frames/s; dragging 60 frames/s; finger stopped, still down: frames for 317ms, then 0/s; at rest again 0/s. Analyze 0 errors, debug and release APKs built.
+  - **Phone check.** Drag a page and stop with the finger still down: the background drifts a moment more (about a third of a second) and stands still. Rest the finger without moving: nothing moves. Phone warmth after 5 minutes of use, compared with run #34's APK.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

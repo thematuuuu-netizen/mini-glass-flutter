@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:liquidum/liquidum.dart';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Theme;
@@ -11,6 +12,14 @@ import 'settings/app_settings.dart';
 import 'shell.dart';
 import 'widgets/activity.dart';
 import 'widgets/art.dart';
+
+/// Loads the kit's shaders before the first frame: the glass's, as the
+/// kit's showcase does (`await Glass.precache()`), and the tab bar's, as its
+/// comparison harness does (`await GlassTabBar.precache()`). Without them
+/// the bar draws nothing until its shaders are in, and appears a frame or
+/// two after the page. Both load at once.
+Future<void> precacheShaders() =>
+    Future.wait(<Future<void>>[Glass.precache(), GlassTabBar.precache()]);
 
 /// The app: the settings over everything, one gradient clock for every
 /// page, and the accessibility settings applied as the kit reads them

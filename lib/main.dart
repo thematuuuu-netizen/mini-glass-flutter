@@ -2,7 +2,6 @@
 // Flutter, measured against UIKit), portrait or landscape, for Android.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:liquidum/liquidum.dart';
 
 import 'app.dart';
 import 'design/tokens.dart';
@@ -19,10 +18,11 @@ Future<void> main() async {
   if (kReleaseMode) {
     ErrorWidget.builder = (FlutterErrorDetails details) => const _ErrorView();
   }
-  // As the kit's showcase does: load the glass shader ahead of time.
-  await Glass.precache();
-  // The Settings section's choices, as last saved.
-  final SettingsStore store = await SettingsStore.load();
+  // The kit's shaders and the Settings section's choices, as last saved,
+  // loaded at the same time: neither waits for the other.
+  final Future<SettingsStore> loading = SettingsStore.load();
+  await precacheShaders();
+  final SettingsStore store = await loading;
   // Portrait by default, turning with the phone (Settings → Orientation).
   await OrientationSync(store.settings).apply();
   runApp(MiniGlassApp(settings: store.settings));

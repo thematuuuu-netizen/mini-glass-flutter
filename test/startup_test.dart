@@ -8,7 +8,7 @@ import 'package:liquidum/liquidum.dart';
 // The kit's hook, for tests, called as each backdrop sample starts.
 // ignore: implementation_imports
 import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
-import 'package:mini_glass/main.dart';
+import 'package:mini_glass/app.dart';
 import 'package:mini_glass/widgets/art.dart';
 
 import 'roboto.dart';
@@ -31,7 +31,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     // What main() loads before runApp.
-    await tester.runAsync(Glass.precache);
+    await tester.runAsync(precacheShaders);
 
     var glassDraws = 0;
     debugOnProfilePaint = (RenderObject o) {

@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Theme;
@@ -27,21 +28,31 @@ class MiniGlassApp extends StatefulWidget {
 class _MiniGlassAppState extends State<MiniGlassApp> {
   late final AppSettings _settings = widget.settings ?? AppSettings();
 
-  bool _precached = false;
-
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Every photo decoded ahead of time, so none pops in as its section
-    // first shows it (skill 21, precache-icons: all asset images).
-    if (!_precached) {
-      _precached = true;
-      for (final String name in photoNames) {
-        precacheImage(photoAsset(name), context);
-      }
-      for (final String name in thumbnailNames) {
-        precacheImage(thumbnailAsset(name), context);
-      }
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback(_precacheAtRest);
+  }
+
+  // Every photo decoded ahead of time, so none pops in as its section first
+  // shows it (skill 21, precache-icons: all asset images). But not during
+  // the launch: the first screen (Glass) shows no photo, and 23 MB of
+  // decoding would compete with its first frames. So after each drawn
+  // frame, until one leaves no frame to follow (the launch has come to
+  // rest), then once. No timer: it follows the frames drawn anyway.
+  void _precacheAtRest(Duration _) {
+    if (!mounted) {
+      return;
+    }
+    if (SchedulerBinding.instance.hasScheduledFrame) {
+      SchedulerBinding.instance.addPostFrameCallback(_precacheAtRest);
+      return;
+    }
+    for (final String name in photoNames) {
+      precacheImage(photoAsset(name), context);
+    }
+    for (final String name in thumbnailNames) {
+      precacheImage(thumbnailAsset(name), context);
     }
   }
 

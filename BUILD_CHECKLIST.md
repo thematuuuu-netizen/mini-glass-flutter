@@ -386,6 +386,10 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
   - The CI notice is `startup`, added to the workflow's Report step.
   - `test/pages_test.dart` also counts, per page, the kit tab bar's paints per drag frame (`_RenderGlassTabBar`; each row of the portrait bar is one).
   - **Verify.** The `startup` notice is the baseline below.
+- [x] **R6-1** The launch decoded every photo (23.4 MB), but the first screen shows none (Phase 1 finding; Phase 5; skill 02, "do not decode at start what the first screen never shows").
+  - **Cause.** `MiniGlassApp` precached all 9 photos and thumbnails while building the first frame (`didChangeDependencies`). The app opens on Glass, which has no photo. So 23.4 MB of JPEG decoding and texture uploads ran on the engine's worker threads during the launch frames, competing with the first frame's glass.
+  - **Change.** `lib/app.dart`: the precache starts after the launch has come to rest. After each drawn frame it checks whether another frame follows; after the first frame that leaves none, it precaches once. There is no timer. Every photo is still decoded before a tab shows it, so nothing pops in (skill 21's precache rule is kept). The look is unchanged.
+  - **Verify.** The `startup` notice (photos requested by the first frame and during the launch frames). `test/startup_test.dart` now asserts that no photo is requested while the launch frames run, and that all 9 are decoded once it rests. Before: 9 requested by the first frame, 23.4 MB decoded during the launch.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

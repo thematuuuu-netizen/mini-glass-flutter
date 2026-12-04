@@ -9,16 +9,17 @@ import 'package:liquidum/liquidum.dart';
 // ignore: implementation_imports
 import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
 import 'package:mini_glass/main.dart';
+import 'package:mini_glass/widgets/art.dart';
 
 import 'roboto.dart';
 
 /// The app's launch, as `main()` runs it, on the POCO X6 Pro's screen
 /// (1220 x 2712 at 2.75): the first frame (its build, layout and paint, in
 /// this debug test's time, so only to compare runs), what it builds, which
-/// photos start decoding at launch, and the frames the app draws on its own
-/// after the first one until it rests, with their glass draws and backdrop
-/// samples. Results go to startup.txt (a CI notice). It measures; it does
-/// not time the phone.
+/// photos start decoding during the launch, and the frames the app draws on
+/// its own after the first one until it rests, with their glass draws and
+/// backdrop samples. Results go to startup.txt (a CI notice). It measures;
+/// it does not time the phone.
 void main() {
   setUpAll(loadRoboto);
 
@@ -71,9 +72,13 @@ void main() {
     samples = 0;
     rebuilds = 0;
     var frames = 0;
+    var photosDuringLaunch = photosRequested;
     while (SchedulerBinding.instance.hasScheduledFrame && frames < 600) {
       await tester.pump(const Duration(microseconds: 16667));
       frames++;
+      if (SchedulerBinding.instance.hasScheduledFrame) {
+        photosDuringLaunch = images.pendingImageCount + images.currentSize;
+      }
     }
     final double settleMs = frames * 16.667;
     final int settleDraws = glassDraws;
@@ -95,7 +100,8 @@ void main() {
       'first frame: ${first.elapsedMilliseconds} ms (debug test, to compare '
           'runs only); $firstWidgets widgets, $firstGlass glass built, '
           '$firstRebuilds builds, $firstDraws glass draws',
-      'photos requested at launch: $photosRequested; decoded at launch: '
+      'photos requested by the first frame: $photosRequested, while the '
+          'launch frames run: $photosDuringLaunch; decoded once at rest: '
           '$decoded images, ${decodedMb.toStringAsFixed(1)} MB',
       'after the first frame, until rest: $frames frames '
           '(${settleMs.toStringAsFixed(0)} ms), $settleDraws glass draws, '
@@ -106,5 +112,9 @@ void main() {
     print(report);
 
     expect(frames, lessThan(600), reason: 'the app must come to rest\n$report');
+    // The first screen shows no photo: none is decoded until the launch has
+    // come to rest (R6-1), and then every one is, before a tab shows it.
+    expect(photosDuringLaunch, 0, reason: report);
+    expect(decoded, photoNames.length + thumbnailNames.length, reason: report);
   });
 }

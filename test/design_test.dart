@@ -1,0 +1,279 @@
+import 'dart:io';
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquidum/liquidum.dart';
+import 'package:mini_glass/main.dart';
+import 'package:mini_glass/sections/bars_section.dart';
+import 'package:mini_glass/sections/buttons_section.dart';
+import 'package:mini_glass/sections/controls_section.dart';
+import 'package:mini_glass/sections/date_section.dart';
+import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/sections/menus_section.dart';
+import 'package:mini_glass/sections/search_section.dart';
+import 'package:mini_glass/sections/settings_section.dart';
+import 'package:mini_glass/sections/sheets_section.dart';
+import 'package:mini_glass/sections/tab_bar_section.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
+
+import 'roboto.dart';
+
+/// The layout defects the phone test found, measured on every page, top to
+/// bottom, on the phone's screen in portrait (1220 x 2712 at 3.0, the
+/// narrower of its display sizes) with the phone's Roboto:
+/// - text cut off (ellipsis, or past the screen's side);
+/// - text set one letter per line (a label squeezed to nothing);
+/// - code names shown as labels (`someName`, `Type.value`);
+/// - glass over text or over other glass it does not hold;
+/// - the page's end under the tab bar.
+/// Results go to design.txt (a CI notice).
+void main() {
+  setUpAll(loadRoboto);
+
+  testWidgets('every page: nothing cut off, squeezed or overlapping', (
+    WidgetTester tester,
+  ) async {
+    const double ratio = 3;
+    tester.view
+      ..devicePixelRatio = ratio
+      ..physicalSize = const Size(1220, 2712);
+    addTearDown(tester.view.reset);
+    final Size screen = tester.view.physicalSize / ratio;
+
+    await tester.pumpWidget(const MiniGlassApp());
+    await tester.pump();
+    final GlassTabController tabs = TabScope.of(
+      tester.element(find.byType(GlassSection)),
+    );
+
+    const List<(String, Type)> pages = <(String, Type)>[
+      ('Glass', GlassSection),
+      ('Buttons', ButtonsSection),
+      ('Controls', ControlsSection),
+      ('Tab Bar', TabBarSection),
+      ('Bars', BarsSection),
+      ('Menus', MenusSection),
+      ('Date', DateSection),
+      ('Sheets', SheetsSection),
+      ('Settings', SettingsSection),
+      ('Search', SearchSection),
+    ];
+
+    bool isGlass(RenderObject o) => o.runtimeType.toString() == '_RenderGlass';
+    bool isGroup(RenderObject o) =>
+        o.runtimeType.toString() == '_RenderGlassGroup';
+    bool isAncestor(RenderObject a, RenderObject b) {
+      for (RenderObject? p = b.parent; p != null; p = p.parent) {
+        if (identical(p, a)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    RenderObject? groupOf(RenderObject o) {
+      for (RenderObject? p = o.parent; p != null; p = p.parent) {
+        if (isGroup(p)) {
+          return p;
+        }
+      }
+      return null;
+    }
+
+    bool inHorizontal(RenderObject o) {
+      for (RenderObject? p = o.parent; p != null; p = p.parent) {
+        if (p is RenderViewportBase && p.axis == Axis.horizontal) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    Rect rectOf(RenderBox b) =>
+        MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+
+    final RegExp code = RegExp(
+      r'\b[a-z]+[A-Z][A-Za-z]*\b|\b[A-Z][a-z]+[A-Z]\w*\.[a-z]\w*\b',
+    );
+    final List<String> report = <String>[];
+    var defects = 0;
+
+    for (var tab = 0; tab < pages.length; tab++) {
+      final (String name, Type section) = pages[tab];
+      tabs.index = tab;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final Finder lists = find.descendant(
+        of: find.byType(section),
+        matching: find.byType(Scrollable),
+      );
+      ScrollableState? main;
+      for (final Element e in lists.evaluate()) {
+        final ScrollableState s = (e as StatefulElement).state as ScrollableState;
+        if (s.position.axis == Axis.vertical) {
+          main = s;
+          break;
+        }
+      }
+      if (main == null) {
+        report.add('$name: no list');
+        continue;
+      }
+      final ScrollPosition position = main.position;
+
+      // The app's tab bars (not the Tab Bar page's own).
+      double barTop = screen.height;
+      for (final Element e in find.byType(GlassTabBar).evaluate()) {
+        if (find
+            .ancestor(
+              of: find.byElementPredicate((Element x) => identical(x, e)),
+              matching: find.byType(section),
+            )
+            .evaluate()
+            .isEmpty) {
+          final RenderBox b = e.renderObject! as RenderBox;
+          if (b.hasSize) {
+            barTop = barTop < rectOf(b).top ? barTop : rectOf(b).top;
+          }
+        }
+      }
+
+      final Set<String> found = <String>{};
+      void note(String what) {
+        if (found.add(what)) {
+          defects++;
+        }
+      }
+
+      final RenderObject viewport = tester.renderObject(
+        find
+            .descendant(
+              of: find.byElementPredicate(
+                (Element x) => identical(x, main!.context as Element),
+              ),
+              matching: find.byType(Viewport),
+            )
+            .first,
+      );
+
+      var offset = 0.0;
+      while (true) {
+        position.jumpTo(offset.clamp(0, position.maxScrollExtent));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        final List<RenderParagraph> texts = <RenderParagraph>[];
+        final List<RenderBox> glass = <RenderBox>[];
+        void visit(RenderObject o) {
+          if (o is RenderParagraph && o.hasSize) {
+            texts.add(o);
+          } else if (isGlass(o) && o is RenderBox && o.hasSize) {
+            glass.add(o);
+          }
+          o.visitChildren(visit);
+        }
+
+        viewport.visitChildren(visit);
+        final Rect visible = Rect.fromLTRB(
+          0,
+          MediaQuery.paddingOf(main.context).top,
+          screen.width,
+          barTop,
+        );
+
+        for (final RenderParagraph p in texts) {
+          final String text = p.text.toPlainText().trim();
+          final Rect r = rectOf(p);
+          if (text.isEmpty || !r.overlaps(visible) || r.width <= 0) {
+            continue;
+          }
+          final String short = text.length > 40
+              ? '${text.substring(0, 40)}…'
+              : text;
+          if (p.didExceedMaxLines) {
+            note('$name: cut off (ellipsis): "$short"');
+          }
+          final double size = p.text.style?.fontSize ?? 14;
+          if (text.length >= 4 && r.width < size * 1.8 && r.height > size * 3) {
+            note('$name: one letter per line: "$short"');
+          }
+          if (!inHorizontal(p) &&
+              (r.right > screen.width + 0.5 || r.left < -0.5)) {
+            note('$name: past the screen side: "$short"');
+          }
+          if (name != 'Search' && code.hasMatch(text)) {
+            note('$name: code name as a label: "$short"');
+          }
+          for (final RenderBox g in glass) {
+            if (isAncestor(g, p)) {
+              continue;
+            }
+            final Rect cut = rectOf(g).intersect(r);
+            if (cut.width > 2 && cut.height > 2) {
+              note('$name: glass over text: "$short"');
+            }
+          }
+        }
+        for (var i = 0; i < glass.length; i++) {
+          for (var j = i + 1; j < glass.length; j++) {
+            final RenderBox a = glass[i];
+            final RenderBox b = glass[j];
+            if (isAncestor(a, b) || isAncestor(b, a)) {
+              continue;
+            }
+            final RenderObject? ga = groupOf(a);
+            if (ga != null && identical(ga, groupOf(b))) {
+              continue;
+            }
+            final Rect cut = rectOf(a).intersect(rectOf(b));
+            if (cut.width > 2 && cut.height > 2) {
+              final Rect ra = rectOf(a);
+              note(
+                '$name: glass over glass at '
+                '${ra.left.round()},${(ra.top + position.pixels).round()} '
+                '(${ra.width.round()}x${ra.height.round()})',
+              );
+            }
+          }
+        }
+
+        if (position.pixels >= position.maxScrollExtent - 0.5) {
+          break;
+        }
+        offset = position.pixels + (barTop - visible.top) * 0.6;
+      }
+
+      // The end of the page, scrolled all the way: above the tab bar.
+      var end = 0.0;
+      void bottom(RenderObject o) {
+        if ((o is RenderParagraph || isGlass(o)) &&
+            o is RenderBox &&
+            o.hasSize) {
+          final Rect r = rectOf(o);
+          if (r.bottom > end && r.top < screen.height) {
+            end = r.bottom;
+          }
+        }
+        o.visitChildren(bottom);
+      }
+
+      viewport.visitChildren(bottom);
+      final double room = barTop - end;
+      if (room < 8) {
+        note('$name: the end is ${(-room).toStringAsFixed(0)}pt under the '
+            'tab bar');
+      }
+      report.add('$name: end ${room.toStringAsFixed(0)}pt above the bar');
+      report.addAll(found);
+      position.jumpTo(0);
+      await tester.pump();
+    }
+
+    report.insert(0, 'defects: $defects');
+    File('design.txt').writeAsStringSync('${report.join('\n')}\n');
+    // ignore: avoid_print
+    print(report.join('\n'));
+  });
+}

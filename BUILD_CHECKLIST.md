@@ -343,7 +343,7 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 Part 1's rebuilt showcase is final: nothing here changes the design, the glass, the palette or the gradient. Measure first (skill 03): there is no phone in this sandbox, so every number below is measured in CI's widget tests (debug mode, the POCO X6 Pro's 2.75 ratio). These numbers count work (frames asked for, glass draws, rebuilds, backdrop samples, decoded bytes), not milliseconds. Profile-mode timings on the phone are for the user.
 
 - [x] **P2-0** Measure before changing anything (skill 03; skill 14, Phase 1).
-  - **Added.** `test/perf_test.dart`: the photos decoded after visiting every tab (images and MB in the image cache, the decodes left to finish). `test/pages_test.dart`: the widgets rebuilt in each frame of a drag, per page (`debugOnRebuildDirtyWidget`), next to the glass draws, repaints and samples it already counted.
+  - **Added.** `test/perf_test.dart`: the photos decoded after visiting every tab (images and MB in the image cache, the decodes left to finish). `test/pages_test.dart`: the widgets rebuilt in each frame of a drag, per page (`debugOnRebuildDirtyWidget`), and the compositor layers of the page at rest, next to the glass draws, repaints and samples it already counted.
   - **Verify.** CI notices `perf` and `pages`: the baseline in `docs/PERFORMANCE.md`.
 
 ## Kit gaps and notes (liquidum 1.0.3)

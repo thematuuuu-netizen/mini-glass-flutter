@@ -96,7 +96,8 @@ void main() {
       'Search',
     ];
     final List<String> report = <String>[
-      'page: glass built / on screen; labels reading the backdrop; per drag '
+      'page: glass built / on screen; labels reading the backdrop; '
+          'compositor layers at rest; per drag '
           'frame: glass draws, list items repainted (holding no glass), '
           'widgets rebuilt; samples/s while dragging',
     ];
@@ -123,6 +124,19 @@ void main() {
         }
       }
       final int labels = find.byType(GlassBrightness).evaluate().length;
+      // Compositor layers in the drawn scene (each repaint boundary,
+      // backdrop filter, clip and offset is one).
+      var layers = 0;
+      void countLayers(Layer layer) {
+        layers++;
+        if (layer is ContainerLayer) {
+          for (Layer? c = layer.firstChild; c != null; c = c.nextSibling) {
+            countLayers(c);
+          }
+        }
+      }
+
+      countLayers(tester.binding.renderViews.first.debugLayer!);
 
       // A finger on the left edge, dragging up 4pt a frame for a second.
       final TestGesture finger = await tester.startGesture(
@@ -149,7 +163,7 @@ void main() {
         await tester.pump(const Duration(microseconds: 16667));
       }
       report.add(
-        '${names[tab]}: $built / $shown; $labels; '
+        '${names[tab]}: $built / $shown; $labels; $layers layers; '
         '${draws.toStringAsFixed(1)}, ${repainted.toStringAsFixed(1)} '
         '(${plain.toStringAsFixed(1)}), ${rebuilt.toStringAsFixed(1)}; '
         '$sampled/s',

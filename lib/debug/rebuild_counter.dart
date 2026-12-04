@@ -119,9 +119,44 @@ class RebuildCounter {
     if (!enabled) {
       return child;
     }
+    return _RebuildScope(child: child);
+  }
+}
+
+/// Owns the counter's lifetime with the app's: a fresh app starts with no
+/// stale report, and when the tree unmounts (a test tearing down) any
+/// pending report window is cancelled — `flutter_test` fails a run that
+/// ends with a Timer still pending.
+class _RebuildScope extends StatefulWidget {
+  const _RebuildScope({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RebuildScope> createState() => _RebuildScopeState();
+}
+
+class _RebuildScopeState extends State<_RebuildScope> {
+  @override
+  void initState() {
+    super.initState();
+    RebuildCounter.report.value = null;
+  }
+
+  @override
+  void dispose() {
+    RebuildCounter.reset();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
-      children: <Widget>[Positioned.fill(child: child), const RebuildReport()],
+      children: <Widget>[
+        Positioned.fill(child: widget.child),
+        const RebuildReport(),
+      ],
     );
   }
 }

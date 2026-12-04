@@ -5,7 +5,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
-import '../shell.dart';
 import '../widgets/section_page.dart';
 import '../widgets/tab_scope.dart';
 

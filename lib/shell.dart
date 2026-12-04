@@ -23,20 +23,6 @@ import 'widgets/now_playing.dart';
 import 'widgets/tab_scope.dart';
 import 'widgets/two_row_tab_scaffold.dart';
 
-/// The tabs' places, for pages that switch tabs.
-abstract final class Tabs {
-  static const int glass = 0;
-  static const int buttons = 1;
-  static const int controls = 2;
-  static const int tabBar = 3;
-  static const int bars = 4;
-  static const int menus = 5;
-  static const int date = 6;
-  static const int sheets = 7;
-  static const int settings = 8;
-  static const int search = 9;
-}
-
 /// The app's sections, one per tab of the kit's `GlassTabScaffold`, and a
 /// search tab. The bar takes its colors, appearance and extras from the
 /// Settings section, as the kit's playground does.

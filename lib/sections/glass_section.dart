@@ -4,7 +4,6 @@ import 'package:liquidum/liquidum.dart';
 
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
-import '../shell.dart';
 import '../widgets/art.dart';
 import '../widgets/section_page.dart';
 import '../widgets/tab_scope.dart';

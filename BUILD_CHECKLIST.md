@@ -365,6 +365,11 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
   - **Added.** `test/settings_flow_test.dart` (`tapSettingsSwitch_turnsTheSettingOffAndShowsIt`): open Settings, scroll to the Badges `SwitchRow`, tap its `GlassSwitch`, and check that `AppSettings.badges` and the switch both show off.
   - **Verify.** CI `flutter test`.
 
+- [x] **P2-5** The sections imported `shell.dart`, and `shell.dart` imports every section: an import cycle (skill 08, dependencies point one way; skill 14, Layer Map). A structure-only commit.
+  - **Cause.** `Glass`, `Search` and `Tab Bar` needed only `Tabs`, the tab indices, and those were declared in `shell.dart`.
+  - **Change.** Moved `Tabs` to `widgets/tab_scope.dart`, next to `TabScope`, which those pages already import. No section imports the shell now. No behaviour changes.
+  - **Verify.** `grep -rn "shell.dart" lib` shows only `app.dart`. CI analyze and test green.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

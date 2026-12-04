@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
-import 'package:mini_glass/shell.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 import 'package:mini_glass/widgets/two_row_tab_scaffold.dart';
 

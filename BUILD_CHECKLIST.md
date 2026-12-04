@@ -182,10 +182,15 @@ Verified in CI run **47224300216**: analyze clean, 14 tests green, debug and rel
 
 ## Round 4 fix pass (phone test of the release APK at `df4ce71`)
 
-- [ ] **R4-1** Heat: the gradient must stop when nothing moves. Fix Prompt 4 itself was not uploaded; this item follows its one-line summary in Fix Prompt 5 ("active" = moving, not touching).
+- [x] **R4-1** Heat: the gradient must stop when nothing moves. Fix Prompt 4 itself was not uploaded; this item follows its one-line summary in Fix Prompt 5 ("active" = moving, not touching).
   - **Cause.** `lib/widgets/activity.dart` reported activity while any finger was down, and from a scroll's start to its end. A resting finger, or a finger held on a drag, kept the gradient animating, so frames were drawn and every glass re-filtered the moving gradient at the display's full rate.
   - **Change.** Activity now means movement: a pointer move with a non-zero delta, or a scroll update with a non-zero delta. After each drawn frame (`addPostFrameCallback`; no timer), if nothing moved since the last frame, it reports rest, so the gradient stops one frame after the last movement.
-  - **Verification.** `test/perf_test.dart` (CI `perf` notice) measures at rest, with a finger resting, and with a finger dragging.
+  - **Verification.** `test/perf_test.dart` (CI `perf` notice), run 47297033400 (green): at rest 0.0 frames/s, 0 samples/s; finger resting 0.0 frames/s (12 samples/s over the 2 s window: the trailing samples of the touch-down frame, not repeating); finger dragging 60 frames/s, 396 samples/s; at rest again 0.0 / 0.0. Before (run 47224300216) a held finger drew 60 frames/s.
+  - **Phone (release APK `mini-glass-release-apk`).** Rest a finger on any page without moving it for 10 s: the gradient must freeze and the phone should not warm; drag, and it moves; lift, and it freezes again.
+- [ ] **R4-2** Glass sizes, one at a time (Fix 5.1).
+  - **Cause.** The Glass page put five glass shapes (30pt square, 64×44, 120×80 r16, 240×120 r28, 400×170 r34) in one wrapping stage. Those sizes were not the kit's: its size demonstration is `example/lib/native_glass.dart` `glassSets['sizes']` (doc/comparison/glass-widgets/stage1), capsules 300pt wide and 30, 44, 62 and 100pt high, plus 300×120 rounded rectangles at radius 12 and 40. The showcase itself (`example/lib/showcase/studio.dart`) shows no glass sizes; it shows button sizes in a `Wrap`.
+  - **Change.** `lib/sections/glass_section.dart`: one `Glass` capsule, 300pt wide (narrower only if the stage is), 30 / 44 / 62 / 100pt high, picked with a `GlassSegmentedControl` (Small / Medium / Large / Very Large; full width, 16pt above the stage, as the showcase's Home tab places its segmented control). `Glass` sizes itself to its child and the kit animates no size change, so the size changes on the next frame without animation. The continuous corners keep their own stage with the comparison's radius 12 and 40 rectangles, 120pt high. The unused `_Size` label is gone.
+  - **Verification.** `test/sizes_test.dart`.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

@@ -9,9 +9,9 @@ import '../widgets/section_page.dart';
 import '../widgets/tab_scope.dart';
 
 /// Part 2 — the material: `Glass` (regular, clear, tinted, dark; capsules
-/// and continuous corners; 30 to 400pt; interactive; visible) and
-/// `GlassGroup` (glass that melts together), over photos, text and the
-/// gradient. Usage as in the kit's README and its showcase's Glass tab
+/// and continuous corners; the kit's sizes, one at a time; interactive;
+/// visible) and `GlassGroup` (glass that melts together), over photos, text
+/// and the gradient. Usage as in the kit's README and its showcase's Glass tab
 /// (example/lib/showcase/studio.dart).
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
@@ -23,6 +23,11 @@ class GlassSection extends StatefulWidget {
 class _GlassSectionState extends State<GlassSection> {
   bool _more = true;
   bool _shown = true;
+
+  // Small, Medium, Large, Very Large: the heights of the kit's size
+  // comparison (example/lib/native_glass.dart, `glassSets['sizes']`).
+  static const List<double> _heights = <double>[30, 44, 62, 100];
+  int _size = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -49,34 +54,52 @@ class _GlassSectionState extends State<GlassSection> {
             _OverText(child: _Materials()),
           ],
         ),
-        const Caption('Capsules and continuous corners · 30 to 400pt'),
+        const Caption('Sizes · one at a time'),
+        // The kit's own size comparison (example/lib/native_glass.dart,
+        // `glassSets['sizes']`; doc/comparison/glass-widgets/stage1):
+        // capsules 300pt wide, 30, 44, 62 and 100pt high, each with the
+        // inputs UIKit gives its size. Glass takes its child's size and
+        // does not animate a change of size, so neither does this.
+        SizedBox(
+          width: double.infinity,
+          child: GlassSegmentedControl<int>(
+            children: const <int, Widget>{
+              0: Text('Small'),
+              1: Text('Medium'),
+              2: Text('Large'),
+              3: Text('Very Large'),
+            },
+            groupValue: _size,
+            onValueChanged: (int i) => setState(() => _size = i),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Stage(
+          photo: 'lisbon',
+          height: 140,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) => Glass(
+              child: SizedBox(
+                width: c.maxWidth < 300 ? c.maxWidth : 300,
+                height: _heights[_size],
+              ),
+            ),
+          ),
+        ),
+        const Caption('Continuous corners'),
         const Stage(
           photo: 'lisbon',
-          height: 220,
-          alignment: Alignment.bottomLeft,
-          child: Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            crossAxisAlignment: WrapCrossAlignment.end,
+          height: 152,
+          child: Row(
             children: <Widget>[
-              Glass(child: SizedBox.square(dimension: 30)),
-              Glass(child: SizedBox(width: 64, height: 44)),
-              Glass(radius: 16, child: SizedBox(width: 120, height: 80)),
-              Glass(
-                radius: 28,
-                child: SizedBox(
-                  width: 240,
-                  height: 120,
-                  child: Center(child: _Size('240pt')),
-                ),
+              // The same comparison's rounded rectangles: 120pt high,
+              // radius 12 and 40.
+              Expanded(
+                child: Glass(radius: 12, child: SizedBox(height: 120)),
               ),
-              Glass(
-                radius: 34,
-                child: SizedBox(
-                  width: 400,
-                  height: 170,
-                  child: Center(child: _Size('400pt')),
-                ),
+              SizedBox(width: 14),
+              Expanded(
+                child: Glass(radius: 40, child: SizedBox(height: 120)),
               ),
             ],
           ),
@@ -370,15 +393,6 @@ class _OverText extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Size extends StatelessWidget {
-  const _Size(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => GlassLabel(text);
 }
 
 class _TunedDescription extends StatelessWidget {

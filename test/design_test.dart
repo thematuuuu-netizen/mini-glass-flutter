@@ -28,22 +28,17 @@ import 'roboto.dart';
 /// - code names shown as labels (`someName`, `Type.value`);
 /// - glass over text or over other glass it does not hold;
 /// - the page's end under the tab bar.
-/// Results go to design.txt (a CI notice).
+/// Results go to design1.txt to design3.txt (CI notices).
 void main() {
   setUpAll(loadRoboto);
 
-  final List<String> all = <String>[];
-  tearDownAll(
-    () => File('design.txt').writeAsStringSync('${all.join('\n')}\n'),
-  );
-
   // The phone at its default display size (3.0), at a larger one (375pt
   // wide), and with larger text (1.2), as Android's display settings allow.
-  for (final (String setup, double ratio, double scale)
-      in const <(String, double, double)>[
-        ('406pt', 3, 1),
-        ('375pt', 1220 / 375, 1),
-        ('406pt, text 1.2x', 3, 1.2),
+  for (final (int run, String setup, double ratio, double scale)
+      in const <(int, String, double, double)>[
+        (1, '406pt', 3, 1),
+        (2, '375pt', 1220 / 375, 1),
+        (3, '406pt, text 1.2x', 3, 1.2),
       ]) {
   testWidgets('every page at $setup: nothing cut off, squeezed or overlapping', (
     WidgetTester tester,
@@ -64,7 +59,7 @@ void main() {
       final String what = d.exceptionAsString().split('\n').first;
       final String stack = '${d.stack}\n${d.toString()}';
       final String source =
-          RegExp(r'package:mini_glass/[\w/]+\.dart[ :]\d+(:\d+)?')
+          RegExp(r'lib/(sections|widgets|settings)/[\w/]+\.dart:\d+:\d+')
               .allMatches(stack)
               .map((Match m) => m.group(0)!)
               .take(3)
@@ -114,6 +109,17 @@ void main() {
         }
       }
       return null;
+    }
+
+    // Text drawn as a picture for glass to bend (no semantics): a backdrop,
+    // like a photo.
+    bool decorative(RenderObject o) {
+      for (RenderObject? p = o.parent; p != null; p = p.parent) {
+        if (p is RenderExcludeSemantics && p.excluding) {
+          return true;
+        }
+      }
+      return false;
     }
 
     bool inHorizontal(RenderObject o) {
@@ -183,6 +189,19 @@ void main() {
         }
       }
 
+      // The app's tab bars: no label cut off.
+      for (final Element e in find.byType(GlassTabBar).evaluate()) {
+        void labels(RenderObject o) {
+          if (o is RenderParagraph && o.hasSize && o.didExceedMaxLines) {
+            note('$name: tab bar label cut off: '
+                '"${o.text.toPlainText()}"');
+          }
+          o.visitChildren(labels);
+        }
+
+        e.renderObject?.visitChildren(labels);
+      }
+
       final RenderObject viewport = tester.renderObject(
         find
             .descendant(
@@ -193,6 +212,30 @@ void main() {
             )
             .first,
       );
+
+      // At rest, scrolled to the top: nothing under the navigation bar.
+      position.jumpTo(0);
+      await tester.pump();
+      var first = double.infinity;
+      void top(RenderObject o) {
+        if ((o is RenderParagraph || isGlass(o)) &&
+            o is RenderBox &&
+            o.hasSize) {
+          final double t = rectOf(o).top;
+          if (t < first) {
+            first = t;
+          }
+        }
+        o.visitChildren(top);
+      }
+
+      viewport.visitChildren(top);
+      final double navBottom = MediaQuery.paddingOf(main.context).top;
+      if (first < navBottom - 0.5) {
+        note('$name: content under the title at rest '
+            '(${(navBottom - first).toStringAsFixed(0)}pt)');
+      }
+      final String gapTop = (first - navBottom).toStringAsFixed(0);
 
       var offset = 0.0;
       while (true) {
@@ -243,7 +286,7 @@ void main() {
             note('$name: code name as a label: "$short"');
           }
           for (final RenderBox g in glass) {
-            if (isAncestor(g, p)) {
+            if (isAncestor(g, p) || decorative(p)) {
               continue;
             }
             final Rect cut = rectOf(g).intersect(r);
@@ -301,7 +344,7 @@ void main() {
         note('$name: the end is ${(-room).toStringAsFixed(0)}pt under the '
             'tab bar');
       }
-      report.add('$name: end ${room.toStringAsFixed(0)}pt above the bar');
+      report.add('$name: top $gapTop, end ${room.toStringAsFixed(0)} (pt)');
       report.addAll(found);
       position.jumpTo(0);
       await tester.pump();
@@ -310,7 +353,7 @@ void main() {
     FlutterError.onError = previous;
     report.insert(0, '$setup: defects $defects, errors ${errors.length}');
     report.addAll(errors);
-    all.addAll(report);
+    File('design$run.txt').writeAsStringSync('${report.join('\n')}\n');
     // ignore: avoid_print
     print(report.join('\n'));
   });

@@ -63,6 +63,24 @@ void main() {
         .evaluate()
         .length;
     final int firstDraws = glassDraws;
+    // The first frame's compositor layers, and its backdrop filters: each
+    // drawn glass, and each row of the tab bar once its shaders are in,
+    // pushes its own (a bar still loading them draws nothing).
+    var firstLayers = 0;
+    var firstFilters = 0;
+    void countLayers(Layer layer) {
+      firstLayers++;
+      if (layer is BackdropFilterLayer) {
+        firstFilters++;
+      }
+      if (layer is ContainerLayer) {
+        for (Layer? c = layer.firstChild; c != null; c = c.nextSibling) {
+          countLayers(c);
+        }
+      }
+    }
+
+    countLayers(tester.binding.renderViews.first.debugLayer!);
     final int firstRebuilds = rebuilds;
     final int photosRequested = images.pendingImageCount + images.currentSize;
 
@@ -99,7 +117,8 @@ void main() {
     final String report = <String>[
       'first frame: ${first.elapsedMilliseconds} ms (debug test, to compare '
           'runs only); $firstWidgets widgets, $firstGlass glass built, '
-          '$firstRebuilds builds, $firstDraws glass draws',
+          '$firstRebuilds builds, $firstDraws glass draws, $firstLayers '
+          'layers, $firstFilters backdrop filters',
       'photos requested by the first frame: $photosRequested, while the '
           'launch frames run: $photosDuringLaunch; decoded once at rest: '
           '$decoded images, ${decodedMb.toStringAsFixed(1)} MB',

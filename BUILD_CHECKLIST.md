@@ -384,12 +384,13 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
     - the photos requested and decoded at launch;
     - the frames the app draws on its own after the first frame until it rests, with their glass draws, backdrop samples and builds.
   - The CI notice is `startup`, added to the workflow's Report step.
+  - The first frame's compositor layers and backdrop filters are also counted. Each drawn glass, and each tab bar row once its shaders are in, pushes its own filter.
   - `test/pages_test.dart` also counts, per page, the kit tab bar's paints per drag frame (`_RenderGlassTabBar`; each row of the portrait bar is one).
   - **Verify.** The `startup` notice is the baseline below.
 - [x] **R6-1** The launch decoded every photo (23.4 MB), but the first screen shows none (Phase 1 finding; Phase 5; skill 02, "do not decode at start what the first screen never shows").
   - **Cause.** `MiniGlassApp` precached all 9 photos and thumbnails while building the first frame (`didChangeDependencies`). The app opens on Glass, which has no photo. So 23.4 MB of JPEG decoding and texture uploads ran on the engine's worker threads during the launch frames, competing with the first frame's glass.
   - **Change.** `lib/app.dart`: the precache starts after the launch has come to rest. After each drawn frame it checks whether another frame follows; after the first frame that leaves none, it precaches once. There is no timer. Every photo is still decoded before a tab shows it, so nothing pops in (skill 21's precache rule is kept). The look is unchanged.
-  - **Verify.** The `startup` notice (photos requested by the first frame and during the launch frames). `test/startup_test.dart` now asserts that no photo is requested while the launch frames run, and that all 9 are decoded once it rests. Before: 9 requested by the first frame, 23.4 MB decoded during the launch.
+  - **Verify.** The `startup` notice (photos requested by the first frame and during the launch frames). `test/startup_test.dart` now asserts that no photo is requested while the launch frames run, and that all 9 are decoded once it rests. Before: 9 requested by the first frame, 23.4 MB decoded during the launch. After (run 47383978596 ✓): 0 by the first frame, 0 during the 16 launch frames, then 9 images / 23.4 MB once at rest. After visiting every tab it is still 9 / 23.4 MB, so no photo is decoded twice.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

@@ -31,15 +31,49 @@ import 'roboto.dart';
 void main() {
   setUpAll(loadRoboto);
 
-  testWidgets('every page: nothing cut off, squeezed or overlapping', (
+  final List<String> all = <String>[];
+  tearDownAll(
+    () => File('design.txt').writeAsStringSync('${all.join('\n')}\n'),
+  );
+
+  // The phone at its default display size (3.0), at a larger one (375pt
+  // wide), and with larger text (1.2), as Android's display settings allow.
+  for (final (String setup, double ratio, double scale)
+      in const <(String, double, double)>[
+        ('406pt', 3, 1),
+        ('375pt', 1220 / 375, 1),
+        ('406pt, text 1.2x', 3, 1.2),
+      ]) {
+  testWidgets('every page at $setup: nothing cut off, squeezed or overlapping', (
     WidgetTester tester,
   ) async {
-    const double ratio = 3;
     tester.view
       ..devicePixelRatio = ratio
       ..physicalSize = const Size(1220, 2712);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final Size screen = tester.view.physicalSize / ratio;
+
+    // Layout errors, one line each: what, and the app's line it came from.
+    final List<String> errors = <String>[];
+    final FlutterExceptionHandler? previous = FlutterError.onError;
+    var where = 'start';
+    FlutterError.onError = (FlutterErrorDetails d) {
+      final String what = d.exceptionAsString().split('\n').first;
+      final String stack = '${d.stack}\n${d.toString()}';
+      final String source =
+          RegExp(r'package:mini_glass/[\w/]+\.dart[ :]\d+(:\d+)?')
+              .allMatches(stack)
+              .map((Match m) => m.group(0)!)
+              .take(3)
+              .join(' < ');
+      final String line = '$where: $what @ $source';
+      if (!errors.contains(line)) {
+        errors.add(line);
+      }
+    };
+    addTearDown(() => FlutterError.onError = previous);
 
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
@@ -101,6 +135,7 @@ void main() {
 
     for (var tab = 0; tab < pages.length; tab++) {
       final (String name, Type section) = pages[tab];
+      where = name;
       tabs.index = tab;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -271,9 +306,12 @@ void main() {
       await tester.pump();
     }
 
-    report.insert(0, 'defects: $defects');
-    File('design.txt').writeAsStringSync('${report.join('\n')}\n');
+    FlutterError.onError = previous;
+    report.insert(0, '$setup: defects $defects, errors ${errors.length}');
+    report.addAll(errors);
+    all.addAll(report);
     // ignore: avoid_print
     print(report.join('\n'));
   });
+  }
 }

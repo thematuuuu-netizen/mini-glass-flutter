@@ -79,6 +79,18 @@ void main() {
     final (double activeFrames, double activeSamples) = await measure(
       moving: finger,
     );
+    // The finger stops, still down: the gradient goes on for about 300ms
+    // (Activity.linger), then stops. Frames counted until none is asked.
+    var lingerFrames = 0;
+    for (var i = 0; i < 120; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+      if (!SchedulerBinding.instance.hasScheduledFrame) {
+        break;
+      }
+      lingerFrames++;
+    }
+    final double lingerMs = lingerFrames * 16.667;
+    final (double stoppedFrames, _) = await measure();
     await finger.up();
     for (var i = 0; i < 240; i++) {
       await tester.pump(const Duration(microseconds: 16667));
@@ -140,6 +152,9 @@ void main() {
           'samples ${stillSamples.toStringAsFixed(1)}/s',
       'finger dragging: frames ${activeFrames.toStringAsFixed(1)}/s, '
           'samples ${activeSamples.toStringAsFixed(1)}/s',
+      'finger stopped, still down: frames for '
+          '${lingerMs.toStringAsFixed(0)}ms, then '
+          '${stoppedFrames.toStringAsFixed(1)}/s',
       'at rest again: frames ${afterFrames.toStringAsFixed(1)}/s, '
           'samples ${afterSamples.toStringAsFixed(1)}/s',
       'mounted after visiting every tab: $mountedGlass glass, '
@@ -158,6 +173,9 @@ void main() {
     expect(afterFrames, 0, reason: report);
     expect(stillFrames, lessThanOrEqualTo(1), reason: report);
     expect(activeFrames, greaterThan(50), reason: report);
+    // About 300ms after the last movement, then nothing.
+    expect(lingerMs, inInclusiveRange(250, 400), reason: report);
+    expect(stoppedFrames, 0, reason: report);
     expect(hiddenSampling, 0, reason: report);
   });
 }

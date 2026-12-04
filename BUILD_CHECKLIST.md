@@ -235,6 +235,15 @@ Verified in CI run **47224300216**: analyze clean, 14 tests green, debug and rel
     - Text controllers in alerts are disposed after the alert returns, as the showcase's `plan.dart` rename does.
   - **Phone (release APK).** Settings: drag the gradient speed slider back and forth for 10 s; it should stay smooth; close and reopen the app: the last value is kept. Tab Bar page: scroll the 30 rows; Menus page: scroll past the photos; both smooth, glass still stays on its content while scrolling (Glass and Controls pages).
 
+## Round 5 fix pass (phone test round 5, release APK of run #34 at `df4ce71`)
+
+Note: the phone test was made with run #34's APK (`df4ce71`), from before Round 4 (R4-1 to R4-4). Each defect below is checked again against the current code.
+
+- [ ] **R5-1** Gradient: static by default, moving only while something moves, stopping about 300ms after the last movement (Fix 6.1, Fix Prompt 4 F1).
+  - **Cause.** In run #34's APK the gradient ran while any finger touched the screen (`activity.dart` counted pointer-down). R4-1 (`55f65c0`) already changed this to movement only and fixed `perf_test.dart`'s assertion (it had asserted 60 frames/s under a held finger); it stopped one frame after the last movement, not ~300ms as F1 asks.
+  - **Change.** `lib/widgets/activity.dart`: `linger` (300ms). After each drawn frame it compares the frame's time with the last frame in which something moved; past 300ms it reports rest. No timer, no frame rate set anywhere; the Settings gradient toggle and speed unchanged.
+  - **Verification.** `test/perf_test.dart`: after a drag stops (finger still down) the frames last 250–400ms, then 0/s.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

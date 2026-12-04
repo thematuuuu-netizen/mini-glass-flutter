@@ -15,10 +15,21 @@ import 'package:flutter/widgets.dart';
 ///
 /// It needs no timer and no polling: it listens to the pointer moves and
 /// scroll updates that pass through it anyway, and after each drawn frame
-/// looks whether anything moved since the last one; when nothing did, it
-/// reports rest (one frame after the last movement).
+/// looks at the frame's time; once [linger] has passed since the last frame
+/// in which anything moved, it reports rest. (While it reports activity the
+/// gradient is drawing frames, so there is always a next frame to look at.)
 class Activity extends StatefulWidget {
-  const Activity({super.key, required this.builder, required this.child});
+  const Activity({
+    super.key,
+    this.linger = const Duration(milliseconds: 300),
+    required this.builder,
+    required this.child,
+  });
+
+  /// How long after the last movement it still reports activity (Fix
+  /// Prompt 4, F1: about 300ms), so a slow finger, whose moves can skip
+  /// frames, does not stop and start the gradient between them.
+  final Duration linger;
 
   /// Builds with whether the user is active; [child] passed through as is.
   final Widget Function(BuildContext context, bool active, Widget child)
@@ -35,6 +46,8 @@ class _ActivityState extends State<Activity> {
   bool _moved = false;
   bool _active = false;
   bool _checking = false;
+  // The time of the last drawn frame in which something had moved.
+  Duration? _lastMove;
 
   void _move() {
     _moved = true;
@@ -44,21 +57,27 @@ class _ActivityState extends State<Activity> {
     _watch();
   }
 
-  // After the next drawn frame: rest if nothing moved since this check.
+  // After the next drawn frame: rest once [Activity.linger] has passed
+  // since the last frame in which something moved.
   void _watch() {
     if (_checking) {
       return;
     }
     _checking = true;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
+    SchedulerBinding.instance.addPostFrameCallback((Duration time) {
       _checking = false;
       if (!mounted) {
         return;
       }
       if (_moved) {
         _moved = false;
+        _lastMove = time;
+      }
+      final Duration? last = _lastMove;
+      if (last != null && time - last < widget.linger) {
         _watch();
       } else if (_active) {
+        _lastMove = null;
         setState(() => _active = false);
       }
     });

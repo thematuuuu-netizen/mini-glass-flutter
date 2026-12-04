@@ -1,9 +1,11 @@
 // Mini Glass — a showcase of the liquidum kit (Apple's Liquid Glass for
 // Flutter, measured against UIKit), portrait or landscape, for Android.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:liquidum/liquidum.dart';
 
 import 'app.dart';
+import 'design/tokens.dart';
 import 'settings/orientation.dart';
 import 'settings/settings_store.dart';
 
@@ -11,6 +13,12 @@ export 'app.dart' show MiniGlassApp;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // A widget that fails to build shows a quiet line in a release build,
+  // not a red or grey box (skill 21, friendly-error-view). Debug builds
+  // and tests keep Flutter's own error widget, so a failure stays loud.
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) => const _ErrorView();
+  }
   // As the kit's showcase does: load the glass shader ahead of time.
   await Glass.precache();
   // The Settings section's choices, as last saved.
@@ -18,4 +26,29 @@ Future<void> main() async {
   // Portrait by default, turning with the phone (Settings → Orientation).
   await OrientationSync(store.settings).apply();
   runApp(MiniGlassApp(settings: store.settings));
+}
+
+/// What a widget that failed to build shows in a release build.
+class _ErrorView extends StatelessWidget {
+  const _ErrorView();
+
+  @override
+  Widget build(BuildContext context) {
+    const AppTokens t = AppTokens.standard;
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(t.space16),
+        child: Text(
+          'This part could not be shown.',
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontSize: t.caption,
+            fontWeight: t.regular,
+            color: t.colors.gray,
+          ),
+        ),
+      ),
+    );
+  }
 }

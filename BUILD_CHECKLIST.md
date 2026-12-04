@@ -301,6 +301,15 @@ Note: the phone test was made with run #34's APK (`df4ce71`), from before Round 
   - **Verification.** Run 47330858642 (`1d1d31b`), `design` notice (the top and end figures per page, four setups).
   - **Phone check.** Scroll to the very end of Settings and of every page: the last line sits above the tab bar. Scrolling, content passes under both bars by design.
 
+## Part 1 — showcase rebuild (Master Prompt Part 1)
+
+The showcase's layout was rejected on the phone ("looks like a broken AI app": text under glass, photo sizes and places, spacing, hierarchy). It is rebuilt from zero on the design skills (Section B: 10, 15, 18, 19, 20, 21, with 01 and 09 for the layout); the kit's widgets, the glass look, the palette and the gradient are unchanged. Each value's source is noted in `lib/design/tokens.dart`. Phase 0 (the fix note's #42 and #43) was already fixed on this branch: #43 in `a544677`, #42 by R5-7 to R5-11; only checked.
+
+- [x] **P1-1** One token source and one house pressable (skill 18).
+  - **Was.** Hex colours, radii, paddings and sizes written into every widget; three different tap wrappers.
+  - **Now.** `lib/design/tokens.dart`: `AppTokens` (`ThemeExtension`, `context.tokens`): the 8-pt spacing (skill 15), four type sizes and two weights (skills 10, 15), the kit showcase's radii and skill 20's concentric inner radius, 44pt targets (skill 10), the 600pt breakpoint and 800pt content width (skill 09), and the colours, every one the kit's or the app's existing value. `lib/widgets/pressable.dart`: the one `Pressable` (opaque hit area, 0.975 press over 90ms, a selection click, button semantics). `lib/app.dart`: the tokens mounted above `CupertinoApp` with no Material splash (skill 18); every photo precached (skill 21, precache-icons). `lib/main.dart`: a quiet error line in release builds (skill 21, friendly-error-view).
+  - **Verify.** `grep -rn "Color(0x" lib/sections lib/widgets` finds nothing.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

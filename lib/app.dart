@@ -1,10 +1,15 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show Theme;
+
+import 'design/tokens.dart';
 import 'gradient/gradient.dart';
 import 'settings/app_settings.dart';
 import 'shell.dart';
 import 'widgets/activity.dart';
+import 'widgets/art.dart';
 
 /// The app: the settings over everything, one gradient clock for every
 /// page, and the accessibility settings applied as the kit reads them
@@ -22,6 +27,21 @@ class MiniGlassApp extends StatefulWidget {
 class _MiniGlassAppState extends State<MiniGlassApp> {
   late final AppSettings _settings = widget.settings ?? AppSettings();
 
+  bool _precached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Every photo decoded ahead of time, so none pops in as its section
+    // first shows it (skill 21, precache-icons: all asset images).
+    if (!_precached) {
+      _precached = true;
+      for (final String name in photoNames) {
+        precacheImage(photoAsset(name), context);
+      }
+    }
+  }
+
   @override
   void dispose() {
     if (widget.settings == null) {
@@ -34,12 +54,17 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
   Widget build(BuildContext context) {
     return AppScope(
       settings: _settings,
-      child: CupertinoApp(
-        title: 'Mini Glass',
-        debugShowCheckedModeBanner: false,
-        builder: (BuildContext context, Widget? child) =>
-            _Environment(child: child!),
-        home: const Shell(),
+      // The design tokens (`context.tokens`), above the app so its own
+      // `CupertinoTheme` still decides every Cupertino and kit look.
+      child: Theme(
+        data: AppTokens.theme,
+        child: CupertinoApp(
+          title: 'Mini Glass',
+          debugShowCheckedModeBanner: false,
+          builder: (BuildContext context, Widget? child) =>
+              _Environment(child: child!),
+          home: const Shell(),
+        ),
       ),
     );
   }

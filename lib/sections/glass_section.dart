@@ -2,17 +2,33 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../shell.dart';
 import '../widgets/art.dart';
 import '../widgets/section_page.dart';
 import '../widgets/tab_scope.dart';
 
-/// Part 2 — the material: `Glass` (regular, clear, tinted, dark; capsules
-/// and continuous corners; the kit's sizes, one at a time; interactive;
-/// visible) and `GlassGroup` (glass that melts together), over photos, text
-/// and the gradient. Usage as in the kit's README and its showcase's Glass tab
+/// The material: `Glass` (regular, clear, tinted, dark; the kit's sizes;
+/// continuous corners; interactive; visible) and `GlassGroup` (glass that
+/// melts together), floating over the app's gradient as the kit's
+/// showcase's Glass tab floats it over its one backdrop
 /// (example/lib/showcase/studio.dart).
+///
+/// ```text
+/// compact (< 600pt)               regular (> 600pt, max 800pt)
+/// Glass                    (i)    Glass                              (i)
+/// MATERIALS                       MATERIALS          SIZES
+/// (Regular)(Clear)(Tinted)(Dark)  (Reg)(Clear)(Tint)  [Sm|Md|Lg|XL]
+/// SIZES                           (Dark)              (=====300=====)
+/// [ Small | Medium | Large | XL ] CORNERS            GROUPS
+/// (============300============)   [r12]  [r40]       (x)(o)(o)(o) ...
+/// CORNERS                         PRESS              SHOW AND HIDE
+/// [ r12 ]        [ r40 ]          [Press and drag]   (Hide) [Materializes]
+/// GROUPS                          TUNED IN SETTINGS
+/// (x)(o)(o)(o)  (O)(O)  (Me)(lt)  [This glass follows Settings  (Settings)]
+/// PRESS / SHOW AND HIDE / TUNED IN SETTINGS, one under the other
+/// ```
 class GlassSection extends StatefulWidget {
   const GlassSection({super.key});
 
@@ -27,10 +43,13 @@ class _GlassSectionState extends State<GlassSection> {
   // Small, Medium, Large, Very Large: the heights of the kit's size
   // comparison (example/lib/native_glass.dart, `glassSets['sizes']`).
   static const List<double> _heights = <double>[30, 44, 62, 100];
+  static const double _sizeWidth = 300;
   int _size = 2;
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final Brightness system = MediaQuery.platformBrightnessOf(context);
     return SectionPage(
       title: 'Glass',
       actions: <GlassBarItem>[
@@ -47,153 +66,100 @@ class _GlassSectionState extends State<GlassSection> {
         ),
       ],
       children: <Widget>[
-        const Caption('Material · over a photo and over text'),
-        const Columns(
-          children: <Widget>[
-            Stage(photo: 'jellyfish', height: 190, child: _Materials()),
-            _OverText(child: _Materials()),
-          ],
-        ),
-        const Caption('Sizes · one at a time'),
-        // The kit's own size comparison (example/lib/native_glass.dart,
-        // `glassSets['sizes']`; doc/comparison/glass-widgets/stage1):
-        // capsules 300pt wide, 30, 44, 62 and 100pt high, each with the
-        // inputs UIKit gives its size. Glass takes its child's size and
-        // does not animate a change of size, so neither does this.
-        SizedBox(
-          width: double.infinity,
-          child: GlassSegmentedControl<int>(
-            children: const <int, Widget>{
-              0: SegmentLabel('Small'),
-              1: SegmentLabel('Medium'),
-              2: SegmentLabel('Large'),
-              3: SegmentLabel('Very Large'),
-            },
-            groupValue: _size,
-            onValueChanged: (int i) => setState(() => _size = i),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Stage(
-          photo: 'lisbon',
-          height: 140,
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints c) => Glass(
-              child: SizedBox(
-                width: c.maxWidth < 300 ? c.maxWidth : 300,
-                height: _heights[_size],
-              ),
-            ),
-          ),
-        ),
-        const Caption('Continuous corners'),
-        const Stage(
-          photo: 'lisbon',
-          height: 152,
-          child: Row(
-            children: <Widget>[
-              // The same comparison's rounded rectangles: 120pt high,
-              // radius 12 and 40.
-              Expanded(
-                child: Glass(radius: 12, child: SizedBox(height: 120)),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Glass(radius: 40, child: SizedBox(height: 120)),
-              ),
-            ],
-          ),
-        ),
-        const Caption('Groups · glass melts where it comes close'),
-        Stage(
-          photo: 'cinque_terre',
-          height: 120,
-          child: Builder(
-            builder: (BuildContext context) {
-              // Glass in a group melts where it comes close; glass
-              // appearing grows out of its neighbors.
-              final Widget more = GlassGroup(
-                spacing: 20,
-                child: Row(
-                  children: <Widget>[
-                    GlassButton(
-                      icon: _more
-                          ? CupertinoIcons.xmark
-                          : CupertinoIcons.ellipsis,
-                      onPressed: () => setState(() => _more = !_more),
-                    ),
-                    for (final IconData icon in const <IconData>[
-                      CupertinoIcons.share,
-                      CupertinoIcons.bookmark,
-                      CupertinoIcons.trash,
-                    ]) ...<Widget>[
-                      const SizedBox(width: 6),
-                      Glass(
-                        visible: _more,
-                        child: SizedBox.square(
-                          dimension: 34.33,
-                          child: _more
-                              ? Icon(
-                                  icon,
-                                  size: 18,
-                                  color: const Color(0xFFFFFFFF),
-                                )
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-              const Widget pair = GlassGroup(
-                spacing: 24,
-                child: Row(
-                  children: <Widget>[
-                    Glass(child: SizedBox.square(dimension: 48)),
-                    SizedBox(width: 4),
-                    Glass(child: SizedBox.square(dimension: 60)),
-                  ],
-                ),
-              );
-              const Widget melted = GlassGroup(
-                spacing: 16,
-                child: Row(
-                  children: <Widget>[
-                    Glass(child: Pill('Melted')),
-                    SizedBox(width: 2),
-                    Glass(child: Pill('together')),
-                  ],
-                ),
-              );
-              // Portrait: the three groups wrap onto two lines.
-              if (MediaQuery.sizeOf(context).width < Columns.sideBySide) {
-                return Wrap(
-                  spacing: 24,
-                  runSpacing: 16,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[more, pair, melted],
-                );
-              }
-              return Row(
-                children: <Widget>[
-                  more,
-                  const Spacer(),
-                  pair,
-                  const SizedBox(width: 24),
-                  melted,
-                ],
-              );
-            },
-          ),
-        ),
-        const Caption('Interactive and visible'),
         Columns(
           children: <Widget>[
-            // Any glass can take a finger: it swells, glows and stretches
-            // toward a drag.
-            Stage(
-              photo: 'aurora',
-              height: 130,
+            Block(
+              caption: 'Materials',
+              footer: 'Press any of them: glass swells and glows under a '
+                  'finger.',
+              framed: false,
+              child: _Materials(system: system),
+            ),
+            Block(
+              caption: 'Sizes',
+              footer: 'Glass takes the size of what it holds: '
+                  '${_sizeWidth.round()} × ${_heights[_size].round()}pt.',
+              framed: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // The kit's own size comparison: capsules 300pt wide,
+                  // 30, 44, 62 and 100pt high. Glass does not animate a
+                  // change of size, so neither does this.
+                  GlassSegmentedControl<int>(
+                    children: const <int, Widget>{
+                      0: SegmentLabel('Small'),
+                      1: SegmentLabel('Medium'),
+                      2: SegmentLabel('Large'),
+                      3: SegmentLabel('Very Large'),
+                    },
+                    groupValue: _size,
+                    onValueChanged: (int i) => setState(() => _size = i),
+                  ),
+                  SizedBox(height: t.space16),
+                  // The tallest size's room, always: what is below never
+                  // moves when the size changes.
+                  SizedBox(
+                    height: _heights.last,
+                    child: Center(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints c) =>
+                            Glass(
+                              child: SizedBox(
+                                width: c.maxWidth < _sizeWidth
+                                    ? c.maxWidth
+                                    : _sizeWidth,
+                                height: _heights[_size],
+                              ),
+                            ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Columns(
+          children: <Widget>[
+            Block(
+              caption: 'Corners',
+              footer: 'Continuous corners, 12 and 40pt, as UIKit draws '
+                  'them.',
+              framed: false,
+              child: Row(
+                children: <Widget>[
+                  // The same comparison's rounded rectangles: 120pt
+                  // high, radius 12 and 40.
+                  const Expanded(
+                    child: Glass(radius: 12, child: SizedBox(height: 120)),
+                  ),
+                  SizedBox(width: t.space16),
+                  const Expanded(
+                    child: Glass(radius: 40, child: SizedBox(height: 120)),
+                  ),
+                ],
+              ),
+            ),
+            Block(
+              caption: 'Groups',
+              footer: 'In a group, glass melts where it comes close, and '
+                  'new glass grows out of its neighbours.',
+              framed: false,
+              child: _Groups(
+                more: _more,
+                onMore: () => setState(() => _more = !_more),
+              ),
+            ),
+          ],
+        ),
+        Columns(
+          children: <Widget>[
+            Block(
+              caption: 'Press',
+              framed: false,
+              // Any glass can take a finger: it swells, glows and
+              // stretches toward a drag.
               child: Glass(
                 interactive: true,
                 radius: 30,
@@ -203,37 +169,41 @@ class _GlassSectionState extends State<GlassSection> {
                     child: Text(
                       'Press and drag',
                       style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: CupertinoColors.label.resolveFrom(context),
+                        fontSize: t.body,
+                        fontWeight: t.emphasis,
+                        color: t.colors.label.resolveFrom(context),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            Stage(
-              photo: 'golden_gate',
-              height: 130,
+            Block(
+              caption: 'Show and hide',
+              framed: false,
               child: Row(
                 children: <Widget>[
                   GlassButton(
                     label: _shown ? 'Hide' : 'Show',
                     onPressed: () => setState(() => _shown = !_shown),
                   ),
-                  const SizedBox(width: 16),
+                  SizedBox(width: t.space16),
                   // Glass materializes and dematerializes.
-                  Glass(
-                    visible: _shown,
-                    radius: 22,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
-                      ),
-                      child: GlassLabel(
-                        'Materializes',
-                        icon: CupertinoIcons.sparkles,
+                  Flexible(
+                    child: Glass(
+                      visible: _shown,
+                      radius: t.radiusPhoto,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: t.space24,
+                          vertical: t.space16,
+                        ),
+                        child: GlassLabel(
+                          'Materializes',
+                          icon: CupertinoIcons.sparkles,
+                          brightness: system,
+                          wrap: true,
+                        ),
                       ),
                     ),
                   ),
@@ -242,54 +212,34 @@ class _GlassSectionState extends State<GlassSection> {
             ),
           ],
         ),
-        const Caption('Tuned in Settings'),
-        Stage(
-          photo: 'fjords',
-          height: 150,
-          child: TunedGlass(
-            radius: 28,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: _TunedDescription(settings: AppScope.of(context)),
-            ),
-          ),
+        Block(
+          caption: 'Tuned in Settings',
+          child: Panel(child: _Tuned(settings: AppScope.of(context))),
         ),
       ],
     );
   }
 }
 
-/// Regular, clear, tinted and dark glass (the kit's README and showcase).
+/// Regular, clear, tinted and dark glass (the kit's README and showcase),
+/// each taking a finger with the kit's own press (`interactive`).
 ///
-/// The showcase's are still glass, with no action. Here they also take a
-/// finger, with the kit's own press (`interactive`, as the showcase's
-/// "Press and drag" glass): on pointer-down they swell and glow under the
-/// finger, and stretch toward a drag. No action: the showcase gives them
-/// none.
-///
-/// Their appearance is the system's, as the showcase shows them. Small glass
-/// left to itself follows the luma behind it (the kit's `Glass.brightness`,
-/// UIKit's switch: dark below 0.210, light again only above 0.492). The
-/// showcase's pills float over one full-screen photo fixed behind the list
-/// (luma 0.3-0.4 under them: always the system's look). Ours scroll in small
-/// cards beside darker ones, and a pill reads its backdrop at its place of
-/// the frame before, so a fast scroll can read the dark card next to it:
-/// the pill turns dark, and the photo is never bright enough to turn it back.
-/// The glass's colors still follow what is behind it. Their labels read
-/// the backdrop the same way (`GlassBrightness`, in the showcase's
-/// `GlassLabel`) and could turn white on light glass; they take the system's
-/// appearance too, which is what the showcase's labels show over its photo
-/// (luma above 0.210: no switch).
+/// Their look is the system's, set rather than read: over the moving
+/// gradient, small glass left to itself would follow the luma behind it
+/// (UIKit's switch: dark below 0.210, light only above 0.492) and could
+/// flip as a dark part of the gradient drifts under it. Their labels take
+/// the same look.
 class _Materials extends StatelessWidget {
-  const _Materials();
+  const _Materials({required this.system});
+
+  final Brightness system;
 
   @override
   Widget build(BuildContext context) {
-    final Brightness system = MediaQuery.platformBrightnessOf(context);
+    final AppTokens t = context.tokens;
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
+      spacing: t.space8,
+      runSpacing: t.space8,
       children: <Widget>[
         Glass(
           interactive: true,
@@ -305,123 +255,137 @@ class _Materials extends StatelessWidget {
         Glass(
           interactive: true,
           brightness: system,
-          tint: const Color(0xB3FF8D28),
+          tint: t.colors.orangeTint,
           child: Pill('Tinted', brightness: system),
         ),
-        Glass(
+        const Glass(
           interactive: true,
           brightness: Brightness.dark,
-          child: Pill('Dark', brightness: system),
+          child: Pill('Dark', brightness: Brightness.dark),
         ),
       ],
     );
   }
 }
 
-/// Dense, many-colored text for glass to bend: refraction reads best over
-/// detail.
-class _OverText extends StatelessWidget {
-  const _OverText({required this.child});
+/// Three groups: one whose glass grows out of its button, a pair that
+/// melts, and two labels melted together.
+class _Groups extends StatelessWidget {
+  const _Groups({required this.more, required this.onMore});
 
-  final Widget child;
-
-  static const List<Color> _colors = <Color>[
-    Color(0xFFFFFFFF),
-    Color(0xFFFFE066),
-    Color(0xFF7CF5FF),
-    Color(0xFFFF8FAB),
-    Color(0xFFB9FBC0),
-  ];
-
-  static const List<String> _words = <String>[
-    'LIQUID',
-    'GLASS',
-    'REFRACTS',
-    'FROSTS',
-    'LIGHTS',
-    'ITS',
-    'RIM',
-    'BENDS',
-    'WHAT',
-    'IS',
-    'BEHIND',
-    'IT',
-  ];
+  final bool more;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
-    // As a Stage: 190pt, or taller when the pills need more (they wrap
-    // onto more rows on a narrow screen), so they never spill over its edge
-    // or over one another. The words are the backdrop the glass bends, as a
-    // photo is (a picture to screen readers: excluded from semantics).
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 190),
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          Positioned.fill(
-            child: ExcludeSemantics(
-              child: ClipRSuperellipse(
-              borderRadius: BorderRadius.circular(28),
-              child: ColoredBox(
-                color: const Color(0xFF14121F),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Text.rich(
-                    TextSpan(
-                      children: <TextSpan>[
-                        for (var i = 0; i < 60; i++)
-                          TextSpan(
-                            text: '${_words[i % _words.length]} ',
-                            style: TextStyle(
-                              color: _colors[i % _colors.length],
-                              fontWeight: i.isEven
-                                  ? FontWeight.w800
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                      ],
-                    ),
-                    style: const TextStyle(fontSize: 19, height: 1.15),
-                    overflow: TextOverflow.clip,
+    final AppTokens t = context.tokens;
+    final Brightness system = MediaQuery.platformBrightnessOf(context);
+    final Color glyph = system == Brightness.dark
+        ? t.colors.onDarkGlass
+        : t.colors.onLightGlass;
+    return Wrap(
+      spacing: t.space24,
+      runSpacing: t.space16,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        GlassGroup(
+          spacing: 20,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              GlassButton(
+                icon: more ? CupertinoIcons.xmark : CupertinoIcons.ellipsis,
+                onPressed: onMore,
+              ),
+              for (final (IconData icon, String name)
+                  in const <(IconData, String)>[
+                    (CupertinoIcons.share, 'Share'),
+                    (CupertinoIcons.bookmark, 'Bookmark'),
+                    (CupertinoIcons.trash, 'Delete'),
+                  ]) ...<Widget>[
+                SizedBox(width: t.space4),
+                // The kit's small button's size (34.33pt).
+                Glass(
+                  visible: more,
+                  brightness: system,
+                  child: SizedBox.square(
+                    dimension: 34.33,
+                    child: more
+                        ? Icon(
+                            icon,
+                            size: 18,
+                            color: glyph,
+                            semanticLabel: name,
+                          )
+                        : null,
                   ),
                 ),
-              ),
-            ),
-            ),
+              ],
+            ],
           ),
-          Padding(padding: const EdgeInsets.all(16), child: child),
-        ],
-      ),
+        ),
+        // The kit's showcase pair (studio.dart): 48 and 60pt, 4pt apart.
+        const GlassGroup(
+          spacing: 24,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Glass(child: SizedBox.square(dimension: 48)),
+              SizedBox(width: 4),
+              Glass(child: SizedBox.square(dimension: 60)),
+            ],
+          ),
+        ),
+        GlassGroup(
+          spacing: 16,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Glass(
+                brightness: system,
+                child: Pill('Melted', brightness: system),
+              ),
+              const SizedBox(width: 2),
+              Glass(
+                brightness: system,
+                child: Pill('together', brightness: system),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _TunedDescription extends StatelessWidget {
-  const _TunedDescription({required this.settings});
+/// The glass Settings tunes, saying how it is tuned, with the way there.
+class _Tuned extends StatelessWidget {
+  const _Tuned({required this.settings});
 
   final AppSettings settings;
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     final AppSettings s = settings;
-    final String brightness = switch (s.glassBrightness) {
-      null => 'adaptive',
+    final String style = switch (s.glassStyle) {
+      GlassStyle.regular => 'Regular',
+      GlassStyle.clear => 'Clear',
+    };
+    final String look = switch (s.glassBrightness) {
+      null => 'adapts to what is behind it',
       Brightness.light => 'light',
       Brightness.dark => 'dark',
     };
-    return Row(
+    final String tint = s.glassTint == null ? 'no tint' : 'tinted';
+    final String press = s.glassInteractive ? 'takes a finger' : 'still';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Expanded(
-          child: TitleText(
-            'This glass follows Settings',
-            '${s.glassStyle.name} · ${s.glassTint == null ? 'no tint' : 'tinted'}'
-                ' · $brightness · '
-                '${s.glassInteractive ? 'interactive' : 'still'}',
-          ),
-        ),
+        PanelTitle('This glass follows Settings', '$style, $tint, $look, $press.'),
+        SizedBox(height: t.space12),
         GlassButton(
-          label: 'Settings',
+          label: 'Open Settings',
           icon: CupertinoIcons.slider_horizontal_3,
           onPressed: () => TabScope.of(context).index = Tabs.settings,
         ),

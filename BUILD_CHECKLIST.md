@@ -315,6 +315,8 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
   - **Now.** `lib/widgets/section_page.dart`: `SectionPage` is the kit's `GlassPage` with a large title; 16pt sides (centred past 800pt), 32pt between blocks, the end clearing the tab bar by the page's bottom inset plus 24pt; `PageStorageKey`; the keyboard dismissed on drag (skill 21). `Block`: a caption (13pt semibold, the kit studio's) over glass floating on the gradient or a plain group, an optional footer; `bleed` for sideways lists that run to the screen's edges (skill 21, horizontal-list-padding). `Group` / `GroupRow`: the kit's plain grouped list (superellipse 26, 0.5 hairline inset 16, rows 44pt at least, wrapping text). `Columns`: side by side past 600pt. `lib/widgets/art.dart`: photos only as content, continuous corners and skill 20's 1px 10% outline; labels on the tokens with tabular figures for changing numbers.
   - **Verify.** CI `design_test` at 375pt and 406pt, 1.2× text, bars 35/44: 0 defects.
 
+- [x] **P1-3** Glass, Buttons and Controls rebuilt on the new blocks; every demo, value and feature kept (sizes 30–100pt, corners, groups, press, show and hide, tuned glass; button styles and sizes; segmented, Living Room devices, compare, sliders).
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

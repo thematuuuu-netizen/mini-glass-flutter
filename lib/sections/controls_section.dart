@@ -1,22 +1,39 @@
-import 'dart:math' as math;
-
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
 import '../settings/app_settings.dart';
 import '../widgets/art.dart';
 import '../widgets/section_page.dart';
 
-/// Part 4 — the lens controls: `GlassSwitch`, `GlassSlider` and
+/// The lens controls: `GlassSwitch`, `GlassSlider` and
 /// `GlassSegmentedControl`, whose thumbs and selection are the tab bar's
 /// liquid lens. The app's own segmented control (SONGS / PROJECT /
-/// SETTINGS / UPDATES) is at the top, recreated with the kit.
+/// SETTINGS / UPDATES) is at the top, recreated with the kit. Laid out as
+/// the kit's showcase's Home tab: a panel of glass for a room, glass tiles
+/// for its devices, all floating over one backdrop (showcase/home.dart).
 ///
 /// Its selection at rest is glassy: the kit's segmented control takes one
-/// color for it, `tint` (UIKit's `selectedSegmentTintColor`); a translucent
-/// one "shows the blurred track through it" (the kit). The labels' color
-/// is left to the kit. See [SegmentSelection].
+/// colour for it, `tint` (UIKit's `selectedSegmentTintColor`); a
+/// translucent one "shows the blurred track through it" (the kit). The
+/// labels' colour is left to the kit.
+///
+/// ```text
+/// compact                            regular
+/// Controls                           Controls
+/// SEGMENTED CONTROL                  SEGMENTED CONTROL
+/// [SONGS|PROJECT|SETTINGS|UPDATES]   [SONGS | PROJECT | SETTINGS | UPDATES]
+/// [art][art][art][art] ->            [art][art][art][art][art]
+/// [(>) Late Night Radio  ----o---]   [(>) Late Night Radio  -------o------]
+/// LIVING ROOM                        LIVING ROOM          DEVICES
+/// [(o) Living Room 70%     (on)]     [(o) Living Room (on)] [Lamp ][Fan  ]
+/// [ sun ------o------          ]     [ sun ----o----      ] [Blinds][Door]
+/// DEVICES                            SELECTION AT REST    STEPS AND DISABLED
+/// [Lamp  (on)] [Fan   (off)]         Default [Day|Week|Month]  [--|--o--|--]
+/// [Blinds(on)] [Door  (on) ]         ...
+/// SELECTION AT REST / STEPS AND DISABLED
+/// ```
 class ControlsSection extends StatefulWidget {
   const ControlsSection({super.key});
 
@@ -39,90 +56,69 @@ class _ControlsSectionState extends State<ControlsSection> {
     'Front Door': true,
   };
 
-  static const Map<String, String> _photos = <String, String>{
-    'SONGS': 'sunset',
-    'PROJECT': 'lisbon',
-    'SETTINGS': 'milky_way',
-    'UPDATES': 'golden_gate',
-  };
-
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
-    final bool dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    const Map<String, Widget> spans = <String, Widget>{
+      'Day': Text('Day'),
+      'Week': Text('Week'),
+      'Month': Text('Month'),
+    };
     return SectionPage(
       title: 'Controls',
       children: <Widget>[
-        const Caption('Segmented control · selection glassy at rest'),
-        SizedBox(
-          // Taller in portrait, where the views stack.
-          height: MediaQuery.sizeOf(context).width < Columns.sideBySide
-              ? 440
-              : 320,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(child: Photo(_photos[_segment]!, radius: 28)),
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: <Widget>[
-                      SizedBox(
-                        width: double.infinity,
-                        child: GlassSegmentedControl<String>(
-                          children: const <String, Widget>{
-                            'SONGS': SegmentLabel('SONGS'),
-                            'PROJECT': SegmentLabel('PROJECT'),
-                            'SETTINGS': SegmentLabel('SETTINGS'),
-                            'UPDATES': SegmentLabel('UPDATES'),
-                          },
-                          groupValue: _segment,
-                          tint: s.segmentTint,
-                          onValueChanged: (String v) =>
-                              setState(() => _segment = v),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Expanded(
-                        child: switch (_segment) {
-                          'SONGS' => const _Songs(),
-                          'PROJECT' => const _Project(),
-                          'SETTINGS' => const _Settings(),
-                          _ => const _Updates(),
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+        Block(
+          caption: 'Segmented control',
+          framed: false,
+          child: GlassSegmentedControl<String>(
+            children: const <String, Widget>{
+              'SONGS': SegmentLabel('SONGS'),
+              'PROJECT': SegmentLabel('PROJECT'),
+              'SETTINGS': SegmentLabel('SETTINGS'),
+              'UPDATES': SegmentLabel('UPDATES'),
+            },
+            groupValue: _segment,
+            tint: s.segmentTint,
+            onValueChanged: (String v) => setState(() => _segment = v),
           ),
         ),
-        const Caption('Switches and sliders · their thumbs lift into a lens'),
-        Stage(
-          photo: dark ? 'milky_way' : 'sunset',
-          height: 330,
-          alignment: Alignment.topCenter,
-          child: Columns(
-            children: <Widget>[
-              Panel(
+        // The selected view, 16pt under its control (the gap inside a
+        // group); the shelf of songs runs to the screen's edges.
+        if (_segment == 'SONGS')
+          const Block(bleed: true, framed: false, child: _Songs())
+        else
+          Block(
+            framed: false,
+            child: switch (_segment) {
+              'PROJECT' => const _Project(),
+              'SETTINGS' => const _Settings(),
+              _ => const _Updates(),
+            },
+          ),
+        Columns(
+          children: <Widget>[
+            Block(
+              caption: 'Living room',
+              child: Panel(
                 child: Column(
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        const _Badge(
+                        _Badge(
                           icon: CupertinoIcons.lightbulb_fill,
-                          color: Color(0xFFFFB340),
+                          color: t.colors.amber,
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: t.space12),
                         Expanded(
-                          child: TitleText(
+                          child: PanelTitle(
                             'Living Room',
                             _lights
                                 ? '${(_brightness * 100).round()}% · warm'
                                 : 'Off',
                           ),
                         ),
+                        SizedBox(width: t.space8),
                         GlassSwitch(
                           value: _lights,
                           activeColor: s.controlColor,
@@ -130,9 +126,10 @@ class _ControlsSectionState extends State<ControlsSection> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: t.space16),
                     _SliderRow(
                       icon: CupertinoIcons.sun_max_fill,
+                      label: 'Brightness',
                       child: GlassSlider(
                         value: _brightness,
                         activeColor: s.controlColor,
@@ -140,24 +137,25 @@ class _ControlsSectionState extends State<ControlsSection> {
                             setState(() => _brightness = v),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: t.space8),
                     _SliderRow(
                       icon: CupertinoIcons.flame_fill,
+                      label: 'Warmth',
                       child: GlassSlider(
                         value: _warmth,
-                        activeColor: const Color(0xFFFF8D28),
+                        activeColor: t.colors.orange,
                         onChanged: (double v) => setState(() => _warmth = v),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: t.space16),
                     SizedBox(
                       width: double.infinity,
                       child: GlassSegmentedControl<String>(
                         children: const <String, Widget>{
-                          'Morning': Text('Morning'),
-                          'Day': Text('Day'),
-                          'Evening': Text('Evening'),
-                          'Night': Text('Night'),
+                          'Morning': SegmentLabel('Morning'),
+                          'Day': SegmentLabel('Day'),
+                          'Evening': SegmentLabel('Evening'),
+                          'Night': SegmentLabel('Night'),
                         },
                         groupValue: _scene,
                         tint: s.segmentTint,
@@ -168,168 +166,154 @@ class _ControlsSectionState extends State<ControlsSection> {
                   ],
                 ),
               ),
-              Column(
+            ),
+            Block(
+              caption: 'Devices',
+              footer: 'Each tile is interactive glass: it swells under a '
+                  'finger.',
+              framed: false,
+              child: Column(
                 children: <Widget>[
                   for (final List<String> row in const <List<String>>[
                     <String>['Floor Lamp', 'Ceiling Fan'],
                     <String>['Blinds', 'Front Door'],
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Row(
-                        children: <Widget>[
-                          for (final String name in row) ...<Widget>[
-                            if (name != row.first) const SizedBox(width: 14),
-                            Expanded(
-                              child: _Device(
-                                name: name,
-                                on: _devices[name]!,
-                                activeColor: s.controlColor,
-                                onChanged: (bool v) =>
-                                    setState(() => _devices[name] = v),
-                              ),
+                  ]) ...<Widget>[
+                    if (row.first != 'Floor Lamp') SizedBox(height: t.space16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (final String name in row) ...<Widget>[
+                          if (name != row.first) SizedBox(width: t.space16),
+                          Expanded(
+                            child: _Device(
+                              name: name,
+                              on: _devices[name]!,
+                              activeColor: s.controlColor,
+                              onChanged: (bool v) =>
+                                  setState(() => _devices[name] = v),
                             ),
-                          ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
+                  ],
                 ],
               ),
-            ],
-          ),
-        ),
-        const Caption('The selection at rest · compare'),
-        Stage(
-          photo: 'cinque_terre',
-          height: 200,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _Compare(
-                label: 'The kit\u2019s default',
-                child: GlassSegmentedControl<String>(
-                  children: const <String, Widget>{
-                    'Day': Text('Day'),
-                    'Week': Text('Week'),
-                    'Month': Text('Month'),
-                  },
-                  groupValue: _compare,
-                  onValueChanged: (String v) => setState(() => _compare = v),
-                ),
-              ),
-              const SizedBox(height: 24),
-              _Compare(
-                label: 'Tinted · the dark pill, in any appearance',
-                child: GlassSegmentedControl<String>(
-                  children: const <String, Widget>{
-                    'Day': Text('Day'),
-                    'Week': Text('Week'),
-                    'Month': Text('Month'),
-                  },
-                  groupValue: _compare,
-                  tint: AppSettings.glassSelection,
-                  onValueChanged: (String v) => setState(() => _compare = v),
-                ),
-              ),
-              const SizedBox(height: 24),
-              _Compare(
-                label: 'Disabled · no handler',
-                child: GlassSegmentedControl<String>(
-                  children: const <String, Widget>{
-                    'Day': Text('Day'),
-                    'Week': Text('Week'),
-                    'Month': Text('Month'),
-                  },
-                  groupValue: _compare,
-                  tint: s.segmentTint,
-                  onValueChanged: null,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const Caption('Steps and disabled'),
-        Stage(
-          photo: 'skye',
-          height: 120,
-          child: Panel(
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: GlassSlider(
-                    value: _steps,
-                    divisions: 5,
-                    activeColor: s.controlColor,
-                    onChanged: (double v) => setState(() => _steps = v),
-                  ),
-                ),
-                const SizedBox(width: 20),
-                const Expanded(
-                  child: GlassSlider(value: 0.4, onChanged: null),
-                ),
-                const SizedBox(width: 20),
-                const GlassSwitch(value: true, onChanged: null),
-                const SizedBox(width: 12),
-                const GlassSwitch(value: false, onChanged: null),
-              ],
             ),
-          ),
+          ],
+        ),
+        Columns(
+          children: <Widget>[
+            Block(
+              caption: 'Selection at rest',
+              framed: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _Labeled(
+                    label: 'The kit\u2019s default',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: _compare,
+                      onValueChanged: (String v) =>
+                          setState(() => _compare = v),
+                    ),
+                  ),
+                  SizedBox(height: t.space16),
+                  _Labeled(
+                    label: 'Tinted: the dark pill, in any appearance',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: _compare,
+                      tint: AppSettings.glassSelection,
+                      onValueChanged: (String v) =>
+                          setState(() => _compare = v),
+                    ),
+                  ),
+                  SizedBox(height: t.space16),
+                  _Labeled(
+                    label: 'Disabled: no action',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: _compare,
+                      tint: s.segmentTint,
+                      onValueChanged: null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Block(
+              caption: 'Steps and disabled',
+              footer: 'The first slider stops at six steps; the rest have '
+                  'no action.',
+              child: Panel(
+                child: Column(
+                  children: <Widget>[
+                    GlassSlider(
+                      value: _steps,
+                      divisions: 5,
+                      activeColor: s.controlColor,
+                      onChanged: (double v) => setState(() => _steps = v),
+                    ),
+                    SizedBox(height: t.space16),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: GlassSlider(value: 0.4, onChanged: null),
+                        ),
+                        SizedBox(width: t.space16),
+                        const GlassSwitch(value: true, onChanged: null),
+                        SizedBox(width: t.space8),
+                        const GlassSwitch(value: false, onChanged: null),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _Compare extends StatelessWidget {
-  const _Compare({required this.label, required this.child});
+/// A control with a short line naming it, over the page.
+class _Labeled extends StatelessWidget {
+  const _Labeled({required this.label, required this.child});
 
   final String label;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final Widget bubble = Glass(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: GlassLabel(label, wrap: true),
-      ),
-    );
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints c) {
-        // Where there is the room (landscape): the label beside its
-        // control, 300pt at most. Otherwise (portrait) the label above its
-        // control, 8pt apart, and the control the full width: neither
-        // squeezes the other, nothing is cut off.
-        if (c.maxWidth >= Columns.sideBySide) {
-          return Row(
-            children: <Widget>[
-              SizedBox(
-                width: math.min(300, c.maxWidth * 0.45),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: bubble,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(child: child),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            bubble,
-            const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: child),
-          ],
-        );
-      },
+    final AppTokens t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: t.space4,
+            bottom: t.space8,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: t.label,
+              fontWeight: t.regular,
+              color: Block.captionColor(context),
+            ),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }
 
-/// SONGS: album art and a now-playing bar.
+/// SONGS: a shelf of album art scrolled sideways, and a now-playing bar.
 class _Songs extends StatefulWidget {
   const _Songs();
 
@@ -341,6 +325,7 @@ class _SongsState extends State<_Songs> {
   double _progress = 0.32;
   bool _playing = true;
 
+  // The art's two hues (HSV), from the app's earlier shelf.
   static const List<(String, double, double)> _songs =
       <(String, double, double)>[
         ('Late Night Radio', 282, 342),
@@ -350,104 +335,109 @@ class _SongsState extends State<_Songs> {
         ('Soft Static', 320, 260),
       ];
 
+  /// The art's side: three fit a phone's width with the next one peeking.
+  static const double _art = 120;
+
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final EdgeInsets page = PageInsets.of(context);
+    final Color text = Block.captionColor(context);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    // Two lines of a name under the art, at the reader's text size.
+    final double names = 2 * scaler.scale(t.label) * 1.3 + t.space8;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Album art at its own shape (square, 120pt), side by side and
-        // scrolled sideways, as a music app's shelf: the names have the
-        // width they need, on up to two lines, never cut off.
-        Expanded(
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints c) {
-            // The art 120pt square, smaller only if the stage is shorter
-            // than art and two lines of name (48pt) need.
-            final double art = math.max(0.0, math.min(120.0, c.maxHeight - 56));
-            return Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              height: art + 56,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _songs.length,
-                separatorBuilder: (BuildContext context, int i) =>
-                    const SizedBox(width: 12),
-                itemBuilder: (BuildContext context, int i) {
-                  final (String name, double a, double b) = _songs[i];
-                  return SizedBox(
-                    width: 120,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Container(
-                          width: art,
-                          height: art,
-                          decoration: ShapeDecoration(
-                            shape: RoundedSuperellipseBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: <Color>[
-                                HSVColor.fromAHSV(1, a, 0.75, 0.95).toColor(),
-                                HSVColor.fromAHSV(1, b, 0.9, 0.55).toColor(),
-                              ],
-                            ),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              CupertinoIcons.music_note_2,
-                              color: Color(0xCCFFFFFF),
-                              size: 30,
-                            ),
-                          ),
+        SizedBox(
+          height: _art + names,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.only(left: page.left, right: page.right),
+            itemCount: _songs.length,
+            separatorBuilder: (BuildContext context, int i) =>
+                SizedBox(width: t.space12),
+            itemBuilder: (BuildContext context, int i) {
+              final (String name, double a, double b) = _songs[i];
+              return SizedBox(
+                width: _art,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.circular(t.radiusInner),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          name,
-                          maxLines: 2,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFFFFFFFF),
-                          ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            HSVColor.fromAHSV(1, a, 0.75, 0.95).toColor(),
+                            HSVColor.fromAHSV(1, b, 0.9, 0.55).toColor(),
+                          ],
                         ),
-                      ],
+                      ),
+                      child: SizedBox.square(
+                        dimension: _art,
+                        child: Icon(
+                          CupertinoIcons.music_note_2,
+                          color: t.colors.onColorSecondary,
+                          size: t.space32,
+                        ),
+                      ),
                     ),
-                  );
-                },
-              ),
-            ),
-          );
+                    SizedBox(height: t.space8),
+                    Text(
+                      name,
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: t.label,
+                        height: 1.3,
+                        fontWeight: t.emphasis,
+                        color: text,
+                      ),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ),
-        const SizedBox(height: 12),
-        TunedGlass(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 18, 6),
-            child: Row(
-              children: <Widget>[
-                GlassButton(
-                  icon: _playing
-                      ? CupertinoIcons.pause_fill
-                      : CupertinoIcons.play_fill,
-                  style: GlassStyle.clear,
-                  onPressed: () => setState(() => _playing = !_playing),
-                ),
-                const SizedBox(width: 12),
-                const GlassLabel('Late Night Radio'),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: GlassSlider(
-                    value: _progress,
-                    activeColor: AppScope.of(context).controlColor,
-                    onChanged: (double v) => setState(() => _progress = v),
+        SizedBox(height: t.space16),
+        Padding(
+          padding: EdgeInsets.only(left: page.left, right: page.right),
+          child: TunedGlass(
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                t.space8,
+                t.space4,
+                t.space16,
+                t.space4,
+              ),
+              child: Row(
+                children: <Widget>[
+                  GlassButton(
+                    icon: _playing
+                        ? CupertinoIcons.pause_fill
+                        : CupertinoIcons.play_fill,
+                    style: GlassStyle.clear,
+                    onPressed: () => setState(() => _playing = !_playing),
                   ),
-                ),
-              ],
+                  SizedBox(width: t.space12),
+                  const Flexible(
+                    child: GlassLabel('Late Night Radio', wrap: true),
+                  ),
+                  SizedBox(width: t.space16),
+                  Expanded(
+                    child: GlassSlider(
+                      value: _progress,
+                      activeColor: AppScope.of(context).controlColor,
+                      onChanged: (double v) => setState(() => _progress = v),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -470,60 +460,57 @@ class _ProjectState extends State<_Project> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
-    const Widget chips = Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Glass(child: Pill('Mini Glass', icon: CupertinoIcons.folder_fill)),
-        Glass(child: Pill('12 widgets', icon: CupertinoIcons.square_grid_2x2_fill)),
-        Glass(child: Pill('Landscape', icon: CupertinoIcons.device_phone_landscape)),
-        Glass(child: Pill('Android', icon: CupertinoIcons.hammer_fill)),
-      ],
-    );
-    final Widget panel = Panel(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                TitleText('Progress', '${(_done * 100).round()}% done'),
-                const SizedBox(height: 10),
-                GlassSlider(
-                  value: _done,
-                  activeColor: s.controlColor,
-                  onChanged: (double v) => setState(() => _done = v),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: GlassSegmentedControl<int>(
-                    children: const <int, Widget>{
-                      0: Text('Day'),
-                      1: Text('Week'),
-                      2: Text('Month'),
-                    },
-                    groupValue: _span,
-                    tint: s.segmentTint,
-                    onValueChanged: (int v) => setState(() => _span = v),
-                  ),
-                ),
-              ],
+        Wrap(
+          spacing: t.space8,
+          runSpacing: t.space8,
+          children: const <Widget>[
+            Glass(child: Pill('Mini Glass', icon: CupertinoIcons.folder_fill)),
+            Glass(
+              child: Pill(
+                '12 widgets',
+                icon: CupertinoIcons.square_grid_2x2_fill,
+              ),
             ),
-    );
-    // Side by side where there is the room (landscape); the chips above
-    // the panel in portrait.
-    if (MediaQuery.sizeOf(context).width < Columns.sideBySide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[chips, const SizedBox(height: 12), panel],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: <Widget>[
-        const Expanded(child: chips),
-        const SizedBox(width: 16),
-        SizedBox(width: 380, child: panel),
+            Glass(
+              child: Pill(
+                'Landscape',
+                icon: CupertinoIcons.device_phone_landscape,
+              ),
+            ),
+            Glass(child: Pill('Android', icon: CupertinoIcons.hammer_fill)),
+          ],
+        ),
+        SizedBox(height: t.space16),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              PanelTitle('Progress', '${(_done * 100).round()}% done'),
+              SizedBox(height: t.space12),
+              GlassSlider(
+                value: _done,
+                activeColor: s.controlColor,
+                onChanged: (double v) => setState(() => _done = v),
+              ),
+              SizedBox(height: t.space12),
+              GlassSegmentedControl<int>(
+                children: const <int, Widget>{
+                  0: SegmentLabel('Day'),
+                  1: SegmentLabel('Week'),
+                  2: SegmentLabel('Month'),
+                },
+                groupValue: _span,
+                tint: s.segmentTint,
+                onValueChanged: (int v) => setState(() => _span = v),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -547,79 +534,33 @@ class _SettingsState extends State<_Settings> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SizedBox(
-        width: 520,
-        child: Panel(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              for (final String name in _on.keys)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(child: TitleText(name, _on[name]! ? 'On' : 'Off')),
-                      GlassSwitch(
-                        value: _on[name]!,
-                        activeColor: s.controlColor,
-                        onChanged: (bool v) => setState(() => _on[name] = v),
-                      ),
-                    ],
-                  ),
-                ),
-              _SliderRow(
-                icon: CupertinoIcons.speaker_2_fill,
-                child: GlassSlider(
-                  value: _volume,
-                  activeColor: s.controlColor,
-                  onChanged: (double v) => setState(() => _volume = v),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// UPDATES: news on capsules of small glass.
-class _Updates extends StatelessWidget {
-  const _Updates();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Align(
-      alignment: Alignment.topLeft,
-      child: Wrap(
-        direction: Axis.vertical,
-        spacing: 10,
+    return Panel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Glass(
-            child: Pill(
-              'liquidum 1.0.3: the whole kit in one app',
-              icon: CupertinoIcons.sparkles,
+          for (final String name in _on.keys) ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(child: PanelTitle(name, _on[name]! ? 'On' : 'Off')),
+                SizedBox(width: t.space8),
+                GlassSwitch(
+                  value: _on[name]!,
+                  activeColor: s.controlColor,
+                  onChanged: (bool v) => setState(() => _on[name] = v),
+                ),
+              ],
             ),
-          ),
-          Glass(
-            child: Pill(
-              'A new gradient engine with four palettes',
-              icon: CupertinoIcons.paintbrush_fill,
-            ),
-          ),
-          Glass(
-            child: Pill(
-              'Settings: tune the glass live, saved for next time',
-              icon: CupertinoIcons.slider_horizontal_3,
-            ),
-          ),
-          Glass(
-            child: Pill(
-              'The segmented selection is glassy at rest',
-              icon: CupertinoIcons.checkmark_seal_fill,
+            SizedBox(height: t.space12),
+          ],
+          _SliderRow(
+            icon: CupertinoIcons.speaker_2_fill,
+            label: 'Volume',
+            child: GlassSlider(
+              value: _volume,
+              activeColor: s.controlColor,
+              onChanged: (double v) => setState(() => _volume = v),
             ),
           ),
         ],
@@ -628,6 +569,48 @@ class _Updates extends StatelessWidget {
   }
 }
 
+/// UPDATES: news on small glass, one item a line, wrapping when long.
+class _Updates extends StatelessWidget {
+  const _Updates();
+
+  static const List<(String, IconData)> _news = <(String, IconData)>[
+    ('liquidum 1.0.3: the whole kit in one app', CupertinoIcons.sparkles),
+    (
+      'A new gradient engine with four palettes',
+      CupertinoIcons.paintbrush_fill,
+    ),
+    (
+      'Settings: tune the glass live, saved for next time',
+      CupertinoIcons.slider_horizontal_3,
+    ),
+    (
+      'The segmented selection is glassy at rest',
+      CupertinoIcons.checkmark_seal_fill,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (var i = 0; i < _news.length; i++) ...<Widget>[
+          if (i > 0) SizedBox(height: t.space8),
+          // Half of a one-line label's 44pt: a capsule on one line, a
+          // rounded rectangle when it wraps.
+          Glass(
+            radius: t.radiusPhoto,
+            child: Pill(_news[i].$1, icon: _news[i].$2, wrap: true),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A round coloured badge with a white icon (liquidum's showcase
+/// `_Badge`).
 class _Badge extends StatelessWidget {
   const _Badge({required this.icon, required this.color});
 
@@ -636,31 +619,41 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return Container(
-      width: 40,
-      height: 40,
+      width: t.badge,
+      height: t.badge,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      child: Icon(icon, size: 21, color: const Color(0xFFFFFFFF)),
+      child: Icon(icon, size: t.iconBadge, color: t.colors.onColor),
     );
   }
 }
 
+/// A slider with its icon before it (liquidum's showcase `_SliderRow`);
+/// the icon names the slider to screen readers.
 class _SliderRow extends StatelessWidget {
-  const _SliderRow({required this.icon, required this.child});
+  const _SliderRow({
+    required this.icon,
+    required this.label,
+    required this.child,
+  });
 
   final IconData icon;
+  final String label;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return Row(
       children: <Widget>[
         Icon(
           icon,
-          size: 20,
-          color: CupertinoColors.secondaryLabel.resolveFrom(context),
+          size: t.iconRow,
+          color: t.colors.secondaryLabel.resolveFrom(context),
+          semanticLabel: label,
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: t.space12),
         Expanded(child: child),
       ],
     );
@@ -677,14 +670,6 @@ class _Device extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const Map<String, (IconData, Color)> _looks =
-      <String, (IconData, Color)>{
-        'Floor Lamp': (CupertinoIcons.lightbulb_fill, Color(0xFFFFB340)),
-        'Ceiling Fan': (CupertinoIcons.wind, Color(0xFF30B0C7)),
-        'Blinds': (CupertinoIcons.sun_haze_fill, Color(0xFF5E5CE6)),
-        'Front Door': (CupertinoIcons.lock_fill, Color(0xFF34C759)),
-      };
-
   final String name;
   final bool on;
   final Color? activeColor;
@@ -692,18 +677,25 @@ class _Device extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icon, Color color) = _looks[name]!;
+    final AppTokens t = context.tokens;
+    final AppColors c = t.colors;
+    final (IconData icon, Color color) = switch (name) {
+      'Floor Lamp' => (CupertinoIcons.lightbulb_fill, c.amber),
+      'Ceiling Fan' => (CupertinoIcons.wind, c.teal),
+      'Blinds' => (CupertinoIcons.sun_haze_fill, c.indigo),
+      _ => (CupertinoIcons.lock_fill, c.green),
+    };
     return Glass(
-      radius: 26,
+      radius: t.radiusGroup,
       interactive: true,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.all(t.space16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
               children: <Widget>[
-                _Badge(icon: icon, color: on ? color : const Color(0xFF8E8E93)),
+                _Badge(icon: icon, color: on ? color : c.gray),
                 const Spacer(),
                 GlassSwitch(
                   value: on,
@@ -712,8 +704,8 @@ class _Device extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            TitleText(name, on ? 'On' : 'Off'),
+            SizedBox(height: t.space12),
+            PanelTitle(name, on ? 'On' : 'Off'),
           ],
         ),
       ),

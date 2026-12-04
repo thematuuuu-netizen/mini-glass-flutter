@@ -306,7 +306,14 @@ void main() {
           }
           if (!inHorizontal(p) &&
               (r.right > screen.width + 0.5 || r.left < -0.5)) {
-            note('$name: past the screen side: "$short"');
+            final List<String> chain = <String>[];
+            for (RenderObject? q = p.parent;
+                q != null && chain.length < 8;
+                q = q.parent) {
+              chain.add(q.runtimeType.toString());
+            }
+            note('$name: past the screen side: "$short" at '
+                '${r.left.round()}..${r.right.round()} (${chain.join(' < ')})');
           }
           if (name != 'Search' && code.hasMatch(text)) {
             note('$name: code name as a label: "$short"');

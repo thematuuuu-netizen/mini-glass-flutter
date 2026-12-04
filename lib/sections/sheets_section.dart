@@ -150,7 +150,11 @@ class _SheetsSectionState extends State<SheetsSection> {
             radius: 24,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: GlassLabel(_result, icon: CupertinoIcons.info),
+              child: GlassLabel(
+                _result,
+                icon: CupertinoIcons.info,
+                wrap: true,
+              ),
             ),
           ),
         ),

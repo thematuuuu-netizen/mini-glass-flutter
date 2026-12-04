@@ -180,6 +180,13 @@ Verified in CI run **47224300216**: analyze clean, 14 tests green, debug and rel
 - [x] **R3-12** The kit already caches the work: one shared backdrop read for all glass (`GlassBackdrop`), backdrop samples only after drawn frames, shaders loaded once (`ShaderProgram`). Glass is redrawn only when a frame is drawn, and at rest none are (R3-5). Removed: the duplicate gradients (one per page plus the search page, now one), the hidden tabs' glass (R3-10), and the blurred text shadows on every caption.
 - [ ] **R3-F** On the phone, with the release APK of run 47224300216: heat and battery at rest, scrolling, the two-row bar, the Gradient toggle, the pills' press and color, and the segmented selection.
 
+## Round 4 fix pass (phone test of the release APK at `df4ce71`)
+
+- [ ] **R4-1** Heat: the gradient must stop when nothing moves. Fix Prompt 4 itself was not uploaded; this item follows its one-line summary in Fix Prompt 5 ("active" = moving, not touching).
+  - **Cause.** `lib/widgets/activity.dart` reported activity while any finger was down, and from a scroll's start to its end. A resting finger, or a finger held on a drag, kept the gradient animating, so frames were drawn and every glass re-filtered the moving gradient at the display's full rate.
+  - **Change.** Activity now means movement: a pointer move with a non-zero delta, or a scroll update with a non-zero delta. After each drawn frame (`addPostFrameCallback`; no timer), if nothing moved since the last frame, it reports rest, so the gradient stops one frame after the last movement.
+  - **Verification.** `test/perf_test.dart` (CI `perf` notice) measures at rest, with a finger resting, and with a finger dragging.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

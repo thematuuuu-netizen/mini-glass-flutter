@@ -1,17 +1,22 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Whether the user is doing something: a finger on the screen, or
-/// something scrolling (a drag, or the glide after it).
+/// Whether something the user does is moving: a finger moving on the screen,
+/// or something scrolling (a drag that moves, or the glide after it). A
+/// finger that touches, or rests, moves nothing.
 ///
 /// The kit's rule (its AGENTS.md, "Rendering and performance"): nothing may
 /// keep scheduling frames while nothing on screen changes; its backdrop
 /// sampling follows drawn frames. The kit's own showcase draws no frames at
 /// rest. The app's one continuous animation is the gradient, so the
-/// gradient runs only while this reports activity: at rest no frame is
-/// drawn, so the GPU does no work and no glass re-reads its backdrop.
+/// gradient runs only while this reports activity: at rest, and under a
+/// still finger, no frame is drawn for it, so the GPU does no work for it
+/// and no glass re-reads its backdrop for it.
 ///
-/// It needs no timer and no polling: it listens to the pointer events and
-/// scroll notifications that pass through it anyway.
+/// It needs no timer and no polling: it listens to the pointer moves and
+/// scroll updates that pass through it anyway, and after each drawn frame
+/// looks whether anything moved since the last one; when nothing did, it
+/// reports rest (one frame after the last movement).
 class Activity extends StatefulWidget {
   const Activity({super.key, required this.builder, required this.child});
 
@@ -26,31 +31,42 @@ class Activity extends StatefulWidget {
 }
 
 class _ActivityState extends State<Activity> {
-  // Fingers on the screen.
-  final Set<int> _pointers = <int>{};
-  // What is scrolling (each scrollable between its start and end).
-  final Set<BuildContext> _scrolling = <BuildContext>{};
+  // Whether anything moved since the last drawn frame was checked.
+  bool _moved = false;
   bool _active = false;
+  bool _checking = false;
 
-  void _update() {
-    // A scrollable gone while it scrolled sends no end.
-    _scrolling.removeWhere((BuildContext c) => !c.mounted);
-    final bool active = _pointers.isNotEmpty || _scrolling.isNotEmpty;
-    if (active != _active) {
-      setState(() => _active = active);
+  void _move() {
+    _moved = true;
+    if (!_active) {
+      setState(() => _active = true);
     }
+    _watch();
+  }
+
+  // After the next drawn frame: rest if nothing moved since this check.
+  void _watch() {
+    if (_checking) {
+      return;
+    }
+    _checking = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _checking = false;
+      if (!mounted) {
+        return;
+      }
+      if (_moved) {
+        _moved = false;
+        _watch();
+      } else if (_active) {
+        setState(() => _active = false);
+      }
+    });
   }
 
   bool _onScroll(ScrollNotification n) {
-    final BuildContext? context = n.context;
-    if (context != null) {
-      if (n is ScrollStartNotification) {
-        _scrolling.add(context);
-        _update();
-      } else if (n is ScrollEndNotification) {
-        _scrolling.remove(context);
-        _update();
-      }
+    if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) != 0) {
+      _move();
     }
     return false;
   }
@@ -59,17 +75,10 @@ class _ActivityState extends State<Activity> {
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (PointerDownEvent e) {
-        _pointers.add(e.pointer);
-        _update();
-      },
-      onPointerUp: (PointerUpEvent e) {
-        _pointers.remove(e.pointer);
-        _update();
-      },
-      onPointerCancel: (PointerCancelEvent e) {
-        _pointers.remove(e.pointer);
-        _update();
+      onPointerMove: (PointerMoveEvent e) {
+        if (e.delta != Offset.zero) {
+          _move();
+        }
       },
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,

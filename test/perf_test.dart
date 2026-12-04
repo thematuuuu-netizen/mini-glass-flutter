@@ -56,11 +56,12 @@ void main() {
     var samples = 0;
     FrameSampler.debugOnSample = (_) => samples++;
     addTearDown(() => FrameSampler.debugOnSample = null);
-    Future<(double, double)> measure() async {
+    Future<(double, double)> measure({TestGesture? moving}) async {
       samples = 0;
       var asked = 0;
       const int steps = 120;
       for (var i = 0; i < steps; i++) {
+        await moving?.moveBy(const Offset(0, -1));
         await tester.pump(const Duration(microseconds: 16667));
         if (SchedulerBinding.instance.hasScheduledFrame) {
           asked++;
@@ -70,10 +71,14 @@ void main() {
     }
 
     final (double framesPerSecond, double samplesPerSecond) = await measure();
-    // A finger held on the page (on the page's left edge, off any glass):
-    // the app runs at full rate while the user is active.
+    // A finger resting on the page (on its left edge, off any glass):
+    // nothing moves, so nothing is drawn.
     final TestGesture finger = await tester.startGesture(const Offset(4, 300));
-    final (double activeFrames, double activeSamples) = await measure();
+    final (double stillFrames, double stillSamples) = await measure();
+    // The same finger dragging the page: the app runs at the full rate.
+    final (double activeFrames, double activeSamples) = await measure(
+      moving: finger,
+    );
     await finger.up();
     for (var i = 0; i < 240; i++) {
       await tester.pump(const Duration(microseconds: 16667));
@@ -131,7 +136,9 @@ void main() {
     final String report = <String>[
       'at rest: frames asked for ${framesPerSecond.toStringAsFixed(1)}/s, '
           'backdrop samples ${samplesPerSecond.toStringAsFixed(1)}/s',
-      'finger held: frames ${activeFrames.toStringAsFixed(1)}/s, '
+      'finger resting: frames ${stillFrames.toStringAsFixed(1)}/s, '
+          'samples ${stillSamples.toStringAsFixed(1)}/s',
+      'finger dragging: frames ${activeFrames.toStringAsFixed(1)}/s, '
           'samples ${activeSamples.toStringAsFixed(1)}/s',
       'at rest again: frames ${afterFrames.toStringAsFixed(1)}/s, '
           'samples ${afterSamples.toStringAsFixed(1)}/s',
@@ -149,6 +156,7 @@ void main() {
     // The kit's rule: no frames while nothing on screen changes.
     expect(framesPerSecond, 0, reason: report);
     expect(afterFrames, 0, reason: report);
+    expect(stillFrames, lessThanOrEqualTo(1), reason: report);
     expect(activeFrames, greaterThan(50), reason: report);
     expect(hiddenSampling, 0, reason: report);
   });

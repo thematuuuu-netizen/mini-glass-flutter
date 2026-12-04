@@ -52,3 +52,57 @@ There are 15 test files: the 14 from before, plus `photos_test` from P2-1. One m
   - **Fix.** None. It is the measurement harness behind `pages.txt` and the `pages` CI notice (problems C7).
 - **Gap.** No test used a Settings control the way a person does (a tap). The settings tests only call setters.
   - **Fix.** P2-4 adds `settings_flow_test.dart`, a real `WidgetTester` flow (skill 16): open Settings, `scrollUntilVisible` the Badges row, tap its `GlassSwitch`, then expect both the live setting and the switch to be off.
+
+## Round 6: glass surfaces, one by one (Fix Prompt 7, Phase 2)
+
+I re-read every file in `lib/` before any change, and nothing is deleted. The costs come from CI's `pages` and `startup` notices, at the POCO X6 Pro's size.
+
+**Terms used in the table:**
+- A *draw* is one paint of a kit glass render object. Each draw is the kit's frost and refraction filter passes (R5-2).
+- A *sampler* is the kit's `FrameSampler`. It runs only after drawn frames: every 50 ms for each `Glass`, `GlassGroup` and tab bar row, and every 250 ms for `GlassBrightness` and the `GlassPage` bars. Only regular, ungrouped glass with an adapting appearance actually reads the backdrop, and the readers share one 0.25× snapshot per drawn frame (`glass_backdrop.dart`).
+- At rest, every surface costs nothing: 0 frames, 0 draws, 0 samples (`perf_test`).
+
+**The verdict options:**
+- **KEEP** — the surface stays as it is.
+- **OPTIMIZE-IN-PLACE** — cheaper, same look; the tab bar can only be KEEP or this.
+- **REPLACE-WITH-PLAIN-PANEL** — only where the kit's showcase uses a plain panel there.
+- **REMOVE** — only where the look change is negligible.
+
+Grouped lists (`Group`) are already plain (`groupFill`). `Panel` is large glass, as the kit showcase's own `_Panel` is (`example/lib/showcase/home.dart`), and large glass reads no backdrop (`glass.dart` `_sample`: `isLarge`). So no glass surface sits where the showcase uses a plain panel.
+
+| # | Surface | File:line | Cost (per drag frame on its page) | If removed or replaced | Verdict |
+|---|---|---|---|---|---|
+| S1 | **Bottom tab bar**, portrait: two kit `GlassTabBar` rows over one `GlassBackdrop` | `widgets/two_row_tab_scaffold.dart:276`, `:364` | 0 to 1.1 bar paints (the bar's adaptive appearance animating; it does not re-render its tab image, `tab_bar.dart` `_onFrame`); 2 samplers at 50 ms; 0 at rest | It stops being the tab bar | **OPTIMIZE-IN-PLACE**: R6-2 loads its shaders before the first frame, so it no longer pops in after the page. Same look, place, icons and behaviour. No other app-side saving keeps its look: `adaptive: false` or a fixed `brightness` would stop its sampling, but it would no longer turn light or dark over the content. |
+| S1b | Bottom tab bar, landscape: the kit's `GlassTabScaffold` | `shell.dart:160` | As S1, one row | As S1 | **OPTIMIZE-IN-PLACE** (R6-2, as S1) |
+| S2 | `GlassPage` navigation bar and scroll-edge effect, on every section | `widgets/section_page.dart:45` | Bar glass is in the counts below; 1 sampler at 250 ms | The large title and bar go: visible | **KEEP** |
+| S3 | Glass page, Materials: regular, clear, tinted and dark interactive glass | `sections/glass_section.dart:243`, `:248`, `:254`, `:260` | Part of the page's 22.4 draws; 312 samples/s for the page | The section's subject | **KEEP** |
+| S4 | Glass page: Sizes (1), Corners (2), Press (1), Show and hide (1) | `glass_section.dart:106`, `:134`, `:138`, `:162`, `:192` | As S3 | The section's subject | **KEEP** |
+| S5 | Glass page, Groups: three `GlassGroup`s (6 glass) | `glass_section.dart:290`, `:327`, `:338` | Grouped glass does not sample itself | The section's subject | **KEEP** |
+| S5b | `Panel`, large glass behind controls: Controls ×4, Glass ×1 (Tuned), Settings ×1 | `widgets/section_page.dart:265`; `controls_section.dart:103`, `:250`, `:489`, `:539`; `glass_section.dart:216`; `settings_section.dart:430` | 1 draw each while on screen; no sampling (large glass) | The kit showcase's `_Panel` is glass; a plain panel would change the look | **KEEP** |
+| S6 | `TunedGlass` ("Tuned in Settings"), on Glass and Controls | `widgets/section_page.dart:252`; `glass_section.dart`; `controls_section.dart:410` | 1 glass each | Settings would have nothing to show | **KEEP** |
+| S7 | Buttons: 15 `GlassButton`s, the featured photo's glass panel and its 2 buttons, and the taps pill | `sections/buttons_section.dart`; `widgets/art.dart:272`; `buttons_section.dart:210` | 26.1 draws, 155 samples/s (the page's) | The section's subject | **KEEP** |
+| S8 | Controls: 4 pills, a glass card, 4 interactive device tiles, 7 sliders, 5 switches | `sections/controls_section.dart:472`–`485`, `:602`, `:688` | 7.9 draws, 161 samples/s. Switches and sliders draw their lens only while pressed (the kit's own `ControlLens`). | The section's subject | **KEEP** |
+| S9 | Tab Bar page: 4 demo `GlassTabBar`s | `sections/tab_bar_section.dart:106`, `:119`, `:139`, `:174` | 5.0 bar paints per drag frame (with the bottom bar) | The section's subject | **KEEP** |
+| S10 | Bars: 3 pushed `GlassPage` demos, and a glass chip with its label | `sections/bars_section.dart:174`, `:299`, `:377`, `:534` | 0.8 draws, 41 samples/s | The section's subject | **KEEP** |
+| S11 | Menus: 4 `GlassButton`s and the `GlassContextMenu` on the photos | `sections/menus_section.dart` | 4.2 draws, 42 samples/s | The section's subject | **KEEP** |
+| S12 | Date: 5 `GlassDatePicker`s | `sections/date_section.dart:69`–`108` | 0.3 draws | The section's subject | **KEEP** |
+| S13 | Sheets: 13 `GlassButton`s and a switch (the alerts and sheets only while open) | `sections/sheets_section.dart` | 11.3 draws, 21 samples/s | The section's subject | **KEEP** |
+| S14 | Settings: the Reset button, 2 sliders, the switch rows, and the alert while open | `sections/settings_section.dart` | 2.5 draws, 41 samples/s | The controls themselves | **KEEP** |
+
+**Result.** No surface is REMOVE or REPLACE-WITH-PLAIN-PANEL. Every glass surface is a widget the section exists to show, or the floating layer (the bars) that the design keeps. Removing any of them is a visible change, so under RULE 3 none is removed. The only verdict acted on is S1 / S1b (R6-2).
+
+## Round 6: the deep-research findings, checked against this repo (Fix Prompt 7, Phase 1)
+
+Before evaluating each finding, I checked whether it was already done: `BUILD_CHECKLIST.md` (Round 5, Part 2), `git log`, and the code.
+
+| Finding | Status | Evidence / reason |
+|---|---|---|
+| Freeze or slow the full-screen gradient | **DONE** (R5-1, Fix 6.1). Not redone. | `widgets/activity.dart`: the gradient runs only while something moves, and stops 300 ms after. `perf`: 0 frames/s at rest and under a resting finger; 317 ms linger. |
+| One glass layer per screen; group siblings; share one backdrop copy | **Shared copy: DONE by the kit.** Grouping: **not applied.** | The kit snapshots each backdrop at most once per drawn frame, shared by every reader (`glass_backdrop.dart` `_snapshot`). `GlassGroup` blends its members into one shape, so grouping siblings the showcase draws apart (the Controls pills, for example) would change the look (RULE 3). |
+| Lower glass density; opaque, standard or minimal glass where it is not the focus | **Not applied** | Every surface is the section's subject or the floating layer (surface list above). Making glass opaque or minimal changes the look. |
+| Refraction only while pressed or dragged; 0 shaders at rest | **0 at rest: DONE.** Press-only: **not applied.** | At rest the app draws no frames, so no shader runs (`perf`: 0 frames/s). The kit's switches and sliders already draw their lens only while pressed (`ControlLens`). Removing refraction from glass at rest would change its rest look. |
+| Smaller blur and shadows, dispersion 0, no animated blend-group geometry; no `Opacity` or `saveLayer` around glass | **No Opacity / saveLayer: DONE** (searched `lib/`: none). The rest: **not applied.** | Blur, shadow and dispersion are the kit's UIKit-measured optics. Changing them changes the look. |
+| Upgrade to Flutter 3.50.1 / Dart 3.14 | **DONE** | The workflow pins `flutter-version: '3.50.1'`, and `pubspec.yaml` has `sdk: ^3.14.0`. liquidum 1.0.3 needs Flutter ≥ 3.47 and Dart ^3.12.2, so it is compatible. |
+| Check the Impeller backend; remove a dead SkSL warm-up | **Nothing to do** | No backend is forced (no Impeller meta-data in `AndroidManifest.xml`, the same as the kit example's), so it is Impeller's default: Vulkan, falling back to OpenGL ES. There is no `--cache-sksl` and no `ShaderWarmUp` anywhere in the repo. |
+| Riverpod code generation | **Not applicable** | The app does not use Riverpod or `StateNotifier`: its state is `AppSettings` (a `ChangeNotifier`) shared through an `InheritedNotifier`. It is not introduced this round, as the prompt asks. |
+| Rebuild pruning; isolates for CPU work | **Not applied** | The diagnosis does not show the UI thread as the bottleneck: 674 builds for the first frame, 49 over the 16 launch frames, and about 9 per drag frame. Photo decoding was already off the UI isolate (it runs on engine threads); R6-1 moved it out of the launch. Pruning would not touch the raster-side glass cost. The settings-wide rebuild stays recorded in `PERFORMANCE.md`. |

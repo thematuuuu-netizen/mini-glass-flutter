@@ -13,6 +13,7 @@ Widget tests run the real app (`MiniGlassApp`) at the POCO X6 Pro's size and rat
 | Layout of every page, 4 screen setups | `design_test`, `layout_test` |
 | Idle frames, linger, sampling on hidden tabs | `perf_test` |
 | Per-page cost (a measurement only) | `pages_test` |
+| The launch: no photo decoded during it, all 9 at rest; it comes to rest | `startup_test` |
 | Culling and the scroll position coming back | `culling_test` |
 | Glass painted where it scrolls to | `scroll_test` |
 | The gradient layer | `background_test` |

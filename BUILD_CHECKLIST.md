@@ -394,7 +394,27 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
 - [x] **R6-2** The tab bar appeared a frame or more after the page at launch (Phase 1 finding; Phase 3, the kit's own loading pattern; the tab bar is optimized in place, its look unchanged).
   - **Cause.** `main()` loaded only the glass shader before the first frame, as the kit's showcase does. `GlassTabBar` loads its two shaders (`field.frag`, `backdrop.frag`) itself in `initState`, and until they are in it draws nothing (kit `tab_bar.dart`, `paint`: "nothing for a frame or two"). So on the phone the page showed first and the bar popped in after it. Also, the settings load waited for the shader load.
   - **Change.** `lib/app.dart` `precacheShaders()` loads `Glass.precache()` and `GlassTabBar.precache()` together. The second is the kit's comparison harness's own call (`example/lib/comparison.dart`). `lib/main.dart` starts the settings load first and awaits both, so neither waits for the other. `test/startup_test.dart` uses the same `precacheShaders()` as `main()`.
-  - **Verify.** The `startup` notice: backdrop filters and layers in the first frame. Before (run 47386243087): 14 backdrop filters and 90 layers, with no tab bar filter, since the bar was still loading.
+  - **Verify.** Run 47388088290 ✓: analyze clean and all tests pass. **CI cannot show the effect, so I claim no measured win.** The `startup` notice is the same before and after (14 backdrop filters, 90 layers in the first frame). The test renderer is not Impeller (`ImageFilter.isShaderFilterSupported` is false there), so the kit draws its flat fallback bar in tests either way.
+  - **Phone check.** Open the app: the glass tab bar should appear together with the Glass page, not after it. The bar's look, place and icons are unchanged.
+- [x] **R6-3** Every glass surface, reviewed one by one before any deletion (Phase 2; skills 04, 05, 13, 08).
+  - **List.** `docs/improvements/code/problems.md`, "Round 6: glass surfaces": S1 to S14, each with its file and line, cost, what removing it would do, and a verdict.
+  - **Result.** No surface is REMOVE or REPLACE-WITH-PLAIN-PANEL. Each is the section's subject or the floating layer. `Panel` is large glass, as the kit showcase's own `_Panel` is (`home.dart`, `Glass(radius: 28)`), and it reads no backdrop. The tab bar (S1, S1b) is OPTIMIZE-IN-PLACE, done in R6-2. Nothing is deleted.
+  - **Architecture (skill 08).** No new import cycle. `precacheShaders()` lives in `app.dart`, beside the app it loads for.
+- [x] **R6-4** liquidum on iPhone vs Android, compared, and the Android path applied (Phase 3).
+  - **Table.** `docs/ARCHITECTURE.md`, "Platform paths". The kit's glass is one shared Dart and shader path. Apple's own glass (`UiKitView`) and SF Symbols are iOS-only harness code in `example/`, and are not used. Android runs Impeller's default backend (Vulkan, or OpenGL ES), with no backend forced. Reduce Transparency is passed in. The shader precache is the kit's own (R6-2). There is no SkSL warm-up to remove.
+- [x] **R6-5** The deep-research findings, each checked against the repo first (Phase 1).
+  - **Table.** `docs/improvements/code/problems.md`, "Round 6: the deep-research findings". The gradient freeze (R5-1), the Flutter 3.50.1 / Dart 3.14 versions, the shared backdrop copy and 0 shaders at rest were already done, and none was redone. The Impeller backend and SkSL warm-up need nothing. Riverpod is not used, so it was not introduced. Grouping, density, press-only refraction and smaller optics each change the look, so none was applied (RULE 3).
+- [x] **R6-6** Guard pass, tests and docs (Phase 6; skills 06, 07, 11, 16, 17, 14).
+  - **Guard.** I checked `lib/app.dart` (`precacheShaders`, `_precacheAtRest`: short, no flag parameters, comments say why, no timer) and `lib/main.dart`. Nothing else changed in `lib/`.
+  - **Tests.** No test was weakened or deleted. One test was added where a fix needed it: `startup_test` (it backs R6-1).
+  - **Analysis and runtime.** `flutter analyze` is clean and the test logs show no runtime errors.
+  - **Docs.** `docs/PERFORMANCE.md` (the launch rows, findings and ledger, and steps 4 and 5 under "On the phone"), `docs/ARCHITECTURE.md` (the entry layer and the platform paths) and `docs/TESTING.md` (`startup_test`).
+- [ ] **R6-V** On the POCO X6 Pro, with the release APK, the user checks:
+  - **Load.** Open the app from closed: the Glass page shows sooner, and the tab bar appears with it.
+  - **Heat.** After 5 minutes of use, it is no warmer than before.
+  - **Smoothness.** The first scroll of the Glass page is smooth.
+  - **The tab bar.** Unchanged and still glassy.
+  - CI cannot do this check.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

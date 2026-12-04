@@ -5,6 +5,7 @@ import 'package:liquidum/liquidum.dart';
 import '../settings/app_settings.dart';
 import '../widgets/art.dart';
 import '../widgets/now_playing.dart';
+import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
 
 /// Part 5 — the tab bar. The app itself runs on the kit's
@@ -199,7 +200,8 @@ class _TabBarSectionState extends State<TabBarSection> {
           ),
         ),
         const Caption('Scroll down: the bar minimizes (when on)'),
-        for (var i = 0; i < 30; i++) _Row(i),
+        // Plain rows: moved as the list scrolls, not repainted.
+        for (var i = 0; i < 30; i++) PlainItem(child: _Row(i)),
       ],
     );
   }

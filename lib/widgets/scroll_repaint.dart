@@ -1,6 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'art.dart';
+
 /// A list item's repaint boundary that also repaints as its list scrolls.
 ///
 /// The kit's glass is drawn by a shader that is given the glass's place on
@@ -16,9 +18,17 @@ import 'package:flutter/widgets.dart';
 class ScrollRepaintBoundary extends SingleChildRenderObjectWidget {
   const ScrollRepaintBoundary({super.key, super.child});
 
-  /// [children], each in a [ScrollRepaintBoundary].
+  /// [children], each in a [ScrollRepaintBoundary]; but a [Caption], an
+  /// empty [SizedBox] (a gap) or a [PlainItem], which hold no glass, each in
+  /// a plain [RepaintBoundary]: moved as the list scrolls, not repainted.
   static List<Widget> wrap(List<Widget> children) => <Widget>[
-    for (final Widget child in children) ScrollRepaintBoundary(child: child),
+    for (final Widget child in children)
+      if (child is Caption ||
+          (child is SizedBox && child.child == null) ||
+          child is PlainItem)
+        RepaintBoundary(child: child)
+      else
+        ScrollRepaintBoundary(child: child),
   ];
 
   @override
@@ -63,4 +73,16 @@ class RenderScrollRepaintBoundary extends RenderRepaintBoundary {
     _position?.removeListener(markNeedsPaint);
     super.detach();
   }
+}
+
+/// A list item that holds nothing the kit draws where it is on screen (no
+/// glass, no kit control): [ScrollRepaintBoundary.wrap] lets the list move
+/// it as it scrolls instead of repainting it every frame.
+class PlainItem extends StatelessWidget {
+  const PlainItem({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

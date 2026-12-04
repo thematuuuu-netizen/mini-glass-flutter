@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
 import '../widgets/art.dart';
+import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
 
 /// Part 7 — menus: pull-down menus (`GlassMenuItem`) that grow out of a
@@ -207,75 +208,82 @@ class _MenusSectionState extends State<MenusSection> {
           ),
         ),
         const Caption('Context menus · hold a photo'),
-        SizedBox(
-          height: 170,
-          child: Row(
-            children: <Widget>[
-              for (final (int i, String photo) in const <String>[
-                'lisbon',
-                'yosemite',
-                'neuschwanstein',
-                'wanaka',
-                'golden_gate',
-              ].indexed) ...<Widget>[
-                if (i > 0) const SizedBox(width: 14),
-                Expanded(
-                  child: GlassContextMenu(
-                    items: <GlassMenuItem>[
-                      GlassMenuItem(
-                        label: _saved.contains(photo) ? 'Saved' : 'Save',
-                        icon: _saved.contains(photo)
-                            ? CupertinoIcons.heart_fill
-                            : CupertinoIcons.heart,
-                        onPressed: () => setState(
-                          () => _saved.contains(photo)
-                              ? _saved.remove(photo)
-                              : _saved.add(photo),
+        // Photos only: the menu and the lifted photo are drawn in the
+        // overlay, so the list moves this row instead of repainting it.
+        PlainItem(
+          child: SizedBox(
+            height: 170,
+            child: Row(
+              children: <Widget>[
+                for (final (int i, String photo) in const <String>[
+                  'lisbon',
+                  'yosemite',
+                  'neuschwanstein',
+                  'wanaka',
+                  'golden_gate',
+                ].indexed) ...<Widget>[
+                  if (i > 0) const SizedBox(width: 14),
+                  Expanded(
+                    child: GlassContextMenu(
+                      items: <GlassMenuItem>[
+                        GlassMenuItem(
+                          label: _saved.contains(photo) ? 'Saved' : 'Save',
+                          icon: _saved.contains(photo)
+                              ? CupertinoIcons.heart_fill
+                              : CupertinoIcons.heart,
+                          onPressed: () => setState(
+                            () => _saved.contains(photo)
+                                ? _saved.remove(photo)
+                                : _saved.add(photo),
+                          ),
                         ),
-                      ),
-                      GlassMenuItem(
-                        label: 'Share',
-                        icon: CupertinoIcons.share,
-                        onPressed: () => _chose('Share $photo'),
-                      ),
-                      GlassMenuItem(
-                        label: 'Show on Map',
-                        icon: CupertinoIcons.map,
-                        onPressed: () => _chose('Map $photo'),
-                      ),
-                      const GlassMenuItem.divider(),
-                      GlassMenuItem(
-                        label: 'Not Interested',
-                        icon: CupertinoIcons.hand_thumbsdown,
-                        destructive: true,
-                        onPressed: () => _chose('Not Interested'),
-                      ),
-                    ],
-                    child: Photo(photo, radius: 22),
+                        GlassMenuItem(
+                          label: 'Share',
+                          icon: CupertinoIcons.share,
+                          onPressed: () => _chose('Share $photo'),
+                        ),
+                        GlassMenuItem(
+                          label: 'Show on Map',
+                          icon: CupertinoIcons.map,
+                          onPressed: () => _chose('Map $photo'),
+                        ),
+                        const GlassMenuItem.divider(),
+                        GlassMenuItem(
+                          label: 'Not Interested',
+                          icon: CupertinoIcons.hand_thumbsdown,
+                          destructive: true,
+                          onPressed: () => _chose('Not Interested'),
+                        ),
+                      ],
+                      child: Photo(photo, radius: 22),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         const Caption('Edit menu · select a word'),
         // As the kit's showcase's notes: a plain grouped section
-        // (example/lib/showcase/plan.dart, NOTES).
-        Group(
-          children: <Widget>[
-            CupertinoTextField(
-              controller: _notes,
-              maxLines: null,
-              padding: const EdgeInsets.all(16),
-              decoration: null,
-              style: TextStyle(
-                fontSize: 17,
-                height: 1.35,
-                color: CupertinoColors.label.resolveFrom(context),
+        // (example/lib/showcase/plan.dart, NOTES). Its edit menu is drawn in
+        // the overlay, so the list moves it instead of repainting it.
+        PlainItem(
+          child: Group(
+            children: <Widget>[
+              CupertinoTextField(
+                controller: _notes,
+                maxLines: null,
+                padding: const EdgeInsets.all(16),
+                decoration: null,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 1.35,
+                  color: CupertinoColors.label.resolveFrom(context),
+                ),
+                contextMenuBuilder: GlassEditMenu.builder,
               ),
-              contextMenuBuilder: GlassEditMenu.builder,
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

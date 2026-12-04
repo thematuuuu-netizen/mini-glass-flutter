@@ -461,7 +461,10 @@ class _PreviewState extends State<_Preview> {
   }
 }
 
-/// A group of settings on a panel of glass over a photo.
+/// A group of settings: a plain grouped section, no glass, as the kit's
+/// showcase groups its settings-like rows (example/lib/showcase/plan.dart,
+/// `_Group`). Each row has that showcase's row padding, 16, 8, 12, 8 (the
+/// rows below keep 6pt of their own above and below).
 class _Card extends StatelessWidget {
   const _Card({required this.children});
 
@@ -469,22 +472,13 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return Group(
       children: <Widget>[
-        const Positioned.fill(child: Photo('milky_way', radius: 28)),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Glass(
-            radius: 22,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
+        for (final Widget child in children)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 12, 2),
+            child: child,
           ),
-        ),
       ],
     );
   }

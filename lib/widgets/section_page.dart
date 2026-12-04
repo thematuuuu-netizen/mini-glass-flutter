@@ -141,6 +141,44 @@ class Panel extends StatelessWidget {
   }
 }
 
+/// A grouped section, as iOS's Settings: a plain panel, no glass. The kit's
+/// showcase puts its date pickers, its notes field and its settings-like
+/// rows in this (example/lib/showcase/plan.dart, `_Group`): the system's
+/// secondary grouped background, Apple's continuous corners at 26pt, and a
+/// separator between rows, inset 16pt.
+class Group extends StatelessWidget {
+  const Group({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color line = CupertinoColors.separator.resolveFrom(context);
+    return Container(
+      decoration: ShapeDecoration(
+        color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
+          context,
+        ),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(26),
+        ),
+      ),
+      child: Column(
+        children: <Widget>[
+          for (var i = 0; i < children.length; i++) ...<Widget>[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Container(height: 0.5, color: line),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Two widgets side by side when there is the width (landscape), one
 /// above the other when there isn't (portrait).
 class Columns extends StatelessWidget {

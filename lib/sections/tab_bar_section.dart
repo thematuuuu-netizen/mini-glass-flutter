@@ -159,41 +159,35 @@ class _TabBarSectionState extends State<TabBarSection> {
           ),
         ),
         const Caption('The app\u2019s bar · GlassTabScaffold'),
-        Stage(
-          photo: 'wanaka',
-          height: 250,
-          alignment: Alignment.topCenter,
-          child: Panel(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _Toggle(
-                  label: 'Bottom accessory',
-                  detail: 'a glass capsule above the bar',
-                  value: s.accessory,
-                  onChanged: (bool v) => s.accessory = v,
-                ),
-                _Toggle(
-                  label: 'Minimize on scroll',
-                  detail: 'scroll the list below down',
-                  value: s.minimizeOnScroll,
-                  onChanged: (bool v) => s.minimizeOnScroll = v,
-                ),
-                _Toggle(
-                  label: 'Badges',
-                  detail: 'a count or short word on a tab',
-                  value: s.badges,
-                  onChanged: (bool v) => s.badges = v,
-                ),
-                _Toggle(
-                  label: 'Adapts to the content behind it',
-                  detail: 'adaptive',
-                  value: s.barAdaptive,
-                  onChanged: (bool v) => s.barAdaptive = v,
-                ),
-              ],
+        // Settings rows: a plain grouped section, as the kit's showcase's
+        // (example/lib/showcase/plan.dart, `_Group`).
+        Group(
+          children: <Widget>[
+            _Toggle(
+              label: 'Bottom accessory',
+              detail: 'a glass capsule above the bar',
+              value: s.accessory,
+              onChanged: (bool v) => s.accessory = v,
             ),
-          ),
+            _Toggle(
+              label: 'Minimize on scroll',
+              detail: 'scroll the list below down',
+              value: s.minimizeOnScroll,
+              onChanged: (bool v) => s.minimizeOnScroll = v,
+            ),
+            _Toggle(
+              label: 'Badges',
+              detail: 'a count or short word on a tab',
+              value: s.badges,
+              onChanged: (bool v) => s.badges = v,
+            ),
+            _Toggle(
+              label: 'Adapts to the content behind it',
+              detail: 'adaptive',
+              value: s.barAdaptive,
+              onChanged: (bool v) => s.barAdaptive = v,
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         Glass(
@@ -274,8 +268,9 @@ class _Toggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The showcase's grouped row padding (plan.dart, `_Row`).
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
       child: Row(
         children: <Widget>[
           Expanded(child: TitleText(label, detail)),

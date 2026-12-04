@@ -259,14 +259,14 @@ class _MenusSectionState extends State<MenusSection> {
           ),
         ),
         const Caption('Edit menu · select a word'),
-        Stage(
-          photo: 'aurora',
-          height: 170,
-          child: Panel(
-            child: CupertinoTextField(
+        // As the kit's showcase's notes: a plain grouped section
+        // (example/lib/showcase/plan.dart, NOTES).
+        Group(
+          children: <Widget>[
+            CupertinoTextField(
               controller: _notes,
               maxLines: null,
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(16),
               decoration: null,
               style: TextStyle(
                 fontSize: 17,
@@ -275,7 +275,7 @@ class _MenusSectionState extends State<MenusSection> {
               ),
               contextMenuBuilder: GlassEditMenu.builder,
             ),
-          ),
+          ],
         ),
       ],
     );

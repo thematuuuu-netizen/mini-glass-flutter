@@ -1,10 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
-import 'package:liquidum/liquidum.dart';
 
 import '../shell.dart';
 import '../widgets/art.dart';
-import '../widgets/scroll_repaint.dart';
 import '../widgets/tab_scope.dart';
 
 /// A widget of the kit, and the section that shows it.
@@ -51,82 +49,99 @@ class SearchSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final EdgeInsets pad = MediaQuery.paddingOf(context);
-    return Stack(
-      children: <Widget>[
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: query,
-          builder: (BuildContext context, TextEditingValue value, _) {
-            final String q = value.text.trim().toLowerCase();
-            final List<_Entry> found = <_Entry>[
-              for (final _Entry e in _entries)
-                if (q.isEmpty ||
-                    e.name.toLowerCase().contains(q) ||
-                    e.uikit.toLowerCase().contains(q) ||
-                    e.section.toLowerCase().contains(q))
-                  e,
-            ];
-            return ListView(
-              key: const PageStorageKey<String>('search'),
-              // As every section: the showcase's page padding.
-              padding: EdgeInsets.fromLTRB(
-                pad.left + 16,
-                pad.top + 4,
-                pad.right + 16,
-                pad.bottom + 24,
-              ),
-              // Glass is painted where it scrolls to (see
-              // ScrollRepaintBoundary).
-              addRepaintBoundaries: false,
-              children: ScrollRepaintBoundary.wrap(<Widget>[
-                const Text(
-                  'Search',
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.6,
-                    color: Color(0xFFFFFFFF),
-                  ),
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: query,
+      builder: (BuildContext context, TextEditingValue value, _) {
+        final String q = value.text.trim().toLowerCase();
+        final List<_Entry> found = <_Entry>[
+          for (final _Entry e in _entries)
+            if (q.isEmpty ||
+                e.name.toLowerCase().contains(q) ||
+                e.uikit.toLowerCase().contains(q) ||
+                e.section.toLowerCase().contains(q))
+              e,
+        ];
+        // The kit's showcase's search page (example/lib/showcase/
+        // search.dart): its own padding (12pt under the bar, 20pt past the
+        // end), a large title, and plain rows, no glass. The text is white,
+        // as this app's titles and captions over its gradient.
+        return ListView(
+          key: const PageStorageKey<String>('search'),
+          padding: EdgeInsets.fromLTRB(
+            pad.left + 16,
+            pad.top + 12,
+            pad.right + 16,
+            pad.bottom + 20,
+          ),
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 16),
+              child: Text(
+                'Search',
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  color: Color(0xFFFFFFFF),
                 ),
-                const Caption('Every widget in the kit'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: <Widget>[
-                    for (final _Entry e in found)
-                      Glass(
-                        interactive: true,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () =>
-                              TabScope.of(context).index = e.tab,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 11,
+              ),
+            ),
+            const Caption('Every widget in the kit'),
+            for (final _Entry e in found)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => TabScope.of(context).index = e.tab,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              e.name,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFFFFFFF),
+                              ),
                             ),
-                            child: GlassLabel(
-                              '${e.name}  ·  ${e.section}',
-                              icon: CupertinoIcons.arrow_right_circle_fill,
+                            Text(
+                              '${e.uikit} · ${e.section}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: Color(0xCCFFFFFF),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                  ],
-                ),
-                if (found.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 40),
-                    child: Center(
-                      child: Glass(
-                        child: Pill('Nothing matches \u201c${value.text}\u201d.'),
+                      const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 18,
+                        color: Color(0xCCFFFFFF),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+            if (found.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Center(
+                  child: Text(
+                    'Nothing matches \u201c${value.text}\u201d.',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      color: Color(0xCCFFFFFF),
                     ),
                   ),
-              ]),
-            );
-          },
-        ),
-      ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

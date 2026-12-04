@@ -44,43 +44,37 @@ class _DateSectionState extends State<DateSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const Caption('Date, and time · a trip'),
-                Stage(
-                  photo: 'aurora',
-                  height: 230,
-                  alignment: Alignment.topCenter,
-                  child: Panel(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        _Row(
-                          label: 'Depart',
-                          child: GlassDatePicker(
-                            value: _depart,
-                            onChanged: (DateTime d) =>
-                                setState(() => _depart = d),
-                          ),
-                        ),
-                        _Row(
-                          label: 'Return',
-                          child: GlassDatePicker(
-                            value: _return,
-                            firstDate: _depart,
-                            onChanged: (DateTime d) =>
-                                setState(() => _return = d),
-                          ),
-                        ),
-                        _Row(
-                          label: 'Flight',
-                          child: GlassDatePicker(
-                            value: _flight,
-                            mode: GlassDatePickerMode.time,
-                            onChanged: (DateTime d) =>
-                                setState(() => _flight = d),
-                          ),
-                        ),
-                      ],
+                // The kit's showcase puts its date pickers in a plain
+                // grouped section (example/lib/showcase/plan.dart).
+                Group(
+                  children: <Widget>[
+                    _Row(
+                      label: 'Depart',
+                      child: GlassDatePicker(
+                        value: _depart,
+                        onChanged: (DateTime d) =>
+                            setState(() => _depart = d),
+                      ),
                     ),
-                  ),
+                    _Row(
+                      label: 'Return',
+                      child: GlassDatePicker(
+                        value: _return,
+                        firstDate: _depart,
+                        onChanged: (DateTime d) =>
+                            setState(() => _return = d),
+                      ),
+                    ),
+                    _Row(
+                      label: 'Flight',
+                      child: GlassDatePicker(
+                        value: _flight,
+                        mode: GlassDatePickerMode.time,
+                        onChanged: (DateTime d) =>
+                            setState(() => _flight = d),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -88,36 +82,30 @@ class _DateSectionState extends State<DateSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const Caption('Date and time · GlassDatePickerMode.dateAndTime'),
-                Stage(
-                  photo: 'milky_way',
-                  height: 230,
-                  alignment: Alignment.topCenter,
-                  child: Panel(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        _Row(
-                          label: 'Reminder',
-                          child: GlassDatePicker(
-                            value: _when,
-                            mode: GlassDatePickerMode.dateAndTime,
-                            onChanged: (DateTime d) =>
-                                setState(() => _when = d),
-                          ),
-                        ),
-                        _Row(
-                          label: 'Release (this year on)',
-                          child: GlassDatePicker(
-                            value: _release,
-                            firstDate: DateTime(today.year),
-                            lastDate: DateTime(today.year + 2, 12, 31),
-                            onChanged: (DateTime d) =>
-                                setState(() => _release = d),
-                          ),
-                        ),
-                      ],
+                // The kit's showcase puts its date pickers in a plain
+                // grouped section (example/lib/showcase/plan.dart).
+                Group(
+                  children: <Widget>[
+                    _Row(
+                      label: 'Reminder',
+                      child: GlassDatePicker(
+                        value: _when,
+                        mode: GlassDatePickerMode.dateAndTime,
+                        onChanged: (DateTime d) =>
+                            setState(() => _when = d),
+                      ),
                     ),
-                  ),
+                    _Row(
+                      label: 'Release (this year on)',
+                      child: GlassDatePicker(
+                        value: _release,
+                        firstDate: DateTime(today.year),
+                        lastDate: DateTime(today.year + 2, 12, 31),
+                        onChanged: (DateTime d) =>
+                            setState(() => _release = d),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -164,8 +152,9 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The showcase's grouped row (plan.dart, `_Row`).
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
       child: Row(
         children: <Widget>[
           Expanded(

@@ -4,8 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mini_glass/main.dart';
+import 'package:mini_glass/sections/controls_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
-import 'package:mini_glass/sections/search_section.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
@@ -25,7 +25,7 @@ void main() {
 
   for (final (String name, int tab, Type section) in <(String, int, Type)>[
     ('Glass', 0, GlassSection),
-    ('Search', 9, SearchSection),
+    ('Controls', 2, ControlsSection),
   ]) {
     testWidgets('$name page: glass is painted where it scrolls to', (
       WidgetTester tester,

@@ -66,7 +66,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
                 runSpacing: 12,
@@ -122,48 +122,18 @@ class _ButtonsSectionState extends State<ButtonsSection> {
           ),
         ),
         const Caption("UIKit's four sizes"),
+        // As the kit's showcase shows its button sizes (example/lib/
+        // showcase/studio.dart): one Wrap, one button per size.
         Stage(
           photo: 'neuschwanstein',
-          height: 250,
-          alignment: Alignment.centerLeft,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          height: 110,
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               for (final (String label, GlassButtonSize size) in _sizes)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Wrap(
-                    spacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      GlassButton(label: label, size: size, onPressed: tap),
-                      GlassButton(
-                        icon: CupertinoIcons.add,
-                        size: size,
-                        onPressed: tap,
-                      ),
-                      GlassButton(
-                        label: 'Add',
-                        icon: CupertinoIcons.add,
-                        size: size,
-                        onPressed: tap,
-                      ),
-                      GlassButton(
-                        label: 'Prominent',
-                        prominent: true,
-                        size: size,
-                        onPressed: tap,
-                      ),
-                      GlassButton(
-                        label: 'Clear',
-                        style: GlassStyle.clear,
-                        size: size,
-                        onPressed: tap,
-                      ),
-                    ],
-                  ),
-                ),
+                GlassButton(label: label, size: size, onPressed: tap),
             ],
           ),
         ),

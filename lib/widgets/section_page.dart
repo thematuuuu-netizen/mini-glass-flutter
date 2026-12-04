@@ -1,19 +1,32 @@
+// The showcase's page and its building blocks, rebuilt on the design tokens
+// (`lib/design/tokens.dart`). The layout follows liquidum's own showcase
+// (example/lib/showcase): one backdrop for the whole page (here the app's
+// gradient) with glass floating over it, captions over groups, plain
+// grouped lists for settings-like rows, and photos only as content.
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
 import '../settings/app_settings.dart';
-import 'art.dart';
+import 'pressable.dart';
 import 'scroll_repaint.dart';
 
-/// A section of the showcase: the kit's `GlassPage` (a navigation bar of
-/// glass, and a toolbar when given one) over the app's gradient layer, with
-/// [children] scrolling under the bars, as the kit's showcase pages do.
+/// A section of the showcase: the kit's `GlassPage` with a large title (as
+/// every page of the kit's showcase), its glass bars over the app's
+/// gradient, and [children] (usually [Block]s) scrolling under them.
+///
+/// Layout (skills 15 and 09): 16pt at the sides (plus the side insets in
+/// landscape), 32pt between blocks (twice the 16pt inside one), content
+/// never wider than 800pt, centred; the end of the list clears the tab bar
+/// and the system bar by the page's own bottom padding (`MediaQuery`,
+/// set by the kit for its bars) plus 24pt.
 class SectionPage extends StatelessWidget {
   const SectionPage({
     super.key,
     required this.title,
-    this.largeTitle = false,
     this.onBack,
     this.actions = const <GlassBarItem>[],
     this.toolbar = const <GlassBarItem>[],
@@ -21,7 +34,6 @@ class SectionPage extends StatelessWidget {
   });
 
   final String title;
-  final bool largeTitle;
   final VoidCallback? onBack;
   final List<GlassBarItem> actions;
   final List<GlassBarItem> toolbar;
@@ -32,33 +44,70 @@ class SectionPage extends StatelessWidget {
     final AppSettings s = AppScope.of(context);
     return GlassPage(
       title: title,
-      largeTitle: largeTitle,
+      largeTitle: true,
       onBack: onBack,
       actions: actions,
       toolbar: toolbar,
       // Clear, so the app's one gradient layer (behind the tab scaffold)
       // shows through; the kit's default background when it is off.
       backgroundColor: s.pageBackground(
-              CupertinoTheme.of(context).scaffoldBackgroundColor,
-            ),
+        CupertinoTheme.of(context).scaffoldBackgroundColor,
+      ),
       child: Builder(
         builder: (BuildContext context) {
+          final AppTokens t = context.tokens;
           final EdgeInsets pad = MediaQuery.paddingOf(context);
-          return ListView(
-            key: PageStorageKey<String>(title),
-            // The showcase's pages: 16pt at the sides, 4pt under the bar,
-            // 24pt past the end (`showcase/home.dart`, `explore.dart`,
-            // `plan.dart`); plus the side insets, for landscape.
-            padding: EdgeInsets.fromLTRB(
-              pad.left + 16,
-              pad.top + 4,
-              pad.right + 16,
-              pad.bottom + 24,
-            ),
-            // Glass is painted where it scrolls to (see
-            // ScrollRepaintBoundary).
-            addRepaintBoundaries: false,
-            children: ScrollRepaintBoundary.wrap(children),
+          return LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double side = math.max(
+                t.space16,
+                (constraints.maxWidth - pad.horizontal - t.contentMaxWidth) /
+                    2,
+              );
+              Widget item(Widget child) {
+                final bool bleed = child is Block && child.bleed;
+                final Widget padded = bleed
+                    ? child
+                    : Padding(
+                        padding: EdgeInsets.only(
+                          left: pad.left + side,
+                          right: pad.right + side,
+                        ),
+                        child: child,
+                      );
+                return child is Block && child.plain
+                    ? PlainItem(child: padded)
+                    : padded;
+              }
+
+              return PageInsets(
+                start: pad.left + side,
+                end: pad.right + side,
+                child: ListView(
+                  key: PageStorageKey<String>(title),
+                  // Scrolling means the typing is done (skill 21,
+                  // dismiss-keyboard-on-scroll).
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  // The sides are each item's own, so a sideways list can
+                  // run to the screen's edges (skill 21, horizontal-list-
+                  // padding).
+                  padding: EdgeInsets.only(
+                    top: pad.top + t.space8,
+                    bottom: pad.bottom + t.space24,
+                  ),
+                  // Glass is painted where it scrolls to (see
+                  // ScrollRepaintBoundary).
+                  addRepaintBoundaries: false,
+                  children: ScrollRepaintBoundary.wrap(<Widget>[
+                    for (var i = 0; i < children.length; i++) ...<Widget>[
+                      if (i > 0) SizedBox(height: t.space32),
+                      item(children[i]),
+                    ],
+                  ]),
+                ),
+              );
+            },
           );
         },
       ),
@@ -66,40 +115,126 @@ class SectionPage extends StatelessWidget {
   }
 }
 
-/// Rich content for glass to float over: a [photo] filling the stage, with
-/// [child] laid over it. The glass is a sibling painted after the photo,
-/// never inside its clip (the kit: paint glass after what it floats over).
-///
-/// [height] is the stage's height when [child] fits in it (landscape); a
-/// taller child (stacked in portrait) makes the stage grow to hold it.
-class Stage extends StatelessWidget {
-  const Stage({
+/// The page's side margins (the 16pt, or more on a wide screen, plus the
+/// side insets), for a [Block.bleed] child that pads its own content.
+class PageInsets extends InheritedWidget {
+  const PageInsets({
     super.key,
-    required this.photo,
-    required this.height,
-    this.padding = const EdgeInsets.all(16),
-    this.alignment = Alignment.center,
+    required this.start,
+    required this.end,
+    required super.child,
+  });
+
+  final double start;
+  final double end;
+
+  /// The margins in [context]: 16pt each side outside a page.
+  static EdgeInsets of(BuildContext context) {
+    final PageInsets? insets = context
+        .dependOnInheritedWidgetOfExactType<PageInsets>();
+    final double side = context.tokens.space16;
+    return EdgeInsets.only(
+      left: insets?.start ?? side,
+      right: insets?.end ?? side,
+    );
+  }
+
+  @override
+  bool updateShouldNotify(PageInsets old) =>
+      old.start != start || old.end != end;
+}
+
+/// One group of a page: a caption over [child], and a footer under it.
+///
+/// [framed] content (a [Group] or a [Panel]) starts its text 16pt in, and
+/// the caption lines up with it (liquidum's showcase `plan.dart`,
+/// `_Header`); free glass starts at the edge, and the caption sits 4pt in
+/// (liquidum's showcase `studio.dart`, `_Caption`).
+///
+/// A [plain] block holds no glass and no kit control: the list moves it as
+/// it scrolls instead of repainting it (see [ScrollRepaintBoundary.wrap]).
+///
+/// A [bleed] block, straight in a [SectionPage], spans the screen's width:
+/// its caption and footer keep the page's margins, and its [child] (a
+/// sideways list) pads itself with [PageInsets.of].
+class Block extends StatelessWidget {
+  const Block({
+    super.key,
+    this.caption,
+    this.footer,
+    this.framed = true,
+    this.plain = false,
+    this.bleed = false,
     required this.child,
   });
 
-  final String photo;
-  final double height;
-  final EdgeInsets padding;
-  final AlignmentGeometry alignment;
+  final String? caption;
+  final String? footer;
+  final bool framed;
+  final bool plain;
+  final bool bleed;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: height),
-      child: Stack(
-        alignment: alignment,
-        children: <Widget>[
-          Positioned.fill(child: Photo(photo, radius: 28)),
-          Padding(padding: padding, child: child),
-        ],
-      ),
+    final AppTokens t = context.tokens;
+    final double inset = framed ? t.space16 : t.space4;
+    final EdgeInsets page = bleed ? PageInsets.of(context) : EdgeInsets.zero;
+    final String? caption = this.caption;
+    final String? footer = this.footer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (caption != null)
+          Padding(
+            padding: EdgeInsets.only(
+              left: page.left + inset,
+              right: page.right + inset,
+              bottom: t.space8,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                caption.toUpperCase(),
+                style: TextStyle(
+                  fontSize: t.caption,
+                  fontWeight: t.emphasis,
+                  letterSpacing: t.captionTracking,
+                  color: captionColor(context),
+                ),
+              ),
+            ),
+          ),
+        child,
+        if (footer != null)
+          Padding(
+            padding: EdgeInsets.only(
+              left: page.left + inset,
+              right: page.right + inset,
+              top: t.space8,
+            ),
+            child: Text(
+              footer,
+              style: TextStyle(
+                fontSize: t.caption,
+                fontWeight: t.regular,
+                color: captionColor(context),
+              ),
+            ),
+          ),
+      ],
     );
+  }
+
+  /// Text straight on the page: liquidum's showcase caption white over the
+  /// gradient, the system's secondary label over the kit's plain
+  /// background when the gradient is off.
+  static Color captionColor(BuildContext context) {
+    final AppColors c = context.tokens.colors;
+    return AppScope.of(context).gradient
+        ? c.onGradient
+        : c.secondaryLabel.resolveFrom(context);
   }
 }
 
@@ -125,8 +260,8 @@ class TunedGlass extends StatelessWidget {
   }
 }
 
-/// A panel of large glass (as the kit's showcase's home panels), tuned by
-/// Settings.
+/// A panel of large glass, tuned by Settings: liquidum's showcase panel
+/// (`home.dart`, `_Panel`: radius 28, 16pt in).
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.child});
 
@@ -134,18 +269,55 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return TunedGlass(
-      radius: 28,
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
+      radius: t.radiusPanel,
+      child: Padding(padding: EdgeInsets.all(t.space16), child: child),
     );
   }
 }
 
-/// A grouped section, as iOS's Settings: a plain panel, no glass. The kit's
-/// showcase puts its date pickers, its notes field and its settings-like
-/// rows in this (example/lib/showcase/plan.dart, `_Group`): the system's
-/// secondary grouped background, Apple's continuous corners at 26pt, and a
-/// separator between rows, inset 16pt.
+/// A title and a subtitle on large glass or a grouped list (liquidum's
+/// showcase `_Title`): 17pt semibold over 15pt secondary, both wrapping.
+class PanelTitle extends StatelessWidget {
+  const PanelTitle(this.title, [this.subtitle]);
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final String? subtitle = this.subtitle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: t.body,
+            fontWeight: t.emphasis,
+            color: t.colors.label.resolveFrom(context),
+          ),
+        ),
+        if (subtitle != null)
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: t.label,
+              fontWeight: t.regular,
+              color: t.colors.secondaryLabel.resolveFrom(context),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A plain grouped list, no glass (liquidum's showcase `plan.dart`,
+/// `_Group`): the system's secondary grouped background, continuous corners
+/// at 26pt, a hairline between rows, inset 16pt.
 class Group extends StatelessWidget {
   const Group({super.key, required this.children});
 
@@ -153,23 +325,27 @@ class Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color line = CupertinoColors.separator.resolveFrom(context);
-    return Container(
+    final AppTokens t = context.tokens;
+    final Color line = t.colors.separator.resolveFrom(context);
+    return DecoratedBox(
       decoration: ShapeDecoration(
-        color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
-          context,
-        ),
+        color: t.colors.groupFill.resolveFrom(context),
         shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(t.radiusGroup),
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (var i = 0; i < children.length; i++) ...<Widget>[
             if (i > 0)
               Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: Container(height: 0.5, color: line),
+                padding: EdgeInsetsDirectional.only(start: t.space16),
+                child: SizedBox(
+                  height: t.hairline,
+                  width: double.infinity,
+                  child: ColoredBox(color: line),
+                ),
               ),
             children[i],
           ],
@@ -179,27 +355,104 @@ class Group extends StatelessWidget {
   }
 }
 
-/// Two widgets side by side when there is the width (landscape), one
-/// above the other when there isn't (portrait).
-class Columns extends StatelessWidget {
-  const Columns({super.key, required this.children, this.gap = 16});
+/// A row of a [Group] (liquidum's showcase `_Row`): a 17pt label (and a
+/// 15pt secondary line), wrapping rather than cut off, with [leading]
+/// before it and [trailing] at the end; at least 44pt high (skill 10). With
+/// [onTap], the whole row takes the tap (skill 21, gesture-detector-hit-
+/// area), through the house [Pressable].
+class GroupRow extends StatelessWidget {
+  const GroupRow({
+    super.key,
+    required this.label,
+    this.subtitle,
+    this.leading,
+    this.trailing,
+    this.onTap,
+  });
 
-  /// Narrower than this, the children stack.
-  static const double sideBySide = 640;
-
-  final List<Widget> children;
-  final double gap;
+  final String label;
+  final String? subtitle;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final String? subtitle = this.subtitle;
+    final Widget? leading = this.leading;
+    final Widget? trailing = this.trailing;
+    final Widget row = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: t.target),
+      child: Padding(
+        padding: t.row,
+        child: Row(
+          children: <Widget>[
+            if (leading != null) ...<Widget>[
+              leading,
+              SizedBox(width: t.space12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: t.body,
+                      fontWeight: t.regular,
+                      color: t.colors.label.resolveFrom(context),
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: t.label,
+                        fontWeight: t.regular,
+                        color: t.colors.secondaryLabel.resolveFrom(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null) ...<Widget>[
+              SizedBox(width: t.space8),
+              trailing,
+            ],
+          ],
+        ),
+      ),
+    );
+    final VoidCallback? onTap = this.onTap;
+    if (onTap == null) {
+      return row;
+    }
+    return Pressable(onPressed: onTap, child: row);
+  }
+}
+
+/// Two widgets side by side when there is the width (skill 09: wider than
+/// 600pt), one above the other when there isn't. Each child keeps its own
+/// height.
+class Columns extends StatelessWidget {
+  const Columns({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        if (constraints.maxWidth < sideBySide) {
+        if (constraints.maxWidth <= t.wide) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               for (var i = 0; i < children.length; i++) ...<Widget>[
-                if (i > 0) SizedBox(height: gap),
+                if (i > 0) SizedBox(height: t.space32),
                 children[i],
               ],
             ],
@@ -209,7 +462,7 @@ class Columns extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (var i = 0; i < children.length; i++) ...<Widget>[
-              if (i > 0) SizedBox(width: gap),
+              if (i > 0) SizedBox(width: t.space16),
               Expanded(child: children[i]),
             ],
           ],
@@ -217,4 +470,8 @@ class Columns extends StatelessWidget {
       },
     );
   }
+
+  /// Whether a page of this width lays [Columns] side by side.
+  static bool isWide(BuildContext context, double width) =>
+      width > context.tokens.wide;
 }

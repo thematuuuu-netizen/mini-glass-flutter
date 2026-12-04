@@ -1,7 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'art.dart';
+import 'section_page.dart';
 
 /// A list item's repaint boundary that also repaints as its list scrolls.
 ///
@@ -18,12 +18,12 @@ import 'art.dart';
 class ScrollRepaintBoundary extends SingleChildRenderObjectWidget {
   const ScrollRepaintBoundary({super.key, super.child});
 
-  /// [children], each in a [ScrollRepaintBoundary]; but a [Caption], an
-  /// empty [SizedBox] (a gap) or a [PlainItem], which hold no glass, each in
-  /// a plain [RepaintBoundary]: moved as the list scrolls, not repainted.
+  /// [children], each in a [ScrollRepaintBoundary]; but a plain [Block],
+  /// an empty [SizedBox] (a gap) or a [PlainItem], which hold no glass, each
+  /// in a plain [RepaintBoundary]: moved as the list scrolls, not repainted.
   static List<Widget> wrap(List<Widget> children) => <Widget>[
     for (final Widget child in children)
-      if (child is Caption ||
+      if ((child is Block && child.plain) ||
           (child is SizedBox && child.child == null) ||
           child is PlainItem)
         RepaintBoundary(child: child)

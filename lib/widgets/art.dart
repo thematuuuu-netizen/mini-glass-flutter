@@ -1,42 +1,85 @@
 // Helpers taken from the kit's own showcase (example/lib/showcase/art.dart
-// and studio.dart): photos, captions, and labels in the colors of the glass
-// under them.
+// and studio.dart): photos, and labels in the colours of the glass under
+// them; on the design tokens.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-/// One of the photos (`assets/photos`, from Unsplash: see
-/// `assets/photos/CREDITS.md`), filling its box.
+import '../design/tokens.dart';
+import 'pressable.dart';
+
+/// Every photo in `assets/photos` (from Unsplash: see
+/// `assets/photos/CREDITS.md`), for precaching at start-up.
+const List<String> photoNames = <String>[
+  'aurora',
+  'cinque_terre',
+  'fjords',
+  'golden_gate',
+  'jellyfish',
+  'lisbon',
+  'matterhorn',
+  'milky_way',
+  'neuschwanstein',
+  'skye',
+  'sunset',
+  'wanaka',
+  'yosemite',
+];
+
+/// The asset of photo [name].
+AssetImage photoAsset(String name) => AssetImage('assets/photos/$name.jpg');
+
+/// One of the photos, filling its box. With a [radius], its corners are
+/// continuous (as iOS's) and it gets skill 20's 1px outline at 10%, so a
+/// light photo keeps its edge on a light page.
+///
+/// A photo is content here, never a stage built for glass: the
+/// [semanticLabel] names what it shows; without one it is decorative.
 class Photo extends StatelessWidget {
-  const Photo(this.name, {super.key, this.radius = 0});
+  const Photo(this.name, {super.key, this.radius, this.semanticLabel});
 
   final String name;
-
-  /// Rounds its corners (continuous, as iOS's).
-  final double radius;
+  final double? radius;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final Widget image = Image.asset(
-      'assets/photos/$name.jpg',
+    final Widget image = Image(
+      image: photoAsset(name),
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       gaplessPlayback: true,
+      semanticLabel: semanticLabel,
+      excludeFromSemantics: semanticLabel == null,
     );
-    if (radius == 0) {
+    final double? radius = this.radius;
+    if (radius == null) {
       return image;
     }
-    return ClipRSuperellipse(
+    final AppTokens t = context.tokens;
+    final ShapeBorder shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
-      child: image,
+      side: BorderSide(
+        width: t.outline,
+        color: t.colors.outline.resolveFrom(context),
+        strokeAlign: BorderSide.strokeAlignInside,
+      ),
+    );
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(shape: shape),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(radius),
+        child: image,
+      ),
     );
   }
 }
 
-/// An icon and a short text in the colors of the small glass under them:
+/// An icon and a short text in the colours of the small glass under them:
 /// black on light glass and white on dark, turning with it as it adapts to
-/// what is behind it.
+/// what is behind it (liquidum's showcase `GlassLabel`).
 class GlassLabel extends StatelessWidget {
   const GlassLabel(
     this.text, {
@@ -62,39 +105,47 @@ class GlassLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final Brightness? fixed = brightness;
     if (fixed != null) {
-      return _row(fixed == Brightness.dark ? 1 : 0);
+      return _row(context, fixed == Brightness.dark ? 1 : 0);
     }
     return GlassBrightness(
       builder: (BuildContext context, double dark, Widget? child) =>
-          _row(dark),
+          _row(context, dark),
     );
   }
 
-  Widget _row(double dark) {
+  Widget _row(BuildContext context, double dark) {
+    final AppTokens t = context.tokens;
     final Color color = Color.lerp(
-      const Color(0xFF000000),
-      const Color(0xFFFFFFFF),
+      t.colors.onLightGlass,
+      t.colors.onDarkGlass,
       dark,
     )!;
+    final Widget label = Text(
+      text,
+      style: TextStyle(
+        fontSize: t.label,
+        fontWeight: t.emphasis,
+        color: color,
+        // A count in a label keeps its width as it changes (skill 21,
+        // tabular-figures).
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      ),
+    );
+    final IconData? icon = this.icon;
     return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (icon != null) ...<Widget>[
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 6),
-            ],
-            if (wrap) Flexible(child: _text(color)) else _text(color),
-          ],
-        );
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (icon != null) ...<Widget>[
+          Icon(icon, size: t.iconSmall, color: color),
+          SizedBox(width: t.space8),
+        ],
+        if (wrap) Flexible(child: label) else label,
+      ],
+    );
   }
-
-  Widget _text(Color color) => Text(
-    text,
-    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
-  );
 }
 
-/// A label inside a capsule of small glass.
+/// A label inside a capsule of small glass (liquidum's showcase `_Pill`).
 class Pill extends StatelessWidget {
   const Pill(
     this.text, {
@@ -116,71 +167,13 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+      padding: context.tokens.pill,
       child: GlassLabel(
         text,
         icon: icon,
         wrap: wrap,
         brightness: brightness,
       ),
-    );
-  }
-}
-
-/// A caption over the background.
-class Caption extends StatelessWidget {
-  const Caption(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      // 24pt from what is above (another group), 8pt to what it names.
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 24, 0, 8),
-      child: Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-          color: Color(0xE6FFFFFF),
-        ),
-      ),
-    );
-  }
-}
-
-/// A title and a subtitle, in the label colors (for text on large glass,
-/// which follows the system's light or dark).
-class TitleText extends StatelessWidget {
-  const TitleText(this.title, this.subtitle, {super.key});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-            color: CupertinoColors.label.resolveFrom(context),
-          ),
-        ),
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 14,
-            color: CupertinoColors.secondaryLabel.resolveFrom(context),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -197,4 +190,116 @@ class SegmentLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}
+
+/// A photo as content, with glass on it: liquidum's showcase featured card
+/// (`explore.dart`, `_Featured`): a clear glass button at its top corner,
+/// and a panel of glass along its bottom with a title, a line under it and
+/// an action. The photo is a photo tile's height (200pt); its corners are
+/// the panel's plus the 12pt between them (skill 20, concentric: 22 + 12).
+class FeaturedPhoto extends StatelessWidget {
+  const FeaturedPhoto({
+    super.key,
+    required this.photo,
+    required this.title,
+    required this.subtitle,
+    required this.saved,
+    required this.onSave,
+    required this.action,
+    required this.onAction,
+    this.onOpen,
+  });
+
+  final String photo;
+  final String title;
+  final String subtitle;
+  final bool saved;
+  final VoidCallback onSave;
+  final String action;
+  final VoidCallback onAction;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final Widget image = Photo(
+      photo,
+      radius: t.radiusPhoto + t.space12,
+      semanticLabel: title,
+    );
+    final VoidCallback? onOpen = this.onOpen;
+    return SizedBox(
+      height: t.photoTile,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: onOpen == null
+                ? image
+                : Pressable(onPressed: onOpen, child: image),
+          ),
+          PositionedDirectional(
+            top: t.space12,
+            end: t.space12,
+            child: GlassButton(
+              icon: saved ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+              style: GlassStyle.clear,
+              onPressed: onSave,
+            ),
+          ),
+          PositionedDirectional(
+            start: t.space12,
+            end: t.space12,
+            bottom: t.space12,
+            child: Glass(
+              radius: t.radiusPhoto,
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  t.space16,
+                  t.space12,
+                  t.space12,
+                  t.space12,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: t.body,
+                              fontWeight: t.emphasis,
+                              color: t.colors.label.resolveFrom(context),
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: t.label,
+                              fontWeight: t.regular,
+                              color: t.colors.secondaryLabel.resolveFrom(
+                                context,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: t.space8),
+                    GlassButton(
+                      label: action,
+                      prominent: true,
+                      onPressed: onAction,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -287,8 +287,8 @@ class _Materials extends StatelessWidget {
   Widget build(BuildContext context) {
     final Brightness system = MediaQuery.platformBrightnessOf(context);
     return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+      spacing: 8,
+      runSpacing: 8,
       alignment: WrapAlignment.center,
       children: <Widget>[
         Glass(

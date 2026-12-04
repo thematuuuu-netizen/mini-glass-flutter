@@ -136,7 +136,8 @@ class Caption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 22, 0, 10),
+      // 24pt from what is above (another group), 8pt to what it names.
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 24, 0, 8),
       child: Text(
         text.toUpperCase(),
         style: const TextStyle(

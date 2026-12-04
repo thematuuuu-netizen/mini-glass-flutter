@@ -266,6 +266,10 @@ Note: the phone test was made with run #34's APK (`df4ce71`), from before Round 
   - **Cause.** `glass_section.dart` `_OverText` was a fixed 190pt `SizedBox` with the pills centered in it: where the four pills wrapped onto more rows than fit (a narrow screen, a wider phone font, larger text), the rows ran past the card and over each other. (Run #34's APK also had them side by side with the photo in portrait; the current `Columns` stacks them.)
   - **Change.** `_OverText` grows like a `Stage`: at least 190pt, taller when the pills need it, the pills 16pt inside. The words are the backdrop the glass bends, as the jellyfish photo beside it is — that glass over them is the point of the demo — so they are a picture to screen readers (`ExcludeSemantics`) and the audit treats them as a backdrop, not as text under glass. Size switcher labels are `SegmentLabel`s. Glass, tints, pills and words unchanged.
 
+- [ ] **R5-11** Sheets: a photo's caption never under its buttons; spacing on the 4/8/16/24 scale between groups (found by the audit; design rules).
+  - **Cause.** `sheets_section.dart` `_Group` was a fixed 190pt photo with the caption pinned to the top and the buttons to the bottom: at 375pt or with larger text the buttons wrap onto a third row and climb over the caption ("Alerts · they complete with the action chosen"). Spacing used 22/10 around captions, 14 between side-by-side stages and 10 between pills — off the scale.
+  - **Change.** `_Group`: the caption over its buttons, both at the photo's foot 16pt in, 12pt apart; at least 190pt, taller when the buttons need it. `Caption`: 24pt above (between groups), 8pt below (to what it names). `Columns` gap 16; the Glass pills 8 apart; the Sheets buttons 8 apart. Glass, photos and buttons unchanged.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

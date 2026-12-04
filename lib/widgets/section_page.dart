@@ -182,7 +182,7 @@ class Group extends StatelessWidget {
 /// Two widgets side by side when there is the width (landscape), one
 /// above the other when there isn't (portrait).
 class Columns extends StatelessWidget {
-  const Columns({super.key, required this.children, this.gap = 14});
+  const Columns({super.key, required this.children, this.gap = 16});
 
   /// Narrower than this, the children stack.
   static const double sideBySide = 640;

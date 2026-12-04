@@ -270,29 +270,33 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 190,
+    // The caption over its buttons, both at the photo's foot, 16pt in:
+    // 190pt, or taller when the buttons wrap onto more rows, so the
+    // caption and the buttons never cover each other.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 190),
       child: Stack(
+        alignment: AlignmentDirectional.bottomStart,
         children: <Widget>[
           Positioned.fill(child: Photo(photo, radius: 28)),
-          Positioned(
-            left: 16,
-            top: 14,
-            right: 16,
-            child: Text(
-              caption,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFFFFFFF),
-              ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  caption,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFFFFFFF),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: children),
+              ],
             ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: Wrap(spacing: 10, runSpacing: 10, children: children),
           ),
         ],
       ),

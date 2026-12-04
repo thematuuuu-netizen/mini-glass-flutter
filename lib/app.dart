@@ -65,9 +65,9 @@ class _Environment extends StatelessWidget {
       ),
       child: Directionality(
         textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-        // The gradient moves only while the user is active (a finger down,
-        // or a scroll): at rest the app draws no frames, as the kit's
-        // showcase. Speed 0 holds it still.
+        // The gradient moves only while something moves (a moving finger,
+        // or a scroll): at rest, and under a resting finger, the app draws
+        // no frames, as the kit's showcase. Speed 0 holds it still.
         child: Activity(
           builder: (BuildContext context, bool active, Widget child) =>
               GradientClock(

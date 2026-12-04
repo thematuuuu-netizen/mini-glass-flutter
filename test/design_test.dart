@@ -131,6 +131,27 @@ void main() {
       return false;
     }
 
+    // Painted at all: not inside a hidden `Visibility` (the kit's collapsed
+    // search field keeps its placeholder laid out, unpainted).
+    bool painted(RenderObject o) {
+      for (RenderObject? p = o.parent; p != null; p = p.parent) {
+        if (p.runtimeType.toString() == '_RenderVisibility') {
+          try {
+            // ignore: avoid_dynamic_calls
+            if ((p as dynamic).visible == false) {
+              return false;
+            }
+          } on NoSuchMethodError {
+            return true;
+          }
+        }
+        if (p is RenderOffstage && p.offstage) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     bool inHorizontal(RenderObject o) {
       for (RenderObject? p = o.parent; p != null; p = p.parent) {
         if (p is RenderViewportBase && p.axis == Axis.horizontal) {
@@ -283,7 +304,10 @@ void main() {
         for (final RenderParagraph p in texts) {
           final String text = p.text.toPlainText().trim();
           final Rect r = rectOf(p);
-          if (text.isEmpty || !r.overlaps(visible) || r.width <= 0) {
+          if (text.isEmpty ||
+              !r.overlaps(visible) ||
+              r.width <= 0 ||
+              !painted(p)) {
             continue;
           }
           final String short = text.length > 40

@@ -554,6 +554,8 @@ class _Choice<T extends Object> extends StatelessWidget {
 
   // The kit's segment metrics (lib/src/controls/segmented.dart,
   // `_SegmentMetrics`): labels 13.45pt, medium when selected, 10pt each side.
+  static final Map<String, double> _widths = <String, double>{};
+
   static const TextStyle _segment = TextStyle(
     fontSize: 13.45,
     fontWeight: FontWeight.w500,
@@ -572,16 +574,20 @@ class _Choice<T extends Object> extends StatelessWidget {
       },
     );
     final TextScaler scaler = MediaQuery.textScalerOf(context);
-    double width(String text, TextStyle style) {
-      final TextPainter p = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-      )..layout();
-      final double w = p.width;
-      p.dispose();
-      return w;
-    }
+    // Measured once per word, size and text scale: the page rebuilds on
+    // every settings change (each frame of a slider drag), and laying the
+    // words out again each time would be wasted work.
+    double width(String text, TextStyle style) =>
+        _widths['$text|${style.fontSize}|${style.fontWeight}|$scaler'] ??= () {
+          final TextPainter p = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout();
+          final double w = p.width;
+          p.dispose();
+          return w;
+        }();
 
     var widest = 0.0;
     for (final String o in options.values) {

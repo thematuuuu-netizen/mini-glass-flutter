@@ -148,13 +148,13 @@ class SettingsSection extends StatelessWidget {
                     ),
                     _Toggle(
                       label: 'Reduce Transparency',
-                      detail: 'passed to the kit as reduceTransparency',
+                      detail: 'the bar\u2019s glass stops refracting',
                       value: s.reduceTransparency,
                       onChanged: (bool v) => s.reduceTransparency = v,
                     ),
                     _Toggle(
                       label: 'Increase Contrast',
-                      detail: 'MediaQuery.highContrast',
+                      detail: 'the bar\u2019s glass nearly white',
                       value: s.increaseContrast,
                       onChanged: (bool v) => s.increaseContrast = v,
                     ),
@@ -166,7 +166,7 @@ class SettingsSection extends StatelessWidget {
                     ),
                     _Toggle(
                       label: 'Bold Text',
-                      detail: 'MediaQuery.boldText',
+                      detail: 'heavier text, as the system\u2019s',
                       value: s.boldText,
                       onChanged: (bool v) => s.boldText = v,
                     ),
@@ -254,7 +254,7 @@ class SettingsSection extends StatelessWidget {
                     ),
                     _Toggle(
                       label: 'Bold labels',
-                      detail: 'merged into labelStyle',
+                      detail: 'the tab bar\u2019s labels in bold',
                       value: s.boldLabels,
                       onChanged: (bool v) => s.boldLabels = v,
                     ),
@@ -552,23 +552,75 @@ class _Choice<T extends Object> extends StatelessWidget {
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
 
+  // The kit's segment metrics (lib/src/controls/segmented.dart,
+  // `_SegmentMetrics`): labels 13.45pt, medium when selected, 10pt each side.
+  static const TextStyle _segment = TextStyle(
+    fontSize: 13.45,
+    fontWeight: FontWeight.w500,
+  );
+
   @override
   Widget build(BuildContext context) {
     final AppSettings s = AppScope.of(context);
-    return _Row(
-      label: label,
-      child: GlassSegmentedControl<T>(
-        tint: s.segmentTint,
-        groupValue: value,
-        onValueChanged: onChanged,
-        children: <T, Widget>{
-          for (final MapEntry<T, String> o in options.entries)
-            o.key: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(o.value),
-            ),
-        },
-      ),
+    final Widget control = GlassSegmentedControl<T>(
+      tint: s.segmentTint,
+      groupValue: value,
+      onValueChanged: onChanged,
+      children: <T, Widget>{
+        for (final MapEntry<T, String> o in options.entries)
+          o.key: SegmentLabel(o.value),
+      },
+    );
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    double width(String text, TextStyle style) {
+      final TextPainter p = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final double w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    var widest = 0.0;
+    for (final String o in options.values) {
+      final double w = width(o, _segment);
+      if (w > widest) {
+        widest = w;
+      }
+    }
+    // The control's own width (each segment as wide as the widest label
+    // plus 10pt each side), with 15% to spare for a phone's wider font.
+    final double needed =
+        (widest + 20) * options.length * 1.15 +
+        10 +
+        width(label, const TextStyle(fontSize: 16)) * 1.15;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        if (needed <= c.maxWidth) {
+          return _Row(label: label, child: control);
+        }
+        // Not enough room beside the label: the label on its own line and
+        // the control the full width under it, 8pt apart.
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 16,
+                  color: CupertinoColors.label.resolveFrom(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: control),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -679,12 +731,17 @@ class _Swatches extends StatelessWidget {
               button: true,
               selected: i == selected,
               label: colors[i] == null ? 'Kit default' : 'Color ${i + 1}',
+              // A 44pt target around each 28pt swatch.
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => onChanged(i),
                 child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  child: Container(
                   width: 28,
                   height: 28,
-                  margin: const EdgeInsetsDirectional.only(start: 6),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -704,6 +761,7 @@ class _Swatches extends StatelessWidget {
                           ),
                         )
                       : null,
+                  ),
                 ),
               ),
             ),

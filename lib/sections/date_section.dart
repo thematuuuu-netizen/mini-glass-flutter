@@ -81,7 +81,7 @@ class _DateSectionState extends State<DateSection> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Caption('Date and time · GlassDatePickerMode.dateAndTime'),
+                const Caption('Date and time'),
                 // The kit's showcase puts its date pickers in a plain
                 // grouped section (example/lib/showcase/plan.dart).
                 Group(

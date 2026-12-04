@@ -82,7 +82,7 @@ class _TabBarSectionState extends State<TabBarSection> {
             // The README's "Glass colors, at rest and in motion".
             _BarStage(
               photo: 'yosemite',
-              caption: 'indicatorColor at rest, lensColor while moving',
+              caption: 'Indicator color at rest, lens color while moving',
               child: GlassTabBar(
                 items: _four,
                 selectedIndex: _colors,

@@ -64,10 +64,10 @@ class _GlassSectionState extends State<GlassSection> {
           width: double.infinity,
           child: GlassSegmentedControl<int>(
             children: const <int, Widget>{
-              0: Text('Small'),
-              1: Text('Medium'),
-              2: Text('Large'),
-              3: Text('Very Large'),
+              0: SegmentLabel('Small'),
+              1: SegmentLabel('Medium'),
+              2: SegmentLabel('Large'),
+              3: SegmentLabel('Very Large'),
             },
             groupValue: _size,
             onValueChanged: (int i) => setState(() => _size = i),
@@ -350,12 +350,18 @@ class _OverText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 190,
+    // As a Stage: 190pt, or taller when the pills need more (they wrap
+    // onto more rows on a narrow screen), so they never spill over its edge
+    // or over one another. The words are the backdrop the glass bends, as a
+    // photo is (a picture to screen readers: excluded from semantics).
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 190),
       child: Stack(
+        alignment: Alignment.center,
         children: <Widget>[
           Positioned.fill(
-            child: ClipRSuperellipse(
+            child: ExcludeSemantics(
+              child: ClipRSuperellipse(
               borderRadius: BorderRadius.circular(28),
               child: ColoredBox(
                 color: const Color(0xFF14121F),
@@ -382,13 +388,9 @@ class _OverText extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(child: child),
             ),
           ),
+          Padding(padding: const EdgeInsets.all(16), child: child),
         ],
       ),
     );

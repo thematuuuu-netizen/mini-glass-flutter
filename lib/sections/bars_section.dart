@@ -2,11 +2,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
 import '../widgets/art.dart';
+import '../widgets/pressable.dart';
 import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
 
-/// Part 6 — navigation bars and toolbars: the kit's `GlassPage` (a
+/// Navigation bars and toolbars: the kit's `GlassPage` (a
 /// navigation bar of glass at the top, a toolbar or a search field at the
 /// bottom, content scrolling under them with UIKit's scroll-edge effect, a
 /// large title) and `GlassBarItem` (icons side by side share one capsule; a
@@ -33,6 +35,16 @@ class _BarsSectionState extends State<BarsSection> {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
+    final Widget chevron = Icon(
+      CupertinoIcons.chevron_forward,
+      size: t.iconSmall,
+      color: t.colors.secondaryLabel.resolveFrom(context),
+    );
+    Widget thumb(String photo) => SizedBox.square(
+      dimension: t.target,
+      child: Photo(photo, radius: t.radiusInner),
+    );
     return SectionPage(
       title: 'Bars',
       actions: <GlassBarItem>[
@@ -62,61 +74,54 @@ class _BarsSectionState extends State<BarsSection> {
         ),
       ],
       children: <Widget>[
-        const Caption('Pages with UIKit\u2019s bars · push one'),
-        Columns(
-          children: <Widget>[
-            _Opener(
-              photo: 'milky_way',
-              title: 'Albums',
-              detail: 'Large title, a menu, a toolbar with a prominent item',
-              onOpen: () => _push(context, const _AlbumsPage()),
-            ),
-            _Opener(
-              photo: 'aurora',
-              title: 'Search',
-              detail: 'A search field at the bottom',
-              onOpen: () => _push(context, const _AlbumsPage(search: true)),
-            ),
-            _Opener(
-              photo: 'fjords',
-              title: 'A place',
-              detail: 'Art under the bar, glass chips, a toolbar',
-              onOpen: () => _push(context, const _PlacePage()),
-            ),
-          ],
-        ),
-        const Caption('How to try it'),
-        Stage(
-          photo: 'matterhorn',
-          height: 170,
-          alignment: Alignment.centerLeft,
-          child: Glass(
-            radius: 28,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const TitleText(
-                    'Push, pop, hold',
-                    'Open Albums, then an album: the bars morph. Hold the '
-                        'back button to list the pages under it.',
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'This page\u2019s bar: Sort and Add share one capsule; '
-                    '$_sort order; ${_editing ? 'Done is prominent' : 'Edit has its own'}.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: CupertinoColors.secondaryLabel.resolveFrom(
-                        context,
-                      ),
-                    ),
-                  ),
-                ],
+        // A list of pages to push, as iOS lists them: the content is
+        // plain, the glass is the bars (skill 10: glass is the floating
+        // functional layer).
+        Block(
+          caption: 'Pages with UIKit\u2019s bars',
+          footer: 'Push one: the bars morph between the pages. Hold the '
+              'back button to list the pages under it.',
+          plain: true,
+          child: Group(
+            children: <Widget>[
+              GroupRow(
+                leading: thumb('milky_way'),
+                label: 'Albums',
+                subtitle: 'A large title, a menu, a toolbar with a '
+                    'prominent item',
+                trailing: chevron,
+                onTap: () => _push(context, const _AlbumsPage()),
               ),
-            ),
+              GroupRow(
+                leading: thumb('aurora'),
+                label: 'Search',
+                subtitle: 'A search field at the bottom',
+                trailing: chevron,
+                onTap: () => _push(context, const _AlbumsPage(search: true)),
+              ),
+              GroupRow(
+                leading: thumb('fjords'),
+                label: 'A place',
+                subtitle: 'A photo under the bar, glass chips, a toolbar',
+                trailing: chevron,
+                onTap: () => _push(context, const _PlacePage()),
+              ),
+            ],
+          ),
+        ),
+        Block(
+          caption: 'This page\u2019s bar',
+          footer: 'Sort and Add share one capsule; a label gets its own, '
+              'and turns prominent while editing.',
+          plain: true,
+          child: Group(
+            children: <Widget>[
+              GroupRow(label: 'Sort order', trailing: _Value(_sort)),
+              GroupRow(
+                label: 'Editing',
+                trailing: _Value(_editing ? 'On' : 'Off'),
+              ),
+            ],
           ),
         ),
       ],
@@ -124,47 +129,21 @@ class _BarsSectionState extends State<BarsSection> {
   }
 }
 
-class _Opener extends StatelessWidget {
-  const _Opener({
-    required this.photo,
-    required this.title,
-    required this.detail,
-    required this.onOpen,
-  });
+/// A row's value, at its end, in the secondary label colour.
+class _Value extends StatelessWidget {
+  const _Value(this.text);
 
-  final String photo;
-  final String title;
-  final String detail;
-  final VoidCallback onOpen;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 190,
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(child: Photo(photo, radius: 28)),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Glass(
-              radius: 22,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(child: TitleText(title, detail)),
-                    GlassButton(
-                      icon: CupertinoIcons.chevron_forward,
-                      onPressed: onOpen,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+    final AppTokens t = context.tokens;
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: t.body,
+        fontWeight: t.regular,
+        color: t.colors.secondaryLabel.resolveFrom(context),
       ),
     );
   }
@@ -256,33 +235,36 @@ class _AlbumsPageState extends State<_AlbumsPage> {
         itemCount: rows.length,
         itemBuilder: (BuildContext context, int index) {
           final int i = rows[index];
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).push(
+          final AppTokens t = context.tokens;
+          return Pressable(
+            onPressed: () => Navigator.of(context).push(
               CupertinoPageRoute<void>(
                 builder: (BuildContext context) => _AlbumPage(index: i),
               ),
             ),
-            child: Container(
-              height: 64,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: t.space16,
+                vertical: t.space8,
+              ),
               child: Row(
                 children: <Widget>[
-                  _Art(index: i, size: 48, radius: 8),
-                  const SizedBox(width: 14),
+                  _Art(index: i, size: t.space48, radius: t.radiusInner),
+                  SizedBox(width: t.space12),
                   Expanded(
                     child: Text(
                       'Album ${i + 1}',
                       style: TextStyle(
-                        fontSize: 17,
-                        color: CupertinoColors.label.resolveFrom(context),
+                        fontSize: t.body,
+                        fontWeight: t.regular,
+                        color: t.colors.label.resolveFrom(context),
                       ),
                     ),
                   ),
                   Icon(
                     CupertinoIcons.chevron_forward,
-                    size: 18,
-                    color: CupertinoColors.tertiaryLabel.resolveFrom(context),
+                    size: t.iconSmall,
+                    color: t.colors.secondaryLabel.resolveFrom(context),
                   ),
                 ],
               ),
@@ -307,6 +289,9 @@ class _AlbumPage extends StatefulWidget {
 
 class _AlbumPageState extends State<_AlbumPage> {
   bool _liked = false;
+
+  /// The art under the bar (the kit's playground's album page).
+  static const double _artHeight = 300;
 
   @override
   Widget build(BuildContext context) {
@@ -337,23 +322,28 @@ class _AlbumPageState extends State<_AlbumPage> {
       ],
       child: Builder(
         builder: (BuildContext context) {
+          final AppTokens t = context.tokens;
           final EdgeInsets pad = MediaQuery.paddingOf(context);
           return ListView(
             // The art runs under the navigation bar.
-            padding: EdgeInsets.only(bottom: pad.bottom + 24),
+            padding: EdgeInsets.only(bottom: pad.bottom + t.space24),
             children: <Widget>[
-              SizedBox(height: 300, child: _Art(index: i, size: null)),
-              for (var t = 1; t <= 12; t++)
+              SizedBox(height: _artHeight, child: _Art(index: i, size: null)),
+              for (var n = 1; n <= 12; n++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: t.space16,
+                    vertical: t.space12,
                   ),
                   child: Text(
-                    '$t.  Track $t',
+                    '$n.  Track $n',
                     style: TextStyle(
-                      fontSize: 17,
-                      color: CupertinoColors.label.resolveFrom(context),
+                      fontSize: t.body,
+                      fontWeight: t.regular,
+                      color: t.colors.label.resolveFrom(context),
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                 ),
@@ -378,9 +368,12 @@ class _PlacePage extends StatefulWidget {
 class _PlacePageState extends State<_PlacePage> {
   bool _saved = false;
 
+  /// The photo under the bar (the kit's showcase's place page).
+  static const double _photoHeight = 380;
+
   @override
   Widget build(BuildContext context) {
-    final Color secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
+    final AppTokens t = context.tokens;
     return GlassPage(
       title: 'Norwegian Fjords',
       onBack: () => Navigator.of(context).pop(),
@@ -444,25 +437,30 @@ class _PlacePageState extends State<_PlacePage> {
         builder: (BuildContext context) {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
           return ListView(
-            padding: EdgeInsets.only(bottom: pad.bottom + 24),
+            padding: EdgeInsets.only(bottom: pad.bottom + t.space24),
             // Glass is painted where it scrolls to (see
             // ScrollRepaintBoundary).
             addRepaintBoundaries: false,
             children: ScrollRepaintBoundary.wrap(<Widget>[
-              const SizedBox(
-                height: 380,
+              // The kit's showcase's place page: the photo under the bar,
+              // glass chips along its bottom.
+              SizedBox(
+                height: _photoHeight,
                 child: Stack(
                   children: <Widget>[
-                    Positioned.fill(child: Photo('fjords')),
-                    Positioned(
-                      left: 16,
-                      bottom: 16,
-                      child: Row(
-                        children: <Widget>[
+                    const Positioned.fill(
+                      child: Photo('fjords', semanticLabel: 'Norwegian Fjords'),
+                    ),
+                    PositionedDirectional(
+                      start: t.space16,
+                      end: t.space16,
+                      bottom: t.space16,
+                      child: Wrap(
+                        spacing: t.space8,
+                        runSpacing: t.space8,
+                        children: const <Widget>[
                           _Chip(icon: CupertinoIcons.sun_max_fill, text: '14°'),
-                          SizedBox(width: 8),
                           _Chip(icon: CupertinoIcons.calendar, text: '6 days'),
-                          SizedBox(width: 8),
                           _Chip(
                             icon: CupertinoIcons.airplane,
                             text: 'from \$1290',
@@ -473,36 +471,46 @@ class _PlacePageState extends State<_PlacePage> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'Norwegian Fjords',
-                      style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.6,
-                        color: CupertinoColors.label.resolveFrom(context),
+              PlainItem(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    pad.left + t.space16,
+                    t.space24,
+                    pad.right + t.space16,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Norwegian Fjords',
+                        style: TextStyle(
+                          fontSize: t.title,
+                          fontWeight: t.emphasis,
+                          color: t.colors.label.resolveFrom(context),
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Norway',
-                      style: TextStyle(fontSize: 17, color: secondary),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Sheer granite cliffs over deep blue water, a ferry ride '
-                      'from Stavanger. Hike to the edge at sunrise, before the '
-                      'boats arrive.',
-                      style: TextStyle(
-                        fontSize: 17,
-                        height: 1.35,
-                        color: CupertinoColors.label.resolveFrom(context),
+                      Text(
+                        'Norway',
+                        style: TextStyle(
+                          fontSize: t.body,
+                          fontWeight: t.regular,
+                          color: t.colors.secondaryLabel.resolveFrom(context),
+                        ),
                       ),
-                    ),
-                  ],
+                      SizedBox(height: t.space16),
+                      Text(
+                        'Sheer granite cliffs over deep blue water, a ferry '
+                        'ride from Stavanger. Hike to the edge at sunrise, '
+                        'before the boats arrive.',
+                        style: TextStyle(
+                          fontSize: t.body,
+                          fontWeight: t.regular,
+                          color: t.colors.label.resolveFrom(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ]),
@@ -522,9 +530,13 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens t = context.tokens;
     return Glass(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: t.space12,
+          vertical: t.space8,
+        ),
         child: GlassLabel(text, icon: icon),
       ),
     );
@@ -545,8 +557,10 @@ class _Art extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../design/tokens.dart';
+
 /// The portrait tab host: the app's tabs in two rows of the kit's
 /// [GlassTabBar], one above the other, over the pages.
 ///
@@ -99,14 +101,6 @@ class TwoRowTabScaffold extends StatefulWidget {
   final Widget? accessory;
   final bool minimizeOnScroll;
   final bool reduceTransparency;
-
-  /// The kit's tab bar badge color, `GlassTabBarStyle.systemRed` (UIKit's
-  /// systemRed, light and dark).
-  static const CupertinoDynamicColor systemRed =
-      CupertinoDynamicColor.withBrightness(
-        color: Color(0xFFFF383C),
-        darkColor: Color(0xFFFF4245),
-      );
 
   /// The dots' diameter. Not a kit or Apple value: the kit has no dot badge.
   static const double dotSize = 8;
@@ -269,7 +263,8 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
     final List<GlassTabItem> bottom = widget.items.sublist(widget.topRow);
     // The kit's unselected tab color, resolved by each bar for its own
     // light or dark look (`TabContent`: 0xFF191919 light, 0xFFF3F3F3 dark).
-    final Color normal = widget.unselectedColor ?? _normal;
+    final Color normal =
+        widget.unselectedColor ?? context.tokens.colors.tabUnselected;
 
     GlassTabBar bar({
       required List<GlassTabItem> items,
@@ -317,7 +312,7 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
         builder: (BuildContext context, BoxConstraints c) {
           final double width = c.maxWidth;
           final Color color = CupertinoDynamicColor.resolve(
-            widget.badgeColor ?? TwoRowTabScaffold.systemRed,
+            widget.badgeColor ?? context.tokens.colors.tabBadge,
             context,
           );
           final double top =
@@ -463,11 +458,6 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
     );
   }
 
-  static const CupertinoDynamicColor _normal =
-      CupertinoDynamicColor.withBrightness(
-        color: Color(0xFF191919),
-        darkColor: Color(0xFFF3F3F3),
-      );
 
   // The kit's badge: 6pt below the top of the tab's row, its leading edge
   // 5pt inside the icon's trailing edge (`TabContent`); the icon 26pt.

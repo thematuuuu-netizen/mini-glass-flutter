@@ -317,6 +317,8 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 
 - [x] **P1-3** Glass, Buttons and Controls rebuilt on the new blocks; every demo, value and feature kept (sizes 30–100pt, corners, groups, press, show and hide, tuned glass; button styles and sizes; segmented, Living Room devices, compare, sliders).
 
+- [x] **P1-4** Tab Bar and Navigation bars rebuilt: the four tab-bar demos over the gradient, the app's bar options as a plain group, 30 rows to scroll; the bars' sort, add and edit, Albums, Search and Place pages, photos as content with the glass chips over them.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

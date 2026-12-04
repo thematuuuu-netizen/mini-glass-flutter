@@ -9,19 +9,14 @@ import '../design/tokens.dart';
 import 'pressable.dart';
 
 /// Every photo in `assets/photos` (from Unsplash: see
-/// `assets/photos/CREDITS.md`), for precaching at start-up.
+/// `assets/photos/CREDITS.md`), each one shown somewhere in the app.
 const List<String> photoNames = <String>[
   'aurora',
-  'cinque_terre',
   'fjords',
   'golden_gate',
-  'jellyfish',
   'lisbon',
-  'matterhorn',
   'milky_way',
   'neuschwanstein',
-  'skye',
-  'sunset',
   'wanaka',
   'yosemite',
 ];

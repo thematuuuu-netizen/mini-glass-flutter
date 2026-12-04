@@ -346,6 +346,11 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
   - **Added.** `test/perf_test.dart`: the photos decoded after visiting every tab (images and MB in the image cache, the decodes left to finish). `test/pages_test.dart`: the widgets rebuilt in each frame of a drag, per page (`debugOnRebuildDirtyWidget`), and the compositor layers of the page at rest, next to the glass draws, repaints and samples it already counted.
   - **Verify.** CI notices `perf` and `pages`: the baseline in `docs/PERFORMANCE.md`.
 
+- [x] **P2-1** Five photos were bundled and decoded at start-up but never shown (problems M1; skill 05, Remove Dead Code).
+  - **Cause.** `photoNames` listed all 13 of the kit showcase's photos, so `MiniGlassApp` precached all 13. Only 8 appear anywhere in `lib/`. `jellyfish` and `sunset` are 1000×2170: 8.3 MB each once decoded.
+  - **Change.** Removed `cinque_terre`, `jellyfish`, `matterhorn`, `skye` and `sunset` from `assets/photos/`, `photoNames` and `CREDITS.md`. No photo on screen changes.
+  - **Verify.** `test/photos_test.dart` checks that the bundled photos are exactly `photoNames`. The `perf` notice shows the decoded photos after visiting every tab: 13 images / 63.0 MB before.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

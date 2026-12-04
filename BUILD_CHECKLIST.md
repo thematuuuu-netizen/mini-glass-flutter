@@ -335,7 +335,8 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 - [x] **P1-8** CI run 47347085226 (`7a96001`): analyze 0 errors, 1 info; `design_test` 2 defects, both the now-playing title cut off ("Late Night Radio") on the Tab Bar demo's accessory.
   - **Cause.** P1-6 made play and next 44 × 44 boxes; the accessory has the kit's fixed width, so the title lost 14pt and was ellipsized. The info: `PanelTitle` had no `key` parameter.
   - **Change.** `lib/widgets/now_playing.dart`: each button is 44pt high and the symbol plus 8pt each side wide (the kit's 16pt between the symbols kept), 8pt after the art; the row is 2pt narrower than the kit's.
-  - **Second cause (run 47347571772).** Still cut off: the kit lays its accessory out at the bar's width less its circles and 32pt (`tab_bar.dart`, `_accessory?.layout`), 185pt in this demo on a 375pt phone (216pt at 406pt), less than the kit playground's own row needs (about 116pt plus the 120pt title). The title may now wrap onto a second line (maxLines 2; two 15pt lines fit the kit's 48pt accessory) instead of being cut off. `PanelTitle(title, {key, subtitle})`, its five callers updated.
+  - **Second cause (run 47347571772).** Still cut off: the kit lays its accessory out at the bar's width less its circles and 32pt (`tab_bar.dart`, `_accessory?.layout`), 185pt in this demo on a 375pt phone (216pt at 406pt), less than the kit playground's own row needs (about 116pt plus the 120pt title). The title may now wrap onto a second line (maxLines 2; two 15pt lines fit the kit's 48pt accessory) instead of being cut off.
+  - **Verification.** Run 47348156868 (`c058a6b`): analyze no issues; 21 tests passed; `design_test` 0 defects at 406pt, 375pt, 1.2× text and with system bars ("Late Night Radio" listed as tight, not counted, since it wraps); perf unchanged (0 frames/s at rest and under a resting finger, 60 frames/s dragging, 317ms linger, no hidden-tab sampling); debug and release APKs built. `PanelTitle(title, {key, subtitle})`, its five callers updated.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 
@@ -348,4 +349,5 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 ---
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
+**Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
 **Last updated:** 2026-12-03 — Round 3 fix pass CI-verified (run 47224300216). R2-2 is not reproduced; the phone checks are open.

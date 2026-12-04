@@ -152,6 +152,9 @@ void main() {
       return true;
     }
 
+    Rect rectOf(RenderBox b) =>
+        MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+
     // What of [b] can be seen: its rectangle cut by its ancestors' clips
     // (the kit's search pill clips its field to its glass).
     Rect seen(RenderBox b) {
@@ -178,8 +181,6 @@ void main() {
       return false;
     }
 
-    Rect rectOf(RenderBox b) =>
-        MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
 
     final RegExp code = RegExp(
       r'\b[a-z]+[A-Z][A-Za-z]*\b|\b[A-Z][a-z]+[A-Z]\w*\.[a-z]\w*\b',

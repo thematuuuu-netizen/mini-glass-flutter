@@ -209,25 +209,25 @@ class _TabBarSectionState extends State<TabBarSection> {
           caption: 'The app\u2019s bar',
           child: Group(
             children: <Widget>[
-              _Toggle(
+              SwitchRow(
                 label: 'Bottom accessory',
                 detail: 'A glass capsule above the bar',
                 value: s.accessory,
                 onChanged: (bool v) => s.accessory = v,
               ),
-              _Toggle(
+              SwitchRow(
                 label: 'Minimize on scroll',
                 detail: 'Scroll the rows below down',
                 value: s.minimizeOnScroll,
                 onChanged: (bool v) => s.minimizeOnScroll = v,
               ),
-              _Toggle(
+              SwitchRow(
                 label: 'Badges',
                 detail: 'A count or a short word on a tab',
                 value: s.badges,
                 onChanged: (bool v) => s.badges = v,
               ),
-              _Toggle(
+              SwitchRow(
                 label: 'Adapts to what is behind it',
                 detail: 'Light over light content, dark over dark',
                 value: s.barAdaptive,
@@ -258,30 +258,6 @@ class _TabBarSectionState extends State<TabBarSection> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A switch row of a grouped list.
-class _Toggle extends StatelessWidget {
-  const _Toggle({
-    required this.label,
-    required this.detail,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String detail;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return GroupRow(
-      label: label,
-      subtitle: detail,
-      trailing: GlassSwitch(value: value, onChanged: onChanged),
     );
   }
 }

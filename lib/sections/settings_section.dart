@@ -56,7 +56,7 @@ class SettingsSection extends StatelessWidget {
               caption: 'Background',
               child: Group(
                 children: <Widget>[
-                  _Toggle(
+                  SwitchRow(
                     label: 'Gradient',
                     detail: 'The moving background, behind everything',
                     value: s.gradient,
@@ -107,7 +107,7 @@ class SettingsSection extends StatelessWidget {
                     selected: s.glassTintIndex,
                     onChanged: (int i) => s.glassTintIndex = i,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Interactive',
                     detail: 'Swells and glows under a finger',
                     value: s.glassInteractive,
@@ -166,31 +166,31 @@ class SettingsSection extends StatelessWidget {
                     options: _brightnessOptions,
                     onChanged: (int v) => s.barBrightness = _brightnessOf(v),
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Adaptive',
                     detail: 'Follows what is behind it',
                     value: s.barAdaptive,
                     onChanged: (bool v) => s.barAdaptive = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Badges',
                     detail: 'On Tab Bar and Menus',
                     value: s.badges,
                     onChanged: (bool v) => s.badges = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Accessory',
                     detail: 'A now-playing capsule above the bar',
                     value: s.accessory,
                     onChanged: (bool v) => s.accessory = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Minimize on scroll',
                     detail: 'Collapses as a page scrolls down',
                     value: s.minimizeOnScroll,
                     onChanged: (bool v) => s.minimizeOnScroll = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Bold labels',
                     detail: 'The tab bar\u2019s labels in bold',
                     value: s.boldLabels,
@@ -236,37 +236,37 @@ class SettingsSection extends StatelessWidget {
                     },
                     onChanged: (AppOrientation v) => s.orientation = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Rotate with the device',
                     detail: 'Follows the phone; off locks the orientation',
                     value: s.rotateWithDevice,
                     onChanged: (bool v) => s.rotateWithDevice = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Reduce Transparency',
                     detail: 'The bar\u2019s glass stops refracting',
                     value: s.reduceTransparency,
                     onChanged: (bool v) => s.reduceTransparency = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Increase Contrast',
                     detail: 'The bar\u2019s glass nearly white',
                     value: s.increaseContrast,
                     onChanged: (bool v) => s.increaseContrast = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Reduce Motion',
                     detail: 'The selection slides without a lens',
                     value: s.reduceMotion,
                     onChanged: (bool v) => s.reduceMotion = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Bold Text',
                     detail: 'Heavier text, as the system\u2019s',
                     value: s.boldText,
                     onChanged: (bool v) => s.boldText = v,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Right to left',
                     detail: 'Mirrors the bars and controls',
                     value: s.rtl,
@@ -331,7 +331,7 @@ class SettingsSection extends StatelessWidget {
                     selected: s.buttonTintIndex,
                     onChanged: (int i) => s.buttonTintIndex = i,
                   ),
-                  _Toggle(
+                  SwitchRow(
                     label: 'Enabled',
                     detail: 'Off shows the disabled look',
                     value: s.buttonsEnabled,
@@ -351,7 +351,7 @@ class SettingsSection extends StatelessWidget {
           child: Group(
             children: <Widget>[
               for (final (int bit, String label, String detail) in _stages)
-                _Toggle(
+                SwitchRow(
                   label: label,
                   detail: detail,
                   value: (s.optics & bit) != 0,
@@ -470,30 +470,6 @@ class _PreviewState extends State<_Preview> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A switch row.
-class _Toggle extends StatelessWidget {
-  const _Toggle({
-    required this.label,
-    required this.detail,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String detail;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return GroupRow(
-      label: label,
-      subtitle: detail,
-      trailing: GlassSwitch(value: value, onChanged: onChanged),
     );
   }
 }
@@ -643,7 +619,7 @@ class _Optional extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _Toggle(
+        SwitchRow(
           label: label,
           detail: v == null
               ? 'The kit\u2019s ${kit.round()}pt; on to set it yourself'

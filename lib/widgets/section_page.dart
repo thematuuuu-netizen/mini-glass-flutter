@@ -433,6 +433,32 @@ class GroupRow extends StatelessWidget {
   }
 }
 
+/// A [GroupRow] with the kit's switch at its end: its label, a line of
+/// [detail] under it, and a `GlassSwitch`.
+class SwitchRow extends StatelessWidget {
+  const SwitchRow({
+    super.key,
+    required this.label,
+    required this.detail,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String detail;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupRow(
+      label: label,
+      subtitle: detail,
+      trailing: GlassSwitch(value: value, onChanged: onChanged),
+    );
+  }
+}
+
 /// Two widgets side by side when there is the width (skill 09: wider than
 /// 600pt), one above the other when there isn't. Each child keeps its own
 /// height.

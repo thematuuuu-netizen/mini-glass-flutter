@@ -354,7 +354,11 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
 - [x] **P2-2** The Bars row thumbnails were decoded at full size (problems M2; skill 02, sized image decode).
   - **Cause.** `aurora`, `milky_way` and `fjords` are drawn as 44pt squares, but they were decoded and precached at 1000 pixels wide. `milky_way` is 1000×2170: 8.3 MB for a 121-pixel square at the POCO's 2.75 ratio.
   - **Change.** `Photo.thumbnail` decodes through `thumbnailAsset`, a `ResizeImage` 176 pixels wide (a 44pt square at up to 4 pixels per point, aspect ratio kept, so `BoxFit.cover` crops as before). `MiniGlassApp` precaches `thumbnailNames` the same way, so the precached image is the one drawn and no thumbnail pops in. `fjords` stays full size for the place page and the featured card.
-  - **Verify.** The `perf` notice (decoded photos after visiting every tab) and `test/photos_test.dart`.
+  - **Verify.** The `perf` notice (decoded photos after visiting every tab): 8 images / 35.0 MB before, 9 images / 23.4 MB after (the three thumbnails, plus `fjords` at full size). Run 47360407115 ✓. `test/photos_test.dart` passes too.
+
+- [x] **P2-3** `_Toggle` was the same class, copied into two sections (problems C1; skill 13, Duplicate Code, technique Extract Class).
+  - **Change.** The one `SwitchRow` (a `GroupRow` with a `GlassSwitch`) now lives in `widgets/section_page.dart`, next to `GroupRow`. Settings (16 rows) and Tab Bar (4 rows) both use it. The rows themselves are unchanged.
+  - **Verify.** `design_test` (0 defects) and the existing Settings and Tab Bar tests stay green.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

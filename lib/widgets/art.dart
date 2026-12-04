@@ -8,21 +8,34 @@ import 'package:liquidum/liquidum.dart';
 import '../design/tokens.dart';
 import 'pressable.dart';
 
-/// Every photo in `assets/photos` (from Unsplash: see
-/// `assets/photos/CREDITS.md`), each one shown somewhere in the app.
+/// The photos in `assets/photos` (from Unsplash: see
+/// `assets/photos/CREDITS.md`) shown at full size, for precaching at
+/// start-up.
 const List<String> photoNames = <String>[
-  'aurora',
   'fjords',
   'golden_gate',
   'lisbon',
-  'milky_way',
   'neuschwanstein',
   'wanaka',
   'yosemite',
 ];
 
+/// The photos shown as row thumbnails ([Photo.thumbnail]), for precaching
+/// at start-up as [thumbnailAsset]s.
+const List<String> thumbnailNames = <String>['aurora', 'fjords', 'milky_way'];
+
 /// The asset of photo [name].
 AssetImage photoAsset(String name) => AssetImage('assets/photos/$name.jpg');
+
+/// Photo [name] decoded only as wide as a thumbnail needs (skill 02, sized
+/// image decode). A thumbnail is a 44pt square (`AppTokens.target`); 176
+/// pixels covers it at up to 4 pixels per point. Decoded at full size, a
+/// 1000×2170 photo is 8.3 MB of memory for a 121-pixel square on the POCO X6
+/// Pro. The aspect ratio is kept, so `BoxFit.cover` crops it as before.
+ImageProvider thumbnailAsset(String name) =>
+    ResizeImage(photoAsset(name), width: _thumbnailPixels);
+
+const int _thumbnailPixels = 176;
 
 /// One of the photos, filling its box. With a [radius], its corners are
 /// continuous (as iOS's) and it gets skill 20's 1px outline at 10%, so a
@@ -31,16 +44,27 @@ AssetImage photoAsset(String name) => AssetImage('assets/photos/$name.jpg');
 /// A photo is content here, never a stage built for glass: the
 /// [semanticLabel] names what it shows; without one it is decorative.
 class Photo extends StatelessWidget {
-  const Photo(this.name, {super.key, this.radius, this.semanticLabel});
+  const Photo(this.name, {super.key, this.radius, this.semanticLabel})
+    : _thumbnail = false;
+
+  /// The photo as a row thumbnail, decoded at a thumbnail's size
+  /// ([thumbnailAsset]).
+  const Photo.thumbnail(
+    this.name, {
+    super.key,
+    this.radius,
+    this.semanticLabel,
+  }) : _thumbnail = true;
 
   final String name;
   final double? radius;
   final String? semanticLabel;
+  final bool _thumbnail;
 
   @override
   Widget build(BuildContext context) {
     final Widget image = Image(
-      image: photoAsset(name),
+      image: _thumbnail ? thumbnailAsset(name) : photoAsset(name),
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,

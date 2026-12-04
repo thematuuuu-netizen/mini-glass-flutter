@@ -43,7 +43,7 @@ class _BarsSectionState extends State<BarsSection> {
     );
     Widget thumb(String photo) => SizedBox.square(
       dimension: t.target,
-      child: Photo(photo, radius: t.radiusInner),
+      child: Photo.thumbnail(photo, radius: t.radiusInner),
     );
     return SectionPage(
       title: 'Bars',

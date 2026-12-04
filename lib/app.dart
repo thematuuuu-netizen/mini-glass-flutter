@@ -39,6 +39,9 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
       for (final String name in photoNames) {
         precacheImage(photoAsset(name), context);
       }
+      for (final String name in thumbnailNames) {
+        precacheImage(thumbnailAsset(name), context);
+      }
     }
   }
 

@@ -349,7 +349,12 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
 - [x] **P2-1** Five photos were bundled and decoded at start-up but never shown (problems M1; skill 05, Remove Dead Code).
   - **Cause.** `photoNames` listed all 13 of the kit showcase's photos, so `MiniGlassApp` precached all 13. Only 8 appear anywhere in `lib/`. `jellyfish` and `sunset` are 1000×2170: 8.3 MB each once decoded.
   - **Change.** Removed `cinque_terre`, `jellyfish`, `matterhorn`, `skye` and `sunset` from `assets/photos/`, `photoNames` and `CREDITS.md`. No photo on screen changes.
-  - **Verify.** `test/photos_test.dart` checks that the bundled photos are exactly `photoNames`. The `perf` notice shows the decoded photos after visiting every tab: 13 images / 63.0 MB before.
+  - **Verify.** `test/photos_test.dart` checks that the bundled photos are exactly `photoNames`. The `perf` notice shows the decoded photos after visiting every tab: 13 images / 63.0 MB before, 8 images / 35.0 MB after (run 47358239713 ✓). The zipped release APK artifact went from 11,086,984 to 10,442,259 bytes.
+
+- [x] **P2-2** The Bars row thumbnails were decoded at full size (problems M2; skill 02, sized image decode).
+  - **Cause.** `aurora`, `milky_way` and `fjords` are drawn as 44pt squares, but they were decoded and precached at 1000 pixels wide. `milky_way` is 1000×2170: 8.3 MB for a 121-pixel square at the POCO's 2.75 ratio.
+  - **Change.** `Photo.thumbnail` decodes through `thumbnailAsset`, a `ResizeImage` 176 pixels wide (a 44pt square at up to 4 pixels per point, aspect ratio kept, so `BoxFit.cover` crops as before). `MiniGlassApp` precaches `thumbnailNames` the same way, so the precached image is the one drawn and no thumbnail pops in. `fjords` stays full size for the place page and the featured card.
+  - **Verify.** The `perf` notice (decoded photos after visiting every tab) and `test/photos_test.dart`.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

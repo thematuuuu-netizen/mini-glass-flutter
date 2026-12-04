@@ -256,6 +256,14 @@ void main() {
         final List<RenderParagraph> texts = <RenderParagraph>[];
         final List<RenderBox> glass = <RenderBox>[];
         void visit(RenderObject o) {
+          if (o is RenderEditable && o.hasSize && o.maxLines == null) {
+            // A growing text field (the Menus note): all of its text shown.
+            final double needs = o.getMinIntrinsicHeight(o.size.width);
+            if (needs > o.size.height + 1) {
+              note('$name: text field cut off by '
+                  '${(needs - o.size.height).toStringAsFixed(0)}pt');
+            }
+          }
           if (o is RenderParagraph && o.hasSize) {
             texts.add(o);
           } else if (isGlass(o) && o is RenderBox && o.hasSize) {

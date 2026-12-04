@@ -25,6 +25,14 @@ class _MenusSectionState extends State<MenusSection> {
   String _show = 'All';
   String _last = 'Nothing chosen yet';
   final Set<String> _saved = <String>{'lisbon'};
+
+  static const List<String> _gallery = <String>[
+    'lisbon',
+    'yosemite',
+    'neuschwanstein',
+    'wanaka',
+    'golden_gate',
+  ];
   final TextEditingController _notes = TextEditingController(
     text:
         'Select a word in this note: the edit menu opens on a capsule of '
@@ -197,69 +205,76 @@ class _MenusSectionState extends State<MenusSection> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
+              // Wraps onto a second line where the screen is narrow, never
+              // past its edge; a rounded rectangle (the showcase's card
+              // radius, explore.dart) so two lines keep their corners clear.
               Glass(
+                radius: 22,
                 child: Pill(
                   'Sort: $_sort · Show: $_show · Last: $_last',
                   icon: CupertinoIcons.checkmark_alt,
+                  wrap: true,
                 ),
               ),
             ],
           ),
         ),
         const Caption('Context menus · hold a photo'),
+        // A gallery row, as a folder in a photo app: each photo at its own
+        // shape (these are square, 1000 x 1000), 200pt, cropped by
+        // BoxFit.cover only where a photo is not square, side by side and
+        // scrolled sideways; not shrunk to fit them all on the screen.
         // Photos only: the menu and the lifted photo are drawn in the
         // overlay, so the list moves this row instead of repainting it.
         PlainItem(
           child: SizedBox(
-            height: 170,
-            child: Row(
-              children: <Widget>[
-                for (final (int i, String photo) in const <String>[
-                  'lisbon',
-                  'yosemite',
-                  'neuschwanstein',
-                  'wanaka',
-                  'golden_gate',
-                ].indexed) ...<Widget>[
-                  if (i > 0) const SizedBox(width: 14),
-                  Expanded(
-                    child: GlassContextMenu(
-                      items: <GlassMenuItem>[
-                        GlassMenuItem(
-                          label: _saved.contains(photo) ? 'Saved' : 'Save',
-                          icon: _saved.contains(photo)
-                              ? CupertinoIcons.heart_fill
-                              : CupertinoIcons.heart,
-                          onPressed: () => setState(
-                            () => _saved.contains(photo)
-                                ? _saved.remove(photo)
-                                : _saved.add(photo),
-                          ),
-                        ),
-                        GlassMenuItem(
-                          label: 'Share',
-                          icon: CupertinoIcons.share,
-                          onPressed: () => _chose('Share $photo'),
-                        ),
-                        GlassMenuItem(
-                          label: 'Show on Map',
-                          icon: CupertinoIcons.map,
-                          onPressed: () => _chose('Map $photo'),
-                        ),
-                        const GlassMenuItem.divider(),
-                        GlassMenuItem(
-                          label: 'Not Interested',
-                          icon: CupertinoIcons.hand_thumbsdown,
-                          destructive: true,
-                          onPressed: () => _chose('Not Interested'),
-                        ),
-                      ],
-                      child: Photo(photo, radius: 22),
+            height: 200,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: _gallery.length,
+              separatorBuilder: (BuildContext context, int i) =>
+                  const SizedBox(width: 12),
+              itemBuilder: (BuildContext context, int i) {
+                final String photo = _gallery[i];
+                return GlassContextMenu(
+                  items: <GlassMenuItem>[
+                    GlassMenuItem(
+                      label: _saved.contains(photo) ? 'Saved' : 'Save',
+                      icon: _saved.contains(photo)
+                          ? CupertinoIcons.heart_fill
+                          : CupertinoIcons.heart,
+                      onPressed: () => setState(
+                        () => _saved.contains(photo)
+                            ? _saved.remove(photo)
+                            : _saved.add(photo),
+                      ),
                     ),
+                    GlassMenuItem(
+                      label: 'Share',
+                      icon: CupertinoIcons.share,
+                      onPressed: () => _chose('Share $photo'),
+                    ),
+                    GlassMenuItem(
+                      label: 'Show on Map',
+                      icon: CupertinoIcons.map,
+                      onPressed: () => _chose('Map $photo'),
+                    ),
+                    const GlassMenuItem.divider(),
+                    GlassMenuItem(
+                      label: 'Not Interested',
+                      icon: CupertinoIcons.hand_thumbsdown,
+                      destructive: true,
+                      onPressed: () => _chose('Not Interested'),
+                    ),
+                  ],
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: Photo(photo, radius: 22),
                   ),
-                ],
-              ],
+                );
+              },
             ),
           ),
         ),

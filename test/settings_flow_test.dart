@@ -34,16 +34,17 @@ void main() {
     final Finder row = find.byWidgetPredicate(
       (Widget w) => w is SwitchRow && w.label == 'Badges',
     );
-    await tester.scrollUntilVisible(
-      row,
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(SettingsSection),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+    // The page's own list (its swatches scroll sideways).
+    final Finder list = find.descendant(
+      of: find.byType(SettingsSection),
+      matching: find.byWidgetPredicate(
+        (Widget w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      ),
     );
+    await tester.scrollUntilVisible(row, 200, scrollable: list.first);
+    // Mid-screen, clear of the floating bars over the list's ends.
+    await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
+    await tester.pump();
     final Finder toggle = find.descendant(
       of: row,
       matching: find.byType(GlassSwitch),

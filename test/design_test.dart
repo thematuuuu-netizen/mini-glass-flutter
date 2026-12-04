@@ -34,11 +34,14 @@ void main() {
 
   // The phone at its default display size (3.0), at a larger one (375pt
   // wide), and with larger text (1.2), as Android's display settings allow.
-  for (final (int run, String setup, double ratio, double scale)
-      in const <(int, String, double, double)>[
-        (1, '406pt', 3, 1),
-        (2, '375pt', 1220 / 375, 1),
-        (3, '406pt, text 1.2x', 3, 1.2),
+  // And with the system's bars: the status bar (35pt) and Android's
+  // three-button navigation bar (44pt), the tallest bottom inset.
+  for (final (int run, String setup, double ratio, double scale, bool bars)
+      in const <(int, String, double, double, bool)>[
+        (1, '406pt', 3, 1, false),
+        (2, '375pt', 1220 / 375, 1, false),
+        (3, '406pt, text 1.2x', 3, 1.2, false),
+        (4, '406pt, system bars', 3, 1, true),
       ]) {
   testWidgets('every page at $setup: nothing cut off, squeezed or overlapping', (
     WidgetTester tester,
@@ -47,6 +50,12 @@ void main() {
       ..devicePixelRatio = ratio
       ..physicalSize = const Size(1220, 2712);
     tester.platformDispatcher.textScaleFactorTestValue = scale;
+    if (bars) {
+      const FakeViewPadding insets = FakeViewPadding(top: 105, bottom: 132);
+      tester.view
+        ..padding = insets
+        ..viewPadding = insets;
+    }
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final Size screen = tester.view.physicalSize / ratio;
@@ -183,6 +192,7 @@ void main() {
       }
 
       final Set<String> found = <String>{};
+      final Set<String> tight = <String>{};
       void note(String what) {
         if (found.add(what)) {
           defects++;
@@ -273,6 +283,14 @@ void main() {
               : text;
           if (p.didExceedMaxLines) {
             note('$name: cut off (ellipsis): "$short"');
+          } else if ((p.maxLines == 1 ||
+                  p.overflow == TextOverflow.ellipsis) &&
+              p.constraints.maxWidth.isFinite &&
+              p.getMaxIntrinsicWidth(double.infinity) >
+                  p.constraints.maxWidth * 0.87) {
+            // Fits, but with less than 15% to spare: a phone's wider font
+            // would cut it off. Listed, not counted.
+            tight.add('$name: tight: "$short"');
           }
           final double size = p.text.style?.fontSize ?? 14;
           if (text.length >= 4 && r.width < size * 1.8 && r.height > size * 3) {
@@ -346,6 +364,7 @@ void main() {
       }
       report.add('$name: top $gapTop, end ${room.toStringAsFixed(0)} (pt)');
       report.addAll(found);
+      report.addAll(tight);
       position.jumpTo(0);
       await tester.pump();
     }
@@ -354,6 +373,8 @@ void main() {
     report.insert(0, '$setup: defects $defects, errors ${errors.length}');
     report.addAll(errors);
     File('design$run.txt').writeAsStringSync('${report.join('\n')}\n');
+    expect(defects, 0, reason: report.join('\n'));
+    expect(errors, isEmpty, reason: errors.join('\n'));
     // ignore: avoid_print
     print(report.join('\n'));
   });

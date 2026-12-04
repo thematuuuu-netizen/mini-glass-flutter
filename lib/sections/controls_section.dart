@@ -71,10 +71,10 @@ class _ControlsSectionState extends State<ControlsSection> {
                         width: double.infinity,
                         child: GlassSegmentedControl<String>(
                           children: const <String, Widget>{
-                            'SONGS': Text('SONGS'),
-                            'PROJECT': Text('PROJECT'),
-                            'SETTINGS': Text('SETTINGS'),
-                            'UPDATES': Text('UPDATES'),
+                            'SONGS': SegmentLabel('SONGS'),
+                            'PROJECT': SegmentLabel('PROJECT'),
+                            'SETTINGS': SegmentLabel('SETTINGS'),
+                            'UPDATES': SegmentLabel('UPDATES'),
                           },
                           groupValue: _segment,
                           tint: s.segmentTint,
@@ -206,7 +206,7 @@ class _ControlsSectionState extends State<ControlsSection> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _Compare(
-                label: 'The kit\u2019s default (as its README and showcase)',
+                label: 'The kit\u2019s default',
                 child: GlassSegmentedControl<String>(
                   children: const <String, Widget>{
                     'Day': Text('Day'),
@@ -217,9 +217,9 @@ class _ControlsSectionState extends State<ControlsSection> {
                   onValueChanged: (String v) => setState(() => _compare = v),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 24),
               _Compare(
-                label: 'tint: the kit\u2019s dark-appearance pill, in any appearance',
+                label: 'Tinted · the dark pill, in any appearance',
                 child: GlassSegmentedControl<String>(
                   children: const <String, Widget>{
                     'Day': Text('Day'),
@@ -231,9 +231,9 @@ class _ControlsSectionState extends State<ControlsSection> {
                   onValueChanged: (String v) => setState(() => _compare = v),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 24),
               _Compare(
-                label: 'Disabled (no onValueChanged)',
+                label: 'Disabled · no handler',
                 child: GlassSegmentedControl<String>(
                   children: const <String, Widget>{
                     'Day': Text('Day'),
@@ -288,26 +288,43 @@ class _Compare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The label takes 300pt where there is the room (landscape), less in
-    // portrait.
-    final double labelWidth = math.min(
-      300,
-      (MediaQuery.sizeOf(context).width - 72) * 0.45,
+    final Widget bubble = Glass(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: GlassLabel(label, wrap: true),
+      ),
     );
-    return Row(
-      children: <Widget>[
-        SizedBox(
-          width: labelWidth,
-          child: Glass(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: GlassLabel(label, wrap: true),
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(child: child),
-      ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        // Where there is the room (landscape): the label beside its
+        // control, 300pt at most. Otherwise (portrait) the label above its
+        // control, 8pt apart, and the control the full width: neither
+        // squeezes the other, nothing is cut off.
+        if (c.maxWidth >= Columns.sideBySide) {
+          return Row(
+            children: <Widget>[
+              SizedBox(
+                width: math.min(300, c.maxWidth * 0.45),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: bubble,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: child),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            bubble,
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: child),
+          ],
+        );
+      },
     );
   }
 }
@@ -337,18 +354,34 @@ class _SongsState extends State<_Songs> {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
+        // Album art at its own shape (square, 120pt), side by side and
+        // scrolled sideways, as a music app's shelf: the names have the
+        // width they need, on up to two lines, never cut off.
         Expanded(
-          child: Row(
-            children: <Widget>[
-              for (final (int i, (String name, double a, double b))
-                  in _songs.indexed) ...<Widget>[
-                if (i > 0) const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(
-                        child: Container(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints c) {
+            // The art 120pt square, smaller only if the stage is shorter
+            // than art and two lines of name (48pt) need.
+            final double art = math.max(0.0, math.min(120.0, c.maxHeight - 56));
+            return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(
+              height: art + 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _songs.length,
+                separatorBuilder: (BuildContext context, int i) =>
+                    const SizedBox(width: 12),
+                itemBuilder: (BuildContext context, int i) {
+                  final (String name, double a, double b) = _songs[i];
+                  return SizedBox(
+                    width: 120,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Container(
+                          width: art,
+                          height: art,
                           decoration: ShapeDecoration(
                             shape: RoundedSuperellipseBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -370,23 +403,25 @@ class _SongsState extends State<_Songs> {
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFFFFFFF),
+                        const SizedBox(height: 8),
+                        Text(
+                          name,
+                          maxLines: 2,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFFFFFFF),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+            },
           ),
         ),
         const SizedBox(height: 12),

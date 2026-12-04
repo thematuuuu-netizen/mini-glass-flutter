@@ -183,3 +183,17 @@ class TitleText extends StatelessWidget {
     );
   }
 }
+
+/// A segment's label in a `GlassSegmentedControl`: the kit's text, scaled
+/// down (never up) when a segment is narrower than its word, so a label is
+/// never cut off with an ellipsis (a phone's own font can be wider than the
+/// one the layout was measured with).
+class SegmentLabel extends StatelessWidget {
+  const SegmentLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}

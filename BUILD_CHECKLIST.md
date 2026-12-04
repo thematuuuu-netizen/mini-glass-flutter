@@ -370,6 +370,11 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
   - **Change.** Moved `Tabs` to `widgets/tab_scope.dart`, next to `TabScope`, which those pages already import. No section imports the shell now. No behaviour changes.
   - **Verify.** `grep -rn "shell.dart" lib` shows only `app.dart`. CI analyze and test green.
 
+- [x] **P2-6** Whole-codebase check and docs (skills 06, 17, 14).
+  - **Checked.** `flutter analyze` is clean: no error, warning or info, and the #43 error is not back. `flutter test` passes with 24 tests and `design_test` shows 0 defects at 4 setups. Both APKs build. There are no runtime errors in any test log (skill 17).
+  - **Docs.** `docs/PERFORMANCE.md` (baselines, findings and the optimization ledger), `docs/ARCHITECTURE.md` (layer map and decisions), `docs/TESTING.md` (safety net map and CI gates), and the full problem list in `docs/improvements/code/problems.md`.
+- [ ] **P2-V** On the POCO X6 Pro, in profile mode, check the three steps in `docs/PERFORMANCE.md`, "On the phone": drag heat, no frames at rest, and image memory of about 23 MB. CI cannot do this.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

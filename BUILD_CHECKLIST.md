@@ -360,6 +360,11 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
   - **Change.** The one `SwitchRow` (a `GroupRow` with a `GlassSwitch`) now lives in `widgets/section_page.dart`, next to `GroupRow`. Settings (16 rows) and Tab Bar (4 rows) both use it. The rows themselves are unchanged.
   - **Verify.** `design_test` (0 defects) and the existing Settings and Tab Bar tests stay green.
 
+- [x] **P2-4** Test audit (skills 07 and 16): there was no test of a Settings control used by tapping.
+  - **Audit.** Recorded in `docs/improvements/code/problems.md`, "Test audit". There is no Rule 1, 2 or 8 violation (the must-fix ones). Rule 5 (names) is flagged; nothing is deleted.
+  - **Added.** `test/settings_flow_test.dart` (`tapSettingsSwitch_turnsTheSettingOffAndShowsIt`): open Settings, scroll to the Badges `SwitchRow`, tap its `GlassSwitch`, and check that `AppSettings.badges` and the switch both show off.
+  - **Verify.** CI `flutter test`.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

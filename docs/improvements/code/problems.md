@@ -35,3 +35,19 @@ This list was written before any fix (skill 05, step 1). I re-read every file ag
 - No `setState(() {})` beyond the search-focus listener in `TwoRowTabScaffold`.
 - Every controller is disposed (checked in `shell.dart`, `animated_gradient.dart`, `settings_store.dart` and each section's `dispose`).
 - `GradientPainter` already repaints through a listenable, with no rebuild. Its shaders are built once and only the canvas transform changes per frame.
+
+## Test audit (skill 07; Phase 4)
+
+There are 15 test files: the 14 from before, plus `photos_test` from P2-1. One more, `settings_flow_test`, is added in P2-4. No test mocks a state object, and nothing uses a match-anything matcher. The only stand-in is the `shared_preferences` plugin's own in-memory store (`setMockInitialValues`), which sits at the platform boundary. So there is no Rule 1, 2 or 8 violation, the ones the skill says must be fixed.
+
+- **Rule 5 violation** in every file written before Part 2, for example `culling_test.dart::only the shown tab is mounted; scroll comes back`.
+  - **What.** The names are sentences, not `<scenario>_<outcome>`.
+  - **Fix.** Flagged, not renamed. A rename changes no behaviour and would churn 17 names. The new tests follow the rule.
+- **Rule 4 violation** in `widget_test.dart::Mini Glass builds`.
+  - **What.** The smoke test finds the text "Glass" after one frame. `layout_test` and `design_test` build every section, and would catch every bug this test catches.
+  - **Fix.** Kept: the user's rule is that no test is deleted. It costs one app pump.
+- **Rule 4 (kept on purpose)** in `pages_test.dart`.
+  - **What.** It has no assertions.
+  - **Fix.** None. It is the measurement harness behind `pages.txt` and the `pages` CI notice (problems C7).
+- **Gap.** No test used a Settings control the way a person does (a tap). The settings tests only call setters.
+  - **Fix.** P2-4 adds `settings_flow_test.dart`, a real `WidgetTester` flow (skill 16): open Settings, `scrollUntilVisible` the Badges row, tap its `GlassSwitch`, then expect both the live setting and the switch to be off.

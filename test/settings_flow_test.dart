@@ -1,0 +1,62 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquidum/liquidum.dart';
+import 'package:mini_glass/app.dart';
+import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/sections/settings_section.dart';
+import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/widgets/section_page.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
+
+import 'roboto.dart';
+
+/// A switch row in the Settings section, used as a person uses it: tapping
+/// its switch changes the live setting, and the row shows the new value.
+void main() {
+  setUpAll(loadRoboto);
+
+  testWidgets('tapSettingsSwitch_turnsTheSettingOffAndShowsIt', (
+    WidgetTester tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 2.75
+      ..physicalSize = const Size(1220, 2712);
+    addTearDown(tester.view.reset);
+    final AppSettings settings = AppSettings();
+    addTearDown(settings.dispose);
+
+    await tester.pumpWidget(MiniGlassApp(settings: settings));
+    await tester.pump();
+    TabScope.of(tester.element(find.byType(GlassSection))).index = 8;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final Finder row = find.byWidgetPredicate(
+      (Widget w) => w is SwitchRow && w.label == 'Badges',
+    );
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsSection),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final Finder toggle = find.descendant(
+      of: row,
+      matching: find.byType(GlassSwitch),
+    );
+    expect(settings.badges, isTrue);
+    expect(tester.widget<GlassSwitch>(toggle).value, isTrue);
+
+    await tester.tap(toggle);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
+
+    expect(settings.badges, isFalse);
+    expect(tester.widget<GlassSwitch>(toggle).value, isFalse);
+  });
+}

@@ -372,6 +372,12 @@ class _MenusSectionState extends State<MenusSection> {
                   color: t.colors.label.resolveFrom(context),
                 ),
                 contextMenuBuilder: GlassEditMenu.builder,
+                // A touch anywhere else (a menu button, a photo held for
+                // its menu) puts the keyboard away first, so no menu opens
+                // over a keyboard (skill 21, unfocus-before-modal). The
+                // edit menu is in the field's own tap region.
+                onTapOutside: (PointerDownEvent _) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
               ),
             ],
           ),

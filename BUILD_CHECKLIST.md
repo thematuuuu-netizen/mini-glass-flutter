@@ -327,6 +327,11 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
   - **Now playing.** The kit playground's `_NowPlaying`, with play and next as 44pt targets labelled for screen readers (skills 10, 19).
   - **Verify.** CI green, analyze 0, `design_test` 0 defects.
 
+- [x] **P1-7** Design review and plans (skill 21): `docs/improvements/design/findings.md` and `docs/improvements/design/plans/`.
+  - Every catalog rule hunted on the rebuilt code: 10 fixed by the rebuild, 1 kept, 6 declined with the rule that forbids them (skill 19 over the text clamp; the kit's no-`ShaderMask`, no-timer and RULE 2 rules; the kit's landscape reselect is internal), the rest not applicable.
+  - Planned and fixed here: `plans/unfocus-before-modal.md`: the Menus note puts the keyboard away on any touch outside it (`onTapOutside`), before a kit menu opens.
+- [ ] **P1-V** Phone check (POCO X6 Pro, the only acceptance test): every tab in portrait and landscape; no text cut off, squeezed or under glass; nothing ending near the tab bar; the portrait two-row bar; 1.3× system text.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

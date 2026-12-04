@@ -374,6 +374,17 @@ Part 1's rebuilt showcase is final: nothing here changes the design, the glass, 
   - **Checked.** `flutter analyze` is clean: no error, warning or info, and the #43 error is not back. `flutter test` passes with 23 tests (21 before, plus `photos_test` and `settings_flow_test`) and `design_test` shows 0 defects at 4 setups. Both APKs build. There are no runtime errors in any test log (skill 17).
   - **Docs.** `docs/PERFORMANCE.md` (baselines, findings and the optimization ledger), `docs/ARCHITECTURE.md` (layer map and decisions), `docs/TESTING.md` (safety net map and CI gates), and the full problem list in `docs/improvements/code/problems.md`.
 - [ ] **P2-V** On the POCO X6 Pro, in profile mode, check the three steps in `docs/PERFORMANCE.md`, "On the phone": drag heat, no frames at rest, and image memory of about 23 MB. CI cannot do this.
+## Round 6 fix pass (Fix Prompt 7: slow load, light glass, same look, keep the tab bar)
+
+Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look is approved and frozen, and the bottom glass tab bar keeps its identity (its only possible verdicts are KEEP or OPTIMIZE-IN-PLACE). This pass diagnoses first. There is no phone in the sandbox, so every number is from CI's widget tests at the POCO X6 Pro's 1220×2712 at 2.75. The tests count work; they do not time the phone.
+
+- [x] **R6-0** Measure the launch (Phase 1; skill 03).
+  - **Added.** `test/startup_test.dart` launches the app as `main()` does (`Glass.precache`, then the app). It measures:
+    - the first frame (its time in this debug test, for comparing runs, plus the widgets, glass and glass draws it builds);
+    - the photos requested and decoded at launch;
+    - the frames the app draws on its own after the first frame until it rests, with their glass draws, backdrop samples and builds.
+  - The CI notice is `startup`, added to the workflow's Report step.
+  - **Verify.** The `startup` notice is the baseline below.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

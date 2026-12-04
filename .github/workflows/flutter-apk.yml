@@ -60,6 +60,7 @@ jobs:
           note notice alert alert.txt 20
           note notice tabs tabs.txt 20
           note notice pages pages.txt 20
+          note notice startup startup.txt 20
           cat design1.txt design2.txt design3.txt design4.txt > design.txt 2>/dev/null || true
           note notice design design.txt 60
           [ "${{ job.status }}" = success ] || { grep -A4 -E "❌|Expected:|Actual:|Which:|The following|overflowed|Error:" test.txt | head -60 > testfail.txt; note error failed testfail.txt 60; }

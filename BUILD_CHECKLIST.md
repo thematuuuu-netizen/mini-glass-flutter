@@ -334,7 +334,8 @@ The showcase's layout was rejected on the phone ("looks like a broken AI app": t
 
 - [x] **P1-8** CI run 47347085226 (`7a96001`): analyze 0 errors, 1 info; `design_test` 2 defects, both the now-playing title cut off ("Late Night Radio") on the Tab Bar demo's accessory.
   - **Cause.** P1-6 made play and next 44 × 44 boxes; the accessory has the kit's fixed width, so the title lost 14pt and was ellipsized. The info: `PanelTitle` had no `key` parameter.
-  - **Change.** `lib/widgets/now_playing.dart`: each button is 44pt high and the symbol plus 8pt each side wide (the kit's 16pt between the symbols kept), 8pt after the art; the row is 2pt narrower than the kit's. `PanelTitle(title, {key, subtitle})`, its five callers updated.
+  - **Change.** `lib/widgets/now_playing.dart`: each button is 44pt high and the symbol plus 8pt each side wide (the kit's 16pt between the symbols kept), 8pt after the art; the row is 2pt narrower than the kit's.
+  - **Second cause (run 47347571772).** Still cut off: the kit lays its accessory out at the bar's width less its circles and 32pt (`tab_bar.dart`, `_accessory?.layout`), 185pt in this demo on a 375pt phone (216pt at 406pt), less than the kit playground's own row needs (about 116pt plus the 120pt title). The title may now wrap onto a second line (maxLines 2; two 15pt lines fit the kit's 48pt accessory) instead of being cut off. `PanelTitle(title, {key, subtitle})`, its five callers updated.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

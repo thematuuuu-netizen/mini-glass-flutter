@@ -56,10 +56,15 @@ class _NowPlayingState extends State<NowPlaying> {
           ),
         ),
         SizedBox(width: t.space8),
+        // The kit gives its accessory the bar's width less its circles and
+        // 32pt: 185pt in the Tab Bar demo on a 375pt phone, too little for
+        // the title on one line beside the art and two 44pt-high buttons.
+        // It wraps onto a second line (two lines fit the kit's 48pt) rather
+        // than being cut off.
         const Flexible(
           child: Text(
             'Late Night Radio',
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
         ),

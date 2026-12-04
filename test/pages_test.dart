@@ -62,11 +62,16 @@ void main() {
     }
 
     var glassDraws = 0;
+    var barDraws = 0;
     var items = 0;
     var plainItems = 0;
     debugOnProfilePaint = (RenderObject o) {
       if (isGlass(o)) {
         glassDraws++;
+      }
+      // The kit's tab bar renderer (each row of the portrait bar is one).
+      if (o.runtimeType.toString() == '_RenderGlassTabBar') {
+        barDraws++;
       }
       if (o is RenderScrollRepaintBoundary) {
         items++;
@@ -99,7 +104,7 @@ void main() {
       'page: glass built / on screen; labels reading the backdrop; '
           'compositor layers at rest; per drag '
           'frame: glass draws, list items repainted (holding no glass), '
-          'widgets rebuilt; samples/s while dragging',
+          'widgets rebuilt, tab bar paints; samples/s while dragging',
     ];
     for (var tab = 0; tab < names.length; tab++) {
       tabs.index = tab;
@@ -144,6 +149,7 @@ void main() {
       );
       await tester.pump(const Duration(microseconds: 16667));
       glassDraws = 0;
+      barDraws = 0;
       items = 0;
       plainItems = 0;
       rebuilds = 0;
@@ -157,6 +163,7 @@ void main() {
       final double repainted = items / frames;
       final double plain = plainItems / frames;
       final double rebuilt = rebuilds / frames;
+      final double bars = barDraws / frames;
       final int sampled = samples;
       await finger.up();
       for (var i = 0; i < 120; i++) {
@@ -165,7 +172,8 @@ void main() {
       report.add(
         '${names[tab]}: $built / $shown; $labels; $layers layers; '
         '${draws.toStringAsFixed(1)}, ${repainted.toStringAsFixed(1)} '
-        '(${plain.toStringAsFixed(1)}), ${rebuilt.toStringAsFixed(1)}; '
+        '(${plain.toStringAsFixed(1)}), ${rebuilt.toStringAsFixed(1)}, '
+        '${bars.toStringAsFixed(1)}; '
         '$sampled/s',
       );
     }

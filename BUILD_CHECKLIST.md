@@ -384,6 +384,7 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
     - the photos requested and decoded at launch;
     - the frames the app draws on its own after the first frame until it rests, with their glass draws, backdrop samples and builds.
   - The CI notice is `startup`, added to the workflow's Report step.
+  - `test/pages_test.dart` also counts, per page, the kit tab bar's paints per drag frame (`_RenderGlassTabBar`; each row of the portrait bar is one).
   - **Verify.** The `startup` notice is the baseline below.
 
 ## Kit gaps and notes (liquidum 1.0.3)

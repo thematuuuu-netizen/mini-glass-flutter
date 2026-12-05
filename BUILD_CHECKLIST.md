@@ -583,6 +583,21 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [x] Re-read the final diff before pushing; `git diff --check` is clean. Local Flutter analyze/test remain unavailable (no SDK), so runtime verification is pending CI.
 - [ ] New manual CI run number / green result (pending the user's workflow run).
 
+### CI run #102 fix (2026-12-05)
+
+- **Before:** [CI run #102](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47557733621) on `3a79908` passed Analyze (`No issues found!`), then failed at Test: 54 tests passed, 1 failed; debug/release APK steps were skipped.
+- **Failure:** `test/tab_switch_frame_test.dart:144–150` expected exactly 10 `TickerMode` descendants of `TwoRowTabScaffold`, but found 28. The run #101 Settings finder failure is gone.
+- **TickerMode breakdown (proved from source):**
+  - **10 — scaffold page wrappers.** `lib/widgets/two_row_tab_scaffold.dart:400–415` loops over all 10 pages and puts one `TickerMode` directly under each `Offstage` (`:403–404`).
+  - **18 — Flutter Navigator/Overlay internals.** The nine built tab Navigators (`lib/widgets/two_row_tab_scaffold.dart:530–537`; tabs 0–8 built, Search 9 unvisited) each build an `Overlay` (Flutter 3.50.1 `packages/flutter/lib/src/widgets/navigator.dart:5974–5980`). Each `PageRouteBuilder` is a `ModalRoute`, whose `createOverlayEntries` creates two entries — modal barrier and modal scope (Flutter `packages/flutter/lib/src/widgets/routes.dart:2350–2358`). `_OverlayEntryWidget.build` wraps every entry in a `TickerMode` (Flutter `packages/flutter/lib/src/widgets/overlay.dart:420–430`). Therefore 9 × 2 = 18, and 10 + 18 = 28.
+- **Hypothesis A proved:** the app is correct; the test's unscoped `find.byType(TickerMode)` also counts Flutter's per-OverlayEntry tickers. Fix the test finder to count only `TickerMode` widgets whose immediate element parent is the scaffold's page `Offstage`. Do not change app code.
+- **Full-test audit (every assertion checked):** wrong — only the `TickerMode` expectation/finder at `:144–150`. Correct — `SettingsSection` absent before the first visit (`:51`), unique tappable Settings `Semantics` (`:73`), selected index and shown Settings page (`:79–80`), zero tab-icon rebuilds (`:123–127`), at most one Shell build (`:128–132`), one newly built Navigator (`:133–138`), nine pop-handler rebuilds (`:139`), nine `NavigatorPopHandler` instances (`:152–162`), nine `Navigator` instances (`:163–170`), and nine mounted `Dormant` instances (`:171–178`). No other wrong expectation found.
+- [x] Read the master instruction, run #102 prompt, re-read note, and skills 16, 07 and 11 before diagnosis.
+- [x] Read the full failing test and all exercised code; named every TickerMode source with file + line.
+- [x] Audited every other assertion in the test file in the same pass; only the TickerMode finder is wrong.
+- [x] Diagnosis written before changing test code.
+- [x] Phase 1 save step: commit and push this diagnosis before the fix phase.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

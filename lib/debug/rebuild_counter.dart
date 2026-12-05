@@ -57,7 +57,6 @@ class RebuildCounter {
 
   /// The append queue: entries are written in the order their runs ended,
   /// even when the platform reading resolves out of order.
-  static Future<void> _appendChain = Future<void>.value();
 
   static final List<RebuildRun> _history = <RebuildRun>[];
 
@@ -192,34 +191,6 @@ class RebuildCounter {
     }
     debugPrint(line.toString());
 
-    _appendChain = _appendChain.then(
-      (_) => _append(
-        label: label,
-        counts: counts,
-        frames: frames,
-        battery: battery,
-        isLaunch: isLaunch,
-        firstFrame: firstFrame,
-        rest: rest,
-        launchStart: launchStart,
-      ),
-    ).catchError((Object error, StackTrace stack) {
-      // One failed append must never poison the chain: later entries
-      // would silently stop. Say it out loud (the CI chunks read this).
-      debugPrint('[history] append failed: $error\n$stack');
-    });
-  }
-
-  static Future<void> _append({
-    required String label,
-    required Map<Type, int> counts,
-    required List<FrameTiming> frames,
-    required Future<DeviceReading?> battery,
-    required bool isLaunch,
-    required DateTime? firstFrame,
-    required DateTime? rest,
-    required DateTime? launchStart,
-  }) async {
     double worstUiMs = 0;
     double worstRasterMs = 0;
     int jank = 0;
@@ -236,45 +207,31 @@ class RebuildCounter {
         jank++;
       }
     }
-    // A missing reading must never cost the entry itself (A7): the
-    // battery line is optional, the entry is not. The timeout also keeps
-    // one stuck future from holding up every later append.
-    final DeviceReading? reading = await battery.timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => null,
+
+    // The entry lands NOW, synchronously: history is never held hostage
+    // to a reading (A7's battery line is optional; the entry is not).
+    // The reading and the launch CPU sample fill their fields in when
+    // they arrive — they never rewrite counts, frames, or order (A5).
+    final RebuildRun run = RebuildRun(
+      label: label,
+      finishedAt: DateTime.now(),
+      counts: <String, int>{
+        for (final MapEntry<Type, int> e in counts.entries)
+          e.key.toString(): e.value,
+      },
+      frameCount: frames.length,
+      worstUiMs: worstUiMs,
+      worstRasterMs: worstRasterMs,
+      jankCount: jank,
+      firstFrameMs: (firstFrame != null && launchStart != null)
+          ? firstFrame.difference(launchStart).inMicroseconds / 1000.0
+          : null,
+      restMs: (rest != null && launchStart != null)
+          ? rest.difference(launchStart).inMicroseconds / 1000.0
+          : null,
+      vmAutoRecord: isLaunch ? VmRecorder.recording : null,
     );
-    final List<String> cpuTop = isLaunch
-        ? await VmRecorder.launchCpuTop().timeout(
-            const Duration(seconds: 2),
-            onTimeout: () => const <String>[],
-          )
-        : const <String>[];
-    debugPrint('[history] append start: $label');
-    _history.add(
-      RebuildRun(
-        label: label,
-        finishedAt: DateTime.now(),
-        counts: <String, int>{
-          for (final MapEntry<Type, int> e in counts.entries)
-            e.key.toString(): e.value,
-        },
-        frameCount: frames.length,
-        worstUiMs: worstUiMs,
-        worstRasterMs: worstRasterMs,
-        jankCount: jank,
-        firstFrameMs: (firstFrame != null && launchStart != null)
-            ? firstFrame.difference(launchStart).inMicroseconds / 1000.0
-            : null,
-        restMs: (rest != null && launchStart != null)
-            ? rest.difference(launchStart).inMicroseconds / 1000.0
-            : null,
-        batteryPercent: reading?.batteryPercent,
-        batteryTempC: reading?.batteryTempC,
-        thermalStatus: reading?.thermalStatus,
-        cpuTop: cpuTop,
-        vmAutoRecord: isLaunch ? VmRecorder.recording : null,
-      ),
-    );
+    _history.add(run);
     revision.value++;
     debugPrint('[history] appended: $label -> ${_history.length} entries');
     // The panel is a phone QA surface; in widget tests it would cover the
@@ -282,6 +239,33 @@ class RebuildCounter {
     // pump it directly; this only raises it on a real run's finish.
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       panelVisible.value = true;
+    }
+
+    unawaited(
+      battery
+          .timeout(const Duration(seconds: 2), onTimeout: () => null)
+          .then((DeviceReading? reading) {
+            run.batteryPercent = reading?.batteryPercent;
+            run.batteryTempC = reading?.batteryTempC;
+            run.thermalStatus = reading?.thermalStatus;
+            revision.value++;
+          })
+          .catchError((Object error) {
+            debugPrint('[history] battery fill failed: $error');
+          }),
+    );
+    if (isLaunch) {
+      unawaited(
+        VmRecorder.launchCpuTop()
+            .timeout(const Duration(seconds: 2), onTimeout: () => const <String>[])
+            .then((List<String> top) {
+              run.cpuTop = top;
+              revision.value++;
+            })
+            .catchError((Object error) {
+              debugPrint('[history] cpu fill failed: $error');
+            }),
+      );
     }
   }
 
@@ -377,8 +361,10 @@ class RebuildCounter {
   }
 }
 
-/// One appended measurement run — immutable once written (A5: nothing is
-/// ever overwritten). Plain data; [toText] is the panel's section.
+/// One appended measurement run. Counts, frames and order are fixed the
+/// moment it lands (A5: nothing is ever overwritten); the battery line
+/// and the launch CPU sample fill their own fields in when the reading
+/// arrives — they are optional, the entry is not.
 class RebuildRun {
   RebuildRun({
     required this.label,
@@ -416,12 +402,13 @@ class RebuildRun {
   final double? firstFrameMs;
   final double? restMs;
 
-  final double? batteryPercent;
-  final double? batteryTempC;
-  final String? thermalStatus;
+  /// Filled in by the reading when it arrives (never blocks the entry).
+  double? batteryPercent;
+  double? batteryTempC;
+  String? thermalStatus;
 
   /// Launch only: the VM profiler's top methods over the launch window.
-  final List<String> cpuTop;
+  List<String> cpuTop;
 
   /// Launch only: whether the VM timeline was actually auto-recording —
   /// the panel reports the fact instead of assuming it.

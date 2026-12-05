@@ -81,6 +81,10 @@ jobs:
               sed -n "$((i*70+1)),$(((i+1)*70))p" testfail.txt > "testfail$i.txt"
               note error "failed $((i+1))" "testfail$i.txt" 70
             done
+            # One line per failing test, so no failure can hide past the
+            # chunk budget: flutter marks each with [E].
+            grep -E "\[E\]" test.txt > testfailed.txt || true
+            note error "failed tests" testfailed.txt 60
           }
           [ "${{ job.status }}" = success ] || note error test test.txt 80
           [ "${{ job.status }}" = success ] || note error build build.txt 60

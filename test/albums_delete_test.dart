@@ -52,10 +52,9 @@ void main() {
 
     // The `...` menu's Delete: the new top row is gone too.
     await tester.tap(find.bySemanticsLabel('More'));
-    await tester.pump();
-    // The menu's own spring: give it a full second to settle, or the
-    // tap lands where the item was.
-    await tester.pump(const Duration(seconds: 1));
+    // The kit's own bar-menu tests settle the menu's spring before they
+    // tap an item — a fixed pump can catch it mid-flight.
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

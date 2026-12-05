@@ -28,6 +28,15 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      # Round 8 (Fix Prompt 9, Phase A): the in-app DevTools. `bundle` copies
+      # the DevTools web build out of this SDK into assets/ and writes the
+      # generated pubspec asset block, so the in-app bubble has something to
+      # serve; the second pub get registers the new assets.
+      - name: Bundle in-app DevTools
+        run: |
+          dart run embedded_devtools:bundle
+          flutter pub get
+
       # Each check keeps its output, and the report steps below turn it into
       # annotations, readable on the run's page and through the API.
       - name: Analyze
@@ -91,6 +100,13 @@ jobs:
       - name: Build release APK (arm64-v8a)
         run: |
           set -o pipefail
+          # Release carries none of the in-app DevTools feature (Fix Prompt 9,
+          # A2): drop the generated asset block and its ~94 MB web build —
+          # the same debug/profile-only scope as the network-security
+          # exception — then build exactly as before.
+          git checkout -- pubspec.yaml
+          rm -rf assets/devtools assets/devtools_extensions
+          flutter pub get
           flutter build apk --release --target-platform android-arm64 2>&1 | tee release.txt
 
       - name: Report release build

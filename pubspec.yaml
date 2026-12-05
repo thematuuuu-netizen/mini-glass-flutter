@@ -17,6 +17,14 @@ dependencies:
   liquidum: ^1.0.3
   # Keeps the Settings section's choices across restarts.
   shared_preferences: ^2.5.0
+  # Full DevTools inside the app — the bubble, the panel's measurement
+  # instrument of Round 8 (Fix Prompt 9, Phase A). The package is not on
+  # pub.dev yet (its own doc/CONTEXT.md says so), so the tagged source,
+  # which is what its README installs from.
+  embedded_devtools:
+    git:
+      url: https://github.com/masreplay/embedded_devtools.git
+      ref: v0.1.0
 
 dev_dependencies:
   flutter_test:

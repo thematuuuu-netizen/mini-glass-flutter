@@ -250,7 +250,8 @@ void main() {
     // and it never invents a number.
     expect(find.textContaining('live —'), findsOneWidget);
     expect(find.textContaining('no frame captured yet'), findsOneWidget);
-    expect(find.textContaining('history (0 runs)'), findsOneWidget);
+    // The exact header — the body's first line contains the same words.
+    expect(find.text('history (0 runs)'), findsOneWidget);
 
     RebuildCounter.panelVisible.value = false;
     await tester.pump();

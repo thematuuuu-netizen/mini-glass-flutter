@@ -554,6 +554,20 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - `6ee2a73` — `TabScope` dependency fix + controller-replacement regression test.
 - `b14cfea` — verification handoff, before/after table and honest pending checks.
 
+### CI run #100 fix (2026-12-05)
+
+- **Before:** [CI run #100](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47546762476) on `6a46f35` failed at Analyze with 11 errors; Test, Build debug and Build release were skipped.
+- **Error class 1 — missing Cupertino import (9×).** `test/tab_switch_frame_test.dart:80–88` references `CupertinoIcons`, but the file imports only `package:flutter/widgets.dart`. Flutter 3.50.1 exports `CupertinoIcons` from `package:flutter/cupertino.dart` (`cupertino.dart:49` → `src/cupertino/icons.dart`), and all nine icons used by this test exist there. The checklist note about missing CupertinoIcons applies only to `dock_rectangle`, `menu` and `paintpalette_fill`; it does not apply to these nine icons. Fix: add `package:flutter/cupertino.dart`.
+- **Error class 2 — invalid `Element.parent` (2×).** `test/tab_switch_frame_test.dart:91` tries to walk ancestors with `e.parent`. Flutter 3.50.1 has no public `Element.parent` getter. The verified API is `visitAncestorElements(ConditionalElementVisitor)` (`packages/flutter/lib/src/widgets/framework.dart:2626`; implementation `:5191–5196`), which walks ancestors and stops when the visitor returns false. Fix: use it to detect the nearest `GlassTabBar` ancestor without changing the test's assertion.
+- [x] Read the failing test in full and confirmed both error classes from code.
+- [x] Verified the CupertinoIcons export and the nine icon constants in Flutter 3.50.1 source.
+- [x] Verified `visitAncestorElements` in Flutter 3.50.1 source.
+- [x] Diagnosis written before changing the test.
+- [ ] Test-file API fix.
+- [ ] `flutter analyze` 0 errors (requires Flutter SDK; not installed in this workspace).
+- [ ] Test file + full suite green (requires Flutter SDK; not installed in this workspace).
+- [ ] New manual CI run number / green result (pending the user's workflow run).
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

@@ -1,19 +1,37 @@
-# Profiling — Round 7 (Fix Prompt 8, Phase 1)
+# Profiling — Round 8 (Fix Prompt 9)
 
-**Status: PREPARED 2026-12-04 — waiting for the user's phone numbers. No fix
-has been made yet (RULE 4: no fix without a phone measurement).**
+**Status: RETARGETED 2026-12-05 at the in-app panel — waiting for the
+user's phone numbers. No performance fix has been made (RULE 4: no fix
+without a phone measurement from the in-app DevTools).**
 
-This is the Phase 1 handoff: how to build the profile run, the five-scenario
-runbook, the in-app rebuild counter (the fallback for DevTools), the
-state-management audit, and the exact numbers to send back. The next phases
-start from those numbers, not from guesses.
+The instrument this round is the **in-app panel**: a floating bubble over
+the app that opens the DevTools-style overlay (embedded_devtools, bundled
+from git — profile/debug builds only). It auto-starts recording on a cold
+launch and writes every scenario as an **append-only labeled entry** —
+cold launch / tab switch / slider drag / scroll / tap glass button /
+tap segment — each with its rebuild counts, frame stats, and the battery
+%, temperature °C and thermal state at that moment. **Copy** puts the
+plain-text report on the clipboard; **Save** writes it to a file on the
+phone. That file (or the screenshots) is what gets sent back.
+
+**PC steps in this document are NOT executable by this user.** The
+`flutter run --profile`, `dart devtools` and DevTools-Performance-view
+flow below is kept as reference for whoever runs it on a PC; this user's
+runbook is section 2 with the panel, and section 6's "send back" is the
+panel's Copy/Save output.
 
 **What CI can and cannot do.** `test/rebuild_count_test.dart` counts rebuilds
 (work) at the POCO's size; `perf_test` / `pages_test` / `startup_test` count
 frames, glass draws and samples. None of them measures milliseconds or
-temperature — only the phone with DevTools in profile mode does.
+temperature — only the phone, through the in-app panel, does.
 
 ## 1. Profile build — one command per step
+
+**NOT EXECUTABLE BY THIS USER (PC reference).** Everything in this section
+runs on a developer PC with the phone on USB debugging. This user does not
+run it: the round's build comes from CI (the debug APK artifact, sideloaded
+on the phone), and the profiling itself is the in-app panel (sections 2–3).
+The steps stay here for whoever does have the PC.
 
 UNVERIFIED in the build sandbox: there is no Android device attached here, so
 steps 3–6 are the standard Flutter flow and must be checked on the user's PC.
@@ -70,12 +88,18 @@ Notes:
   performance overlay bars appear on the phone (UNVERIFIED key on
   Flutter 3.50.1). It shows per-frame UI/raster cost live, without DevTools.
 
-## 2. Runbook — the five scenarios
+## 2. Runbook — the five scenarios (the in-app panel)
 
-Do exactly what each scenario says. For each one: DevTools Performance →
-Record → do the scenario → Stop → take the screenshots listed. Then send
-everything back (section 6). Keep the phone **unplugged** while profiling
-(charging changes the heat results), screen brightness fixed.
+Do exactly what each scenario says. For each one: **the panel is already
+recording** — a scenario's label run starts on the first interaction (cold
+launch records itself), the entry lands when the interaction rests, and the
+panel's list shows it. Screenshot the panel after each scenario, then
+**Copy** or **Save** the whole history at the end (section 6). Keep the
+phone **unplugged** while profiling (charging changes the heat results),
+screen brightness fixed.
+
+Where a step below says DevTools Record/Stop: that is the **PC reference
+path — not executable by this user**; the panel replaces it.
 
 ### (a) Cold launch to rest
 
@@ -133,31 +157,43 @@ everything back (section 6). Keep the phone **unplugged** while profiling
 3. Note: how warm the phone feels at the end (warm / hot, and where), and
    the battery % drop if visible. This is compared against Round 6's build.
 
-## 3. The in-app rebuild counter (fallback when DevTools is hard to read)
+## 3. The in-app panel (the profiling instrument)
 
-- **What:** counts `build()` calls per widget type. Debug and profile only —
-  a release build carries neither the counts nor the panel (the release path
-  returns the tree unchanged). It never changes a widget's behaviour or the
-  look.
-- **Auto scenarios:**
-  - **tab switch** — starts on every tab tap (portrait two-row bar); the
-    report lands 600 ms later;
-  - **slider drag** — starts on the Brightness slider; counts accumulate
-    while you drag; the report lands 3 s after the last change.
-- **Where the report appears:**
-  1. the `flutter run --profile` terminal, lines starting `[rebuilds]`;
-  2. a small black panel over the app's top-left — **screenshot it, tap it
-     to dismiss**. It never appears in a release APK.
+- **What:** a floating bubble over the app opens the DevTools-style panel
+  (embedded_devtools, bundled from git — profile/debug only). It counts
+  `build()` calls per widget type and keeps an **append-only history**:
+  every run lands as its own labeled entry and is never overwritten; the
+  counts restart at every run's start. Debug and profile only — a release
+  build carries neither the counter nor the panel (the release path returns
+  the tree unchanged). It never changes a widget's behaviour or the look.
+- **Auto-recorded scenarios** (each an entry with its label):
+  - **cold launch** — starts itself when the app opens (≈5 s to rest);
+  - **tab switch** — every tab tap; the entry lands 600 ms later;
+  - **slider drag** — the Brightness slider; lands 3 s after the last change;
+  - **scroll** — any list movement; lands 3 s after the last movement;
+  - **tap glass button** / **tap segment** — the discrete taps; land 600 ms
+    later.
+- **Every entry carries:** the label, frame stats (frames / worst UI ms /
+  worst raster ms / jank > 16.7 ms), the top rebuilders with counts, the
+  launch extras for a cold run (first frame ms, rest ms, top VM CPU
+  methods, whether the VM timeline auto-recorded), and **battery %,
+  temperature °C and thermal state** at that moment (standard Android
+  APIs; `null` → an optional line, never a missing entry).
+- **Copy / Save:** Copy puts the whole plain-text history on the
+  clipboard; Save writes `mini-glass-report-*.txt` where the file picker
+  shows it (Downloads on Android 10+). Nothing is ever uploaded (A9).
+- **Where the console line also appears:** the `flutter run --profile`
+  terminal, lines starting `[rebuilds]` (PC reference — not this user).
 - **Instrumented widget types:** `Shell`, `TwoRowTabScaffold`, `Dormant`,
-  `SectionPage`, `Block`, `Panel`, `Activity`, `GradientClock`,
+  `SectionPage`, `Block`, `Panel`, `Activity`,
   `_Environment`, and all 10 sections (`GlassSection` … `SettingsSection`)
   plus `SearchSection`.
 - **Not counted:** liquidum kit widgets (`Glass`, `GlassPage`,
-  `GlassTabBar`, `GlassSlider`, …) and framework widgets — DevTools' Track
-  widget rebuilds shows those. The counter is the app-level fallback, not a
-  replacement for the DevTools screenshot.
-- The same counts are pinned by `test/rebuild_count_test.dart` in CI (work
-  only, no milliseconds).
+  `GlassTabBar`, `GlassSlider`, …) and framework widgets — the panel's
+  launch CPU section covers the sampled VM side.
+- The same counts are pinned by `test/rebuild_count_test.dart` and the
+  history behaviour by `test/rebuild_history_test.dart` in CI (work only,
+  no milliseconds).
 
 ## 4. State-management audit — on paper, before any fix
 
@@ -180,48 +216,49 @@ the prompt alone.
 ## 5. What NOT to conclude
 
 - A CI-green `flutter test` is not a performance win (RULE 4).
-- Removing the gradient (Phase 2, already ordered) is not claimed to fix
-  slowness without after-numbers — it is only the raster half of the cost.
+- The animated gradient is already gone (Round 8, Phase 2 — the static
+  photo background). No slowness claim is attached to that removal without
+  after-numbers.
 - Do not re-do Round 6 (launch precache, shader preload).
 - No new state-management package; the fix is scoping the existing
   `ChangeNotifier` + `setState`.
 
 ## 6. The exact numbers to send back
 
-Per scenario **(a), (b), (c), (d)** — screenshots preferred:
+From **this user's phone**, via the in-app panel — no PC needed:
 
-1. **Frame times:** worst frame **UI ms** and **raster ms**; count of jank
-   frames (**> 16.7 ms**); average UI and raster ms if DevTools shows them.
-2. **Widget rebuilds:** the **top 10 rebuilding widget types with their
-   counts** — DevTools "Track widget rebuilds" screenshot; for (b) and (c)
-   also the **in-app overlay screenshot**.
-3. **CPU profiler:** the **top methods on the UI thread** and, if shown
-   separately, on the raster/GPU thread — screenshot of the table or chart.
-4. **Memory view:** only if the chart moved during the scenario — one
-   screenshot.
-5. **(e) heat:** warm/hot + where, battery % drop, and the two 1-minute
-   windows' jank counts if recorded.
-6. Anything that felt different from the scenario as written.
+1. **The saved report:** panel → **Save** (or **Copy**) after all five
+   scenarios. It contains, per labeled run: frame stats (worst UI/raster
+   ms, jank), the top rebuilders with counts, launch extras (first frame,
+   rest, top VM CPU methods) and the battery % / temperature °C / thermal
+   line.
+2. **Screenshots:** the panel after each scenario (b), (c) and (d), plus
+   how the app felt.
+3. **(e) heat:** warm/hot + where, battery % drop (the panel's entries
+   carry it per run), anything that felt different.
+
+PC-only extras (DevTools frame averages, Memory view, Track-widget
+rebuilds screenshots) are **not executable by this user** — if someone
+runs the PC flow (section 1), their numbers are a bonus, not a gate.
 
 Also: the optional Settings-tap top-10 (audit row #1), if easy.
 
-## 7. What happens after the numbers arrive
+## 7. Phases — where each stands after Round 8
 
-Ordered, one at a time, CI green after each, before/after phone numbers for
-every performance claim:
+- **Phase 2 — DONE** (commit `6cfb76f`): the animated gradient is gone;
+  the background is the static photo the user picked (milky_way, order
+  2026-12-04 22:01). Segmented control untouched.
+- **Phase 3 — code done, phone check open:** `test/bars_actions_test.dart`
+  reproduces the Bars → Albums → back flow and measures the Sort + Add
+  capsule before and after the pop — it **passes**, so the half-clip is
+  not reproducible in widget-land and no kit workaround was made. The
+  user's phone glance is the verdict.
+- **Phase 4 — NOT DONE, forbidden:** tab-switch heaviness work is ruled
+  out by RULE 4 until the phone's panel numbers blame something.
+- **Phase 5 — DONE:** Delete in Albums is real (menu and toolbar), the
+  list is data, `test/albums_delete_test.dart` came first. Share and
+  Favorite remain placeholders (listed in BUILD_CHECKLIST Round 8).
+- **Phase 6 — this pass:** analyze clean, all tests green in CI, docs
+  retargeted here, BUILD_CHECKLIST Round 8 appended.
 
-- **Phase 2** — remove the animated gradient; background exactly like the
-  liquidum repo's showcase (user order, 2026-12-04 22:01). Segmented control
-  untouched.
-- **Phase 3** — Bars toolbar half-clipped after the Albums pop: reproduce in
-  a widget test first, then the smallest kit workaround.
-- **Phase 4** — tab-switch heaviness: fix only what Phase 1's numbers blame,
-  in the prompt's order of suspicion (rebuild scope → interaction raster →
-  glass density).
-- **Phase 5** — real Delete in Albums, with a widget test.
-- **Phase 6** — guard pass, tests, docs, checklist (R7-V is the phone check).
-
-The commit that added this file also added `lib/debug/rebuild_counter.dart`,
-the instrumentation lines that feed it, `test/rebuild_count_test.dart`, and
-this audit. Numbers to send back are listed in section 6 above and in that
-commit message.
+Numbers to send back are listed in section 6 above.

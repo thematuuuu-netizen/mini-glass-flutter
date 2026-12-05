@@ -416,6 +416,39 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
   - **The tab bar.** Unchanged and still glassy.
   - CI cannot do this check.
 
+## Round 8 (Fix Prompt 9): the in-app measurement panel, the photo background, Bars and Albums actions
+
+Phase A (core), B, C, D, F executed; Phase E forbidden (RULE 4). Commits `9aa1ac9` … `e20ac8d` on `arena/68135322-mini-glass-flutter`; CI run **47503307532 = green** (analyze: no issues; all **39 tests** passed; debug and release APKs built and uploaded).
+
+- [x] **R8-1** `embedded_devtools` is bundled, not fetched from pub.dev (Phase A).
+  - **Deviation from the prompt, deliberate:** `pubspec.yaml` uses the git dependency (`mohamedalsamrai/embedded_devtools`, `ref: v0.1.0`) — pub.dev is not reachable from the build sandbox. CI's "Bundle in-app DevTools" step runs before `flutter build` so the overlay ships inside the APK.
+- [x] **R8-2** The floating bubble opens the full DevTools overlay; recording starts itself on a cold launch (Phase A).
+  - **History is append-only and labeled:** every run (cold launch, tab switch, slider drag, scroll, tap glass button, tap segment) lands as its own entry — never overwritten — and the counts restart at each run's start (`lib/debug/rebuild_counter.dart`, `lib/debug/history_panel.dart`).
+  - **Every entry carries** battery %, temperature °C and thermal state from standard Android APIs (`lib/debug/device_probe.dart`, `android/…/MainActivity.kt` channel); `null` reads are an optional line, never a missing entry.
+  - **Copy and Save** hand the whole history over as plain text — clipboard and a report file (A6/A9). Nothing is uploaded.
+- [x] **R8-3** One counter, extended for the scenarios (Phase A).
+  - `lib/debug/rebuild_counter.dart` records the auto-scenarios; the scroll hook lives in `lib/app.dart` (`_Environment`'s NotificationListener), the tap hooks in `buttons_section.dart` / `controls_section.dart`, the tab hook in `two_row_tab_scaffold.dart`. Release path returns the child unchanged (tested).
+  - **Tests:** `test/rebuild_history_test.dart` (append-only, interleaved runs, release path, copy/save, battery line, launch entry, CPU aggregation), `test/rebuild_count_test.dart` (tab-switch and slider-drag counts), `test/rebuild_count` + history are the gate for every fix in this round.
+- [x] **R8-4** Phase B: the animated gradient is gone; the background is the static photo (user order 2026-12-04 22:01, `milky_way`) (skills 02/04/05).
+  - `lib/gradient/` removed; `lib/widgets/activity.dart` no longer drives a repaint; six tests retargeted. No slowness claim attached; no toggle; no frozen gradient; segmented control untouched.
+- [x] **R8-5** Phase C: Bars toolbar (Sort + Add capsule) after the Albums pop — widget test first.
+  - `test/bars_actions_test.dart` pushes Albums, pops with the kit's own Back, and measures the capsule's rect before vs after — it **passes**: the half-clip is not reproducible in widget-land, so no kit workaround was made (smallest-workaround rule: none needed). **The phone's glance is the verdict (R8-V).**
+- [x] **R8-6** Phase D: Delete in Albums is real — widget test first.
+  - The list is data now (`List<int> _albums` in `lib/sections/bars_section.dart`); the toolbar's and the `...` menu's Delete remove a row, Add appends one (`test/albums_delete_test.dart`, written before the implementation).
+  - **RULE 1 flag:** this demo list has no selection (nowhere to tap to pick a row), so Delete takes the **top row of what is shown** — the one the eye is on. If the user wants another meaning, it is a design decision to give, not take.
+  - **Placeholders left empty, listed:** the Albums toolbar's **Share**, the Album page's **Share**, **Shuffle** and **Play** are `onPressed: () {}` — no behavior invented (the Album page's Love does toggle).
+- [x] **R8-7** Phase F: analyze 0 errors, all tests green, one test per fix, docs.
+  - `flutter analyze`: no issues (run 47503307532). All **39 tests** pass in CI; every fix this round carries its own test (probe read path, window drains, panel scroll absorption, albums delete/add, bars capsule).
+  - `docs/PROFILING.md` retargeted at the in-app panel — PC steps marked **NOT EXECUTABLE BY THIS USER**; `BUILD_CHECKLIST.md` got this section in the same pass.
+- [ ] **R8-V** On the phone, with the APK from CI (artifact `mini-glass-debug-apk`, or the release APK):
+  - **Panel.** The floating bubble opens the overlay; a cold launch already has its entry, with the battery % / °C line.
+  - **Scenarios.** Tab switch, slider drag, scroll and taps each land as their own labeled entry; Copy and Save both produce the report.
+  - **Background.** The static milky-way photo, no animation, segmented control unchanged.
+  - **Bars.** After Albums → back, the Sort + Add capsule is whole (the widget test says it is — confirm with eyes).
+  - **Albums.** Delete removes the top row (toolbar and `...` menu); Add appends; Share/Shuffle/Play are visibly inert (listed above).
+  - **Perf numbers.** None claimed this round (RULE 4): the phone's report decides what, if anything, gets fixed next.
+  - CI cannot do this check.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.
@@ -428,4 +461,4 @@ Phone test of run 47371844450 at `e1de5f1`: the app loads very slowly. The look 
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
 **Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
-**Last updated:** 2026-12-03 — Round 3 fix pass CI-verified (run 47224300216). R2-2 is not reproduced; the phone checks are open.
+**Last updated:** 2026-12-05 — Round 8 (Fix Prompt 9) CI-verified (run 47503307532): analyze clean, 39/39 tests, debug + release APKs. R8-V (phone) is open; Phase 4 stays forbidden until those numbers arrive.

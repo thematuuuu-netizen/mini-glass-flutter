@@ -257,7 +257,10 @@ void main() {
     final RebuildRun launch = RebuildCounter.history.single;
     expect(launch.label, 'cold launch');
     expect(launch.firstFrameMs, isNotNull);
-    expect(launch.restMs, isNotNull);
+    // measurement-fix: the undefined "rest" is replaced by the stated
+    // entry window — main() entry → settled, and it really elapsed.
+    expect(launch.windowMs, isNotNull);
+    expect(launch.windowMs!, greaterThan(0));
     expect(launch.vmAutoRecord, isFalse);
     expect(launch.counts, contains('_WidgetA'));
     expect(

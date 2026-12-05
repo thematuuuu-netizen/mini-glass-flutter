@@ -31,12 +31,14 @@ class VmRecorder {
   static bool get recording => _socket != null;
 
   /// Called once from `main()` before the first frame: a fresh timeline
-  /// buffer for the launch, then recording on.
-  static Future<void> beginLaunch() async {
+  /// buffer for the launch, then recording on. [since] is the entry
+  /// window's wall stamp (armed at `main()`'s first line) so the CPU
+  /// window matches the history window exactly.
+  static Future<void> beginLaunch({DateTime? since}) async {
     if (kReleaseMode || Platform.environment.containsKey('FLUTTER_TEST')) {
       return;
     }
-    _launchStart = DateTime.now();
+    _launchStart = since ?? DateTime.now();
     try {
       final developer.ServiceProtocolInfo info =
           await developer.Service.getInfo()

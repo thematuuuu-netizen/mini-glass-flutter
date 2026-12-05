@@ -15,6 +15,12 @@ import 'settings/settings_store.dart';
 export 'app.dart' show MiniGlassApp;
 
 Future<void> main() async {
+  // Measurement-fix 1 (2026-12-05): the entry window's clock starts on
+  // THIS line — the first line of main(), before the binding, before
+  // anything — so the recorded window begins at the earliest
+  // Dart-visible moment of the launch. No-op in release (kReleaseMode
+  // is const, so the AOT compiler drops the call with everything else).
+  RebuildCounter.armLaunchClock();
   WidgetsFlutterBinding.ensureInitialized();
   // A widget that fails to build shows a quiet line in a release build,
   // not a red or grey box (skill 21, friendly-error-view). Debug builds
@@ -22,13 +28,14 @@ Future<void> main() async {
   if (kReleaseMode) {
     ErrorWidget.builder = (FlutterErrorDetails details) => const _ErrorView();
   }
-  // Round 8 (Fix Prompt 9, Phase A): the measurement instrument starts
-  // with the app — the DevTools server behind the bubble, the VM timeline
-  // recording, and the cold-launch history run (auto, no tap to start).
   // kReleaseMode, NOT kDebugMode: kDebugMode is false in profile builds,
   // and profile is the build handed to the phone. The const guard lets the
   // AOT compiler drop all of it from release (A2).
   if (!kReleaseMode) {
+    // Round 8 (Fix Prompt 9, Phase A): the measurement instrument starts
+    // with the app — the DevTools server behind the bubble, the VM
+    // timeline recording, and the cold-launch history window (auto; the
+    // entry lands when the app settles, no tap to start).
     unawaited(EmbeddedDevTools.start());
     RebuildCounter.startLaunch();
   }

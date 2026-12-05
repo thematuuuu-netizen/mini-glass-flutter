@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' show FlutterView, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -16,24 +17,43 @@ export 'vm_recorder.dart';
 /// as its own entry in an append-only history (Fix Prompt 9, Phase A —
 /// extends the Round 7 counter; still ONE counter, not two).
 ///
+/// Two measurements (measurement-fix note, 2026-12-05):
+/// - **entry** — the cold launch: the window starts at `main()`'s first
+///   line (armed before anything else) and ends when the app *settles* —
+///   the first moment with [launchIdle] (1.0 s) without a produced frame
+///   after the first one, hard-capped by [launchCap] (30 s). DevTools
+///   defines no fixed startup window (its Performance page records until
+///   you press Stop), so this is the standard startup practice: launch
+///   until idle, stated exactly. The window is NOT cut short by touching
+///   the app: scenario runs are separate and never steal the launch's
+///   samples. When the window ends the panel opens by itself.
+/// - **realtime** — every frame the app draws is captured while the
+///   system is on ([frameLog]), so averages (frame / UI / raster, jank
+///   rate over the refresh-rate budget) can be reported during use the
+///   way DevTools' frame chart does.
+///
+/// Definitions follow DevTools (every field says so in [RebuildRun.toText]):
+/// frame = one engine frame, UI = build+layout+paint (FrameTiming's
+/// buildDuration), raster = FrameTiming's rasterDuration, total =
+/// FrameTiming's totalSpan; jank = total over the display budget
+/// (1000/refresh Hz: 16.7 ms at 60 Hz, 8.3 ms at 120 Hz); first frame =
+/// window start → first rendered frame (DevTools/`--trace-startup`
+/// `timeToFirstFrameMicros` measures engine start → first frame; ours
+/// starts at Dart `main()`, which excludes engine init — said so in the
+/// report); rebuild counts = build() calls per widget class (DevTools:
+/// Track widget rebuilds).
+///
 /// Debug and profile only: [enabled] is `false` in release, `record`, the
 /// scenario hooks and the panel are no-ops there, and [wrap] returns its
 /// child unchanged, so a release build carries neither the counts nor the
 /// history nor the overlay. It never changes a widget's behaviour — it
 /// only observes builds that happen anyway.
 ///
-/// Scenario shapes (unchanged from Round 7):
-/// - [pulse] — a discrete event (a tab tap): counts start fresh, the run
-///   ends `quiet` after the event;
-/// - [flow] — a continuous interaction (a slider drag, a scroll): counts
-///   accumulate while it goes on, the run ends `quiet` after it stops.
-///
 /// The rules of the history (A5):
 /// - every run is a separate labelled entry with its own timestamp;
 /// - nothing is ever overwritten; entries are only appended;
-/// - counts (and frame numbers) restart from zero at the start of each
-///   run — a run interrupted by another one is finished first, with what
-///   it had, so interleaved, uneven tests each keep their own entry.
+/// - counts restart from zero at the start of each run — a run interrupted
+///   by another one is finished first, with what it had.
 ///
 /// Each run's console line still prints to `flutter run`'s terminal
 /// (`[rebuilds] …`), and the panel in `history_panel.dart` shows the whole
@@ -44,19 +64,32 @@ class RebuildCounter {
   /// Never in release (and the release tree-shaken path changes nothing).
   static bool get enabled => !kReleaseMode;
 
+  // ---- the two measurement windows, stated in every report -------------
+
+  /// The entry window's settle rule: the app is settled after this long
+  /// with no produced frame (after the first frame). Chosen as the
+  /// standard "launch until idle" startup practice; DevTools has no fixed
+  /// startup window to copy.
+  static const Duration launchIdle = Duration(seconds: 1);
+
+  /// Hard cap on the entry window, so a never-idle app still lands an
+  /// entry. Stated in the report alongside the settle rule.
+  static const Duration launchCap = Duration(seconds: 30);
+
+  // ---- scenario state (a pulse or a flow, one live at a time) ----------
+
   static final Map<Type, int> _counts = <Type, int>{};
   static String _scenario = '';
   static Timer? _timer;
-
-  /// Frame costs collected while a run is live (worst UI/raster ms, jank).
-  static final List<FrameTiming> _frames = <FrameTiming>[];
+  static final List<FrameSample> _runSamples = <FrameSample>[];
 
   /// The battery/thermal reading taken when the live run started, resolved
   /// when the entry is written.
   static Future<DeviceReading?>? _pendingBattery;
 
-  /// The append queue: entries are written in the order their runs ended,
-  /// even when the platform reading resolves out of order.
+  /// Capture-clock offsets (monotonic ms) of the live run's start, so the
+  /// per-frame lines can say "ms from the run's start".
+  static double _runStartCaptureMs = 0;
 
   static final List<RebuildRun> _history = <RebuildRun>[];
 
@@ -67,26 +100,206 @@ class RebuildCounter {
   /// [dismissReport] and when a fresh app tree mounts.
   static final ValueNotifier<bool> panelVisible = ValueNotifier<bool>(false);
 
-  // ---- the cold launch (A4) --------------------------------------------
+  // ---- the frame capture (one path, every frame exactly once) ----------
 
-  static DateTime? _launchStart;
-  static DateTime? _firstFrameAt;
-  static DateTime? _restAt;
-  static bool _trackingLaunch = false;
+  /// Every frame the app has drawn since the capture clock started — the
+  /// realtime measurement's data and the source both entries slice from.
+  static final List<FrameSample> _frameLog = <FrameSample>[];
+  static int _frameSeq = 0;
 
-  /// Starts the cold-launch run the moment the app opens: the run's window,
-  /// the battery reading, and the VM's own timeline recording (so the
-  /// bubble's DevTools Performance has the launch in it). No tap to start;
-  /// the entry lands ~5 s later, or sooner if the user interacts first.
-  static void startLaunch({Duration quiet = const Duration(seconds: 5)}) {
+  /// Monotonic capture clock: armed at `main()`'s first line (the entry
+  /// window's start), at [startLaunch], or when the app tree attaches the
+  /// capture — whichever comes first. Never wall-clock: the log-correctness
+  /// rules demand monotonic timestamps.
+  static Stopwatch? _captureWatch;
+
+  /// Widget classes whose `record()` ran since the last delivered frame
+  /// batch — attributed to the batch's latest frame (see [_frameTypes]).
+  static final Set<String> _pendingTypes = <String>{};
+
+  /// frame seq → the widget classes that called build() in that frame
+  /// (batched deliveries attribute to the batch's latest frame — the one
+  /// whose build was current when the records ran).
+  static final Map<int, Set<String>> _frameTypes = <int, Set<String>>{};
+
+  // ---- the cold-launch entry (A4 / measurement-fix 1) ------------------
+
+  static Stopwatch? _launchWatch;
+  static DateTime? _launchWall;
+  static double _launchStartCaptureMs = 0;
+  static bool _launchLive = false;
+  static bool _launchTickScheduled = false;
+
+  /// Window-start → first drawn frame, taken from the settle chain's
+  /// first tick (the first frame's arrival — engine timing delivery is
+  /// not needed for it).
+  static double? _launchFirstFrameMs;
+  static final List<FrameSample> _launchSamples = <FrameSample>[];
+  static final Map<Type, int> _launchCounts = <Type, int>{};
+  static Future<DeviceReading?>? _launchBattery;
+  static Timer? _launchIdleTimer;
+  static Timer? _launchCapTimer;
+
+  /// Arms the entry window's clock. Called on the FIRST line of `main()`
+  /// — before the binding, before anything — so the window starts at the
+  /// earliest Dart-visible moment of the launch (the tap→main gap is
+  /// engine startup, which only DevTools' timeline shows).
+  static void armLaunchClock() {
     if (!enabled) {
       return;
     }
-    _launchStart = DateTime.now();
-    _firstFrameAt = null;
-    _restAt = null;
-    unawaited(VmRecorder.beginLaunch());
-    pulse('cold launch', quiet: quiet);
+    if (_captureWatch == null || !_captureWatch!.isRunning) {
+      _captureWatch = Stopwatch()..start();
+    }
+    if (_launchWatch == null || !_launchWatch!.isRunning) {
+      _launchWatch = Stopwatch()..start();
+      _launchWall = DateTime.now();
+    }
+  }
+
+  static double get _captureMs =>
+      _captureWatch == null ? 0 : _captureWatch!.elapsedMicroseconds / 1000.0;
+
+  /// Starts the cold-launch entry: its own buffers, its battery reading,
+  /// the VM's timeline recording (so the bubble's DevTools Performance has
+  /// the launch in it), and the settle chain that ends the window. No tap
+  /// to start; the entry lands when the app settles (or at the cap), and
+  /// the panel opens with it.
+  static void startLaunch() {
+    if (!enabled || _launchLive) {
+      return;
+    }
+    armLaunchClock();
+    _launchLive = true;
+    _launchFirstFrameMs = null;
+    _launchSamples.clear();
+    _launchCounts.clear();
+    _launchBattery = DeviceProbe.read();
+    _launchStartCaptureMs = _captureMs;
+    unawaited(VmRecorder.beginLaunch(since: _launchWall));
+    _launchIdleTimer?.cancel();
+    _launchIdleTimer = null;
+    _launchCapTimer?.cancel();
+    _launchCapTimer = Timer(launchCap, _finishLaunch);
+    _scheduleLaunchTick();
+  }
+
+  /// One post-frame step of the settle chain: while frames keep coming the
+  /// chain follows them; the first quiet frame starts the settle timer.
+  static void _scheduleLaunchTick() {
+    if (!_launchLive || _launchTickScheduled) {
+      return;
+    }
+    _launchTickScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((Duration _) {
+      _launchTickScheduled = false;
+      if (!_launchLive) {
+        return;
+      }
+      _launchFirstFrameMs ??= _launchWatch == null
+          ? null
+          : _launchWatch!.elapsedMicroseconds / 1000.0;
+      if (SchedulerBinding.instance.hasScheduledFrame) {
+        _scheduleLaunchTick();
+      } else {
+        _launchIdleTimer?.cancel();
+        _launchIdleTimer = Timer(launchIdle, _finishLaunch);
+      }
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Ends the entry window (settle or cap) and lands the entry: window,
+  /// frames, averages, jank, first frame, rebuilds — then the panel opens
+  /// by itself (measurement-fix 4). Never called by a scenario: touching
+  /// the app cannot cut the launch short.
+  static void _finishLaunch() {
+    if (!_launchLive) {
+      return;
+    }
+    _launchLive = false;
+    _launchIdleTimer?.cancel();
+    _launchIdleTimer = null;
+    _launchCapTimer?.cancel();
+    _launchCapTimer = null;
+    final double windowMs =
+        _launchWatch == null ? 0 : _launchWatch!.elapsedMicroseconds / 1000.0;
+    _launchWatch?.stop();
+    final List<FrameSample> samples = List<FrameSample>.of(_launchSamples);
+    final Map<Type, int> counts = Map<Type, int>.of(_launchCounts);
+    final Future<DeviceReading?> battery =
+        _launchBattery ?? Future<DeviceReading?>.value();
+    _launchBattery = null;
+    final FrameStats stats = FrameStats.compute(samples);
+
+    // Log-correctness check (measurement-fix 5): the capture cannot hold
+    // more frames than the display could have produced in the window.
+    if (!FrameStats.withinFrameBudget(samples.length, windowMs, stats.hz)) {
+      debugPrint(
+        '[history] LOG BUG: ${samples.length} frames in '
+        '${windowMs.round()} ms exceeds ${stats.hz} Hz capacity',
+      );
+    }
+
+    final RebuildRun run = RebuildRun(
+      label: 'cold launch',
+      finishedAt: DateTime.now(),
+      counts: <String, int>{
+        for (final MapEntry<Type, int> e in counts.entries)
+          e.key.toString(): e.value,
+      },
+      frameCount: samples.length,
+      avgFrameMs: stats.avgFrameMs,
+      avgUiMs: stats.avgUiMs,
+      avgRasterMs: stats.avgRasterMs,
+      worstUiMs: stats.worstUiMs,
+      worstRasterMs: stats.worstRasterMs,
+      jankCount: stats.jankCount,
+      budgetMs: stats.budgetMs,
+      refreshHz: stats.hz,
+      firstFrameMs: _launchFirstFrameMs,
+      windowMs: windowMs,
+      perFrame: samples,
+      startCaptureMs: _launchStartCaptureMs,
+      vmAutoRecord: VmRecorder.recording,
+    );
+    _history.add(run);
+    revision.value++;
+    debugPrint(
+      '[history] appended: cold launch -> ${_history.length} entries '
+      '(window ${windowMs.round()} ms, ${samples.length} frames)',
+    );
+    // The entry lands and the user must not go looking for it (4): the
+    // panel opens by itself. In widget tests it would cover the content
+    // later tests tap, so only a real run raises it.
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      panelVisible.value = true;
+    }
+
+    unawaited(
+      battery
+          .timeout(const Duration(seconds: 2), onTimeout: () => null)
+          .then((DeviceReading? reading) {
+            run.batteryPercent = reading?.batteryPercent;
+            run.batteryTempC = reading?.batteryTempC;
+            run.thermalStatus = reading?.thermalStatus;
+            revision.value++;
+          })
+          .catchError((Object error) {
+            debugPrint('[history] battery fill failed: $error');
+          }),
+    );
+    unawaited(
+      VmRecorder.launchCpuTop()
+          .timeout(const Duration(seconds: 2), onTimeout: () => const <String>[])
+          .then((List<String> top) {
+            run.cpuTop = top;
+            revision.value++;
+          })
+          .catchError((Object error) {
+            debugPrint('[history] cpu fill failed: $error');
+          }),
+    );
   }
 
   /// One `build()` of [type] (the widget class, not its State).
@@ -95,6 +308,10 @@ class RebuildCounter {
       return;
     }
     _counts.update(type, (int n) => n + 1, ifAbsent: () => 1);
+    if (_launchLive) {
+      _launchCounts.update(type, (int n) => n + 1, ifAbsent: () => 1);
+    }
+    _pendingTypes.add(type.toString());
   }
 
   /// A discrete event: finish whatever run is under way (its own entry),
@@ -112,6 +329,7 @@ class RebuildCounter {
   /// A continuous interaction: counts accumulate while it goes on (each call
   /// while the window is live only extends it), entry after [quiet] of
   /// quiet. A different run under way is finished first, with what it had.
+  /// Never touches the launch entry's window or buffers.
   static void flow(
     String name, {
     Duration quiet = const Duration(seconds: 3),
@@ -133,8 +351,9 @@ class RebuildCounter {
       _finish();
     }
     _counts.clear();
-    _frames.clear();
+    _runSamples.clear();
     _scenario = name;
+    _runStartCaptureMs = _captureMs;
     _pendingBattery = DeviceProbe.read();
     _restart(quiet);
   }
@@ -144,9 +363,9 @@ class RebuildCounter {
     _timer = Timer(quiet, _finish);
   }
 
-  /// Ends the live run: the console line prints at once (as Round 7 did),
-  /// then the entry — frame numbers, battery, and for the launch the top
-  /// CPU methods — is appended to the history in order.
+  /// Ends the live scenario run: the console line prints at once (as
+  /// Round 7 did), then the entry — frames with averages and jank over
+  /// the refresh budget, battery, rebuilds — is appended in order.
   static void _finish() {
     final String label = _scenario;
     if (label.isEmpty) {
@@ -155,25 +374,15 @@ class RebuildCounter {
       return;
     }
     final Map<Type, int> counts = Map<Type, int>.of(_counts);
-    final List<FrameTiming> frames = List<FrameTiming>.of(_frames);
+    final List<FrameSample> samples = List<FrameSample>.of(_runSamples);
     final Future<DeviceReading?> battery =
         _pendingBattery ?? Future<DeviceReading?>.value();
-    final bool isLaunch = label == 'cold launch';
-    final DateTime? firstFrame = _firstFrameAt;
-    final DateTime? rest = _restAt;
-    final DateTime? launchStart = _launchStart;
     _timer?.cancel();
     _timer = null;
     _scenario = '';
     _counts.clear();
-    _frames.clear();
+    _runSamples.clear();
     _pendingBattery = null;
-    _trackingLaunch = false;
-    if (isLaunch) {
-      _launchStart = null;
-      _firstFrameAt = null;
-      _restAt = null;
-    }
 
     // The console line, unchanged from Round 7 (docs/PROFILING.md reads
     // `[rebuilds]` from the terminal).
@@ -191,27 +400,7 @@ class RebuildCounter {
     }
     debugPrint(line.toString());
 
-    double worstUiMs = 0;
-    double worstRasterMs = 0;
-    int jank = 0;
-    for (final FrameTiming timing in frames) {
-      final double ui = timing.buildDuration.inMicroseconds / 1000.0;
-      final double raster = timing.rasterDuration.inMicroseconds / 1000.0;
-      if (ui > worstUiMs) {
-        worstUiMs = ui;
-      }
-      if (raster > worstRasterMs) {
-        worstRasterMs = raster;
-      }
-      if (timing.totalSpan.inMicroseconds > 16700) {
-        jank++;
-      }
-    }
-
-    // The entry lands NOW, synchronously: history is never held hostage
-    // to a reading (A7's battery line is optional; the entry is not).
-    // The reading and the launch CPU sample fill their fields in when
-    // they arrive — they never rewrite counts, frames, or order (A5).
+    final FrameStats stats = FrameStats.compute(samples);
     final RebuildRun run = RebuildRun(
       label: label,
       finishedAt: DateTime.now(),
@@ -219,17 +408,17 @@ class RebuildCounter {
         for (final MapEntry<Type, int> e in counts.entries)
           e.key.toString(): e.value,
       },
-      frameCount: frames.length,
-      worstUiMs: worstUiMs,
-      worstRasterMs: worstRasterMs,
-      jankCount: jank,
-      firstFrameMs: (firstFrame != null && launchStart != null)
-          ? firstFrame.difference(launchStart).inMicroseconds / 1000.0
-          : null,
-      restMs: (rest != null && launchStart != null)
-          ? rest.difference(launchStart).inMicroseconds / 1000.0
-          : null,
-      vmAutoRecord: isLaunch ? VmRecorder.recording : null,
+      frameCount: samples.length,
+      avgFrameMs: stats.avgFrameMs,
+      avgUiMs: stats.avgUiMs,
+      avgRasterMs: stats.avgRasterMs,
+      worstUiMs: stats.worstUiMs,
+      worstRasterMs: stats.worstRasterMs,
+      jankCount: stats.jankCount,
+      budgetMs: stats.budgetMs,
+      refreshHz: stats.hz,
+      perFrame: samples,
+      startCaptureMs: _runStartCaptureMs,
     );
     _history.add(run);
     revision.value++;
@@ -254,19 +443,6 @@ class RebuildCounter {
             debugPrint('[history] battery fill failed: $error');
           }),
     );
-    if (isLaunch) {
-      unawaited(
-        VmRecorder.launchCpuTop()
-            .timeout(const Duration(seconds: 2), onTimeout: () => const <String>[])
-            .then((List<String> top) {
-              run.cpuTop = top;
-              revision.value++;
-            })
-            .catchError((Object error) {
-              debugPrint('[history] cpu fill failed: $error');
-            }),
-      );
-    }
   }
 
   /// Drops any pending window and counts, WITHOUT writing an entry (tests
@@ -275,14 +451,31 @@ class RebuildCounter {
   static void reset() {
     _timer?.cancel();
     _timer = null;
+    _launchIdleTimer?.cancel();
+    _launchIdleTimer = null;
+    _launchCapTimer?.cancel();
+    _launchCapTimer = null;
+    _launchTickScheduled = false;
+    _launchLive = false;
     _counts.clear();
-    _frames.clear();
+    _runSamples.clear();
+    _launchCounts.clear();
+    _launchSamples.clear();
     _scenario = '';
     _pendingBattery = null;
-    _trackingLaunch = false;
-    _launchStart = null;
-    _firstFrameAt = null;
-    _restAt = null;
+    _launchBattery = null;
+    _pendingTypes.clear();
+    _frameTypes.clear();
+    _frameLog.clear();
+    _frameSeq = 0;
+    _captureWatch?.stop();
+    _captureWatch = null;
+    _launchWatch?.stop();
+    _launchWatch = null;
+    _launchWall = null;
+    _launchFirstFrameMs = null;
+    _launchStartCaptureMs = 0;
+    _runStartCaptureMs = 0;
   }
 
   /// The appended entries, oldest first (a copy — nothing outside can
@@ -325,57 +518,228 @@ class RebuildCounter {
     return _RebuildScope(child: child);
   }
 
-  // ---- frame costs (called by _RebuildScope) ---------------------------
+  // ---- frame capture (called by _RebuildScope) -------------------------
 
+  /// The engine's frame timings — the ONE place frames enter the log.
+  /// Every frame is captured exactly once (a single registered callback;
+  /// seq increments in delivery order), timestamps are checked for
+  /// monotonicity, and the samples fan out to the live log, the live
+  /// scenario run and the launch window.
   static void _onFrameTimings(List<FrameTiming> timings) {
-    if (_scenario.isEmpty) {
+    if (!enabled || timings.isEmpty) {
       return;
     }
-    _frames.addAll(timings);
+    final FrameSample? lastLogged =
+        _frameLog.isEmpty ? null : _frameLog.last;
+    DateTime? prevTs = lastLogged?.timestamp;
+    int lastSeq = -1;
+    for (final FrameTiming timing in timings) {
+      final int seq = ++_frameSeq;
+      final DateTime ts = timing.timestamp;
+      if (prevTs != null && ts.isBefore(prevTs)) {
+        debugPrint('[history] LOG BUG: frame timestamps went backwards');
+      }
+      prevTs = ts;
+      final FrameSample sample = FrameSample(
+        seq: seq,
+        captureMs: _captureMs,
+        uiMs: timing.buildDuration.inMicroseconds / 1000.0,
+        rasterMs: timing.rasterDuration.inMicroseconds / 1000.0,
+        totalMs: timing.totalSpan.inMicroseconds / 1000.0,
+        timestamp: ts,
+      );
+      _frameLog.add(sample);
+      if (_scenario.isNotEmpty) {
+        _runSamples.add(sample);
+      }
+      if (_launchLive) {
+        _launchSamples.add(sample);
+      }
+      lastSeq = seq;
+    }
+    // Engagement attribution: the classes recorded since the last batch
+    // belong to this batch's latest frame (its build was the current one).
+    if (lastSeq >= 0 && _pendingTypes.isNotEmpty) {
+      _frameTypes[lastSeq] = Set<String>.of(_pendingTypes);
+      _pendingTypes.clear();
+    }
+    if (_launchLive) {
+      // A frame arrived: the app is not idle — hold the settle timer and
+      // keep following frames.
+      _launchIdleTimer?.cancel();
+      _launchIdleTimer = null;
+      _scheduleLaunchTick();
+    }
+  }
+}
+
+/// One engine frame, captured exactly once: sequence, monotonic capture
+/// offset, and the DevTools quantities (UI / raster / total ms).
+class FrameSample {
+  FrameSample({
+    required this.seq,
+    required this.captureMs,
+    required this.uiMs,
+    required this.rasterMs,
+    required this.totalMs,
+    required this.timestamp,
+  });
+
+  /// Global capture order (delivery order), starting at 1.
+  final int seq;
+
+  /// Milliseconds on the capture clock (monotonic, armed at `main()`).
+  final double captureMs;
+
+  /// Build+layout+paint time — DevTools' UI thread ms (FrameTiming's
+  /// buildDuration).
+  final double uiMs;
+
+  /// Raster time — DevTools' raster thread ms (FrameTiming's
+  /// rasterDuration).
+  final double rasterMs;
+
+  /// Whole frame — DevTools' frame time (FrameTiming's totalSpan). Jank
+  /// is counted against this.
+  final double totalMs;
+
+  /// The engine's stamp for the frame (monotonicity check).
+  final DateTime timestamp;
+}
+
+/// Frame statistics over a window — the DevTools quantities, computed one
+/// way everywhere (entry, scenario, realtime): averages, worst, and jank
+/// over the display's own budget.
+class FrameStats {
+  const FrameStats({
+    required this.count,
+    required this.avgFrameMs,
+    required this.avgUiMs,
+    required this.avgRasterMs,
+    required this.worstUiMs,
+    required this.worstRasterMs,
+    required this.jankCount,
+    required this.budgetMs,
+    required this.hz,
+  });
+
+  factory FrameStats.compute(List<FrameSample> samples, {double? hz}) {
+    final double refresh = hz ?? refreshHzNow();
+    final double budget = 1000.0 / refresh;
+    if (samples.isEmpty) {
+      return FrameStats(
+        count: 0,
+        avgFrameMs: null,
+        avgUiMs: null,
+        avgRasterMs: null,
+        worstUiMs: 0,
+        worstRasterMs: 0,
+        jankCount: 0,
+        budgetMs: budget,
+        hz: refresh,
+      );
+    }
+    double sumFrame = 0;
+    double sumUi = 0;
+    double sumRaster = 0;
+    double worstUi = 0;
+    double worstRaster = 0;
+    int jank = 0;
+    for (final FrameSample s in samples) {
+      sumFrame += s.totalMs;
+      sumUi += s.uiMs;
+      sumRaster += s.rasterMs;
+      if (s.uiMs > worstUi) {
+        worstUi = s.uiMs;
+      }
+      if (s.rasterMs > worstRaster) {
+        worstRaster = s.rasterMs;
+      }
+      if (s.totalMs > budget) {
+        jank++;
+      }
+    }
+    final int n = samples.length;
+    return FrameStats(
+      count: n,
+      avgFrameMs: sumFrame / n,
+      avgUiMs: sumUi / n,
+      avgRasterMs: sumRaster / n,
+      worstUiMs: worstUi,
+      worstRasterMs: worstRaster,
+      jankCount: jank,
+      budgetMs: budget,
+      hz: refresh,
+    );
   }
 
-  /// The launch's first frame and the moment the screen comes to rest,
-  /// read from the frames the app draws anyway (same follow-the-frames
-  /// pattern as app.dart's precache-at-rest; no timer of its own).
-  static void trackLaunchFrames() {
-    if (_scenario != 'cold launch' || _launchStart == null) {
-      return;
+  final int count;
+  final double? avgFrameMs;
+  final double? avgUiMs;
+  final double? avgRasterMs;
+  final double worstUiMs;
+  final double worstRasterMs;
+  final int jankCount;
+
+  /// Frame budget in ms: 1000/Hz — 16.7 at 60 Hz, 8.3 at 120 Hz.
+  final double budgetMs;
+
+  /// The display's refresh rate in Hz (60 when the platform won't say).
+  final double hz;
+
+  /// Share of frames over [budgetMs] — DevTools' jank rate.
+  double get jankRate => count == 0 ? 0 : jankCount / count;
+
+  /// The connected display's refresh rate, or 60 when unknown — jank is
+  /// judged against the budget the display actually gives.
+  static double refreshHzNow() {
+    try {
+      for (final FlutterView view in PlatformDispatcher.instance.views) {
+        final double hz = view.display.refreshRate;
+        if (hz.isFinite && hz > 0) {
+          return hz;
+        }
+      }
+    } catch (_) {
+      // A platform without the display info falls through to 60.
+      return 60;
     }
-    _trackingLaunch = true;
-    SchedulerBinding.instance.addPostFrameCallback(_launchFrame);
+    return 60;
   }
 
-  static void _launchFrame(Duration _) {
-    if (!_trackingLaunch || _scenario != 'cold launch') {
-      _trackingLaunch = false;
-      return;
-    }
-    final DateTime now = DateTime.now();
-    _firstFrameAt ??= now;
-    if (SchedulerBinding.instance.hasScheduledFrame) {
-      SchedulerBinding.instance.addPostFrameCallback(_launchFrame);
-    } else {
-      _restAt = now;
-      _trackingLaunch = false;
-    }
-  }
+  /// Log-correctness bound: a capture cannot hold more frames than the
+  /// display could produce in the window (window × Hz, one frame of slack
+  /// for the boundary). False means frames were double-counted.
+  static bool withinFrameBudget(int count, double windowMs, double hz) =>
+      count <= (windowMs / 1000.0) * hz + 2;
 }
 
 /// One appended measurement run. Counts, frames and order are fixed the
 /// moment it lands (A5: nothing is ever overwritten); the battery line
 /// and the launch CPU sample fill their own fields in when the reading
 /// arrives — they are optional, the entry is not.
+///
+/// Every field's definition is printed by [toText] — DevTools' definition
+/// where DevTools has one, and a precise statement where it does not (or
+/// the field is not printed at all).
 class RebuildRun {
   RebuildRun({
     required this.label,
     required this.finishedAt,
     required this.counts,
     required this.frameCount,
+    required this.avgFrameMs,
+    required this.avgUiMs,
+    required this.avgRasterMs,
     required this.worstUiMs,
     required this.worstRasterMs,
     required this.jankCount,
+    required this.budgetMs,
+    required this.refreshHz,
     this.firstFrameMs,
-    this.restMs,
+    this.windowMs,
+    this.perFrame = const <FrameSample>[],
+    this.startCaptureMs = 0,
     this.batteryPercent,
     this.batteryTempC,
     this.thermalStatus,
@@ -390,17 +754,42 @@ class RebuildRun {
   final DateTime finishedAt;
 
   /// Builds per widget type for this run only (counts restarted at its
-  /// start), keyed by the widget class name.
+  /// start), keyed by the widget class name. DevTools: Track widget
+  /// rebuilds — build() calls, nothing else.
   final Map<String, int> counts;
 
   final int frameCount;
+
+  /// Averages over the window's frames — DevTools' frame chart shows the
+  /// same three means. Null when the window drew no frame.
+  final double? avgFrameMs;
+  final double? avgUiMs;
+  final double? avgRasterMs;
+
   final double worstUiMs;
   final double worstRasterMs;
   final int jankCount;
 
-  /// Launch only: time to the first frame, and to the screen being still.
+  /// Jank budget (1000/Hz) and the refresh rate it came from.
+  final double? budgetMs;
+  final double? refreshHz;
+
+  /// Launch only: window start → first rendered frame. DevTools/
+  /// `--trace-startup`'s timeToFirstFrame starts at engine start; this
+  /// starts at Dart `main()` (said so in [toText]).
   final double? firstFrameMs;
-  final double? restMs;
+
+  /// Launch only: the window's length — `main()`'s first line → settled
+  /// ([RebuildCounter.launchIdle] without a frame, capped by
+  /// [RebuildCounter.launchCap]). Replaces Round 8's undefined "rest".
+  final double? windowMs;
+
+  /// Every frame of this run, in capture order — the per-frame table.
+  final List<FrameSample> perFrame;
+
+  /// Capture-clock offset of the run's start; per-frame lines print
+  /// `captureMs − startCaptureMs`.
+  final double startCaptureMs;
 
   /// Filled in by the reading when it arrives (never blocks the entry).
   double? batteryPercent;
@@ -414,20 +803,43 @@ class RebuildRun {
   /// the panel reports the fact instead of assuming it.
   final bool? vmAutoRecord;
 
+  /// Share of this run's frames over the budget (DevTools' jank rate).
+  double get jankRate => frameCount == 0 ? 0 : jankCount / frameCount;
+
   String toText() {
     final StringBuffer out = StringBuffer('== $label — ${_stamp(finishedAt)} ==\n');
-    out.write(
-      'frames $frameCount · worst UI ${worstUiMs.toStringAsFixed(1)} ms'
-      ' · worst raster ${worstRasterMs.toStringAsFixed(1)} ms'
-      ' · jank $jankCount',
-    );
+    if (windowMs != null) {
+      out.write(
+        'window ${windowMs!.round()} ms — main() entry → settled '
+        '(${RebuildCounter.launchIdle.inMilliseconds} ms without a frame), '
+        'cap ${RebuildCounter.launchCap.inSeconds} s\n',
+      );
+    }
+    if (frameCount == 0) {
+      out.write('frames 0 — no engine frame in this window\n');
+    } else {
+      out.write(
+        'frames $frameCount'
+        ' · avg frame ${avgFrameMs!.toStringAsFixed(1)} ms'
+        ' · avg UI ${avgUiMs!.toStringAsFixed(1)} ms'
+        ' · avg raster ${avgRasterMs!.toStringAsFixed(1)} ms\n',
+      );
+      out.write(
+        'jank $jankCount/$frameCount (${(jankRate * 100).toStringAsFixed(1)}%)'
+        ' over the ${budgetMs!.toStringAsFixed(1)} ms budget'
+        ' (${refreshHz!.toStringAsFixed(1)} Hz display)\n',
+      );
+      out.write(
+        'worst UI ${worstUiMs.toStringAsFixed(1)} ms'
+        ' · worst raster ${worstRasterMs.toStringAsFixed(1)} ms\n',
+      );
+    }
     if (firstFrameMs != null) {
-      out.write(' · first frame ${firstFrameMs!.round()} ms');
+      out.write(
+        'first frame ${firstFrameMs!.round()} ms — main() entry → '
+        'first rendered frame\n',
+      );
     }
-    if (restMs != null) {
-      out.write(' · rest ${(restMs! / 1000).toStringAsFixed(1)} s');
-    }
-    out.write('\n');
     if (vmAutoRecord != null) {
       out.write(
         'vm timeline auto-record: ${vmAutoRecord! ? 'recording' : 'unavailable'}\n',
@@ -448,15 +860,33 @@ class RebuildRun {
     }
     if (counts.isEmpty) {
       out.write('no widget rebuilds counted\n');
-      return out.toString();
-    }
-    final List<MapEntry<String, int>> sorted = counts.entries.toList()
-      ..sort(
-        (MapEntry<String, int> a, MapEntry<String, int> b) =>
-            b.value.compareTo(a.value),
+    } else {
+      out.write(
+        'rebuilds — build() calls per widget class in this run '
+        '(DevTools: Track widget rebuilds):\n',
       );
-    for (final MapEntry<String, int> e in sorted) {
-      out.write('${e.key}: ${e.value}\n');
+      final List<MapEntry<String, int>> sorted = counts.entries.toList()
+        ..sort(
+          (MapEntry<String, int> a, MapEntry<String, int> b) =>
+              b.value.compareTo(a.value),
+        );
+      for (final MapEntry<String, int> e in sorted) {
+        out.write('${e.key}: ${e.value}\n');
+      }
+    }
+    if (perFrame.isNotEmpty) {
+      out.write(
+        'per-frame — ms from window start · UI · raster · total'
+        ' (jank over ${budgetMs?.toStringAsFixed(1) ?? '?'} ms):\n',
+      );
+      for (final FrameSample s in perFrame) {
+        out.write(
+          '${(s.captureMs - startCaptureMs).toStringAsFixed(1)}'
+          ' · ${s.uiMs.toStringAsFixed(1)}'
+          ' · ${s.rasterMs.toStringAsFixed(1)}'
+          ' · ${s.totalMs.toStringAsFixed(1)}\n',
+        );
+      }
     }
     return out.toString();
   }
@@ -488,9 +918,11 @@ class _RebuildScopeState extends State<_RebuildScope> {
     super.initState();
     RebuildCounter.panelVisible.value = false;
     if (RebuildCounter.enabled) {
+      // The capture clock for tests and paths that never armed it in
+      // main(); on device `armLaunchClock()` got there first.
+      RebuildCounter._captureWatch ??= (Stopwatch()..start());
       SchedulerBinding.instance
           .addTimingsCallback(RebuildCounter._onFrameTimings);
-      RebuildCounter.trackLaunchFrames();
     }
   }
 

@@ -310,7 +310,6 @@ class RebuildCounter {
   static void clearHistory() {
     _history.clear();
     revision.value++;
-    debugPrint('[history] appended: $label -> ${_history.length} entries');
   }
 
   /// A copy of the counts so far (tests read the measurement directly,

@@ -35,8 +35,52 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  static const List<IconData> _iconData = <IconData>[
+    CupertinoIcons.circle_grid_hex_fill,
+    CupertinoIcons.capsule_fill,
+    CupertinoIcons.slider_horizontal_3,
+    CupertinoIcons.rectangle_split_3x1,
+    CupertinoIcons.macwindow,
+    CupertinoIcons.ellipsis_circle_fill,
+    CupertinoIcons.calendar,
+    CupertinoIcons.rectangle_stack_fill,
+    CupertinoIcons.gear_alt,
+  ];
+  static const List<IconData?> _selectedIconData = <IconData?>[
+    null,
+    null,
+    null,
+    CupertinoIcons.rectangle_split_3x1_fill,
+    null,
+    null,
+    null,
+    null,
+    CupertinoIcons.gear_alt_fill,
+  ];
+
   final GlassTabController _tabs = GlassTabController();
   final TextEditingController _search = TextEditingController();
+
+  // The tab icons do not depend on settings or on the selected tab. Keeping
+  // the same Icon instances across Shell builds lets Flutter skip them by
+  // identity; a tab switch must never rebuild these nine widgets.
+  late final List<Icon> _icons;
+  late final List<Icon?> _selectedIcons;
+
+  @override
+  void initState() {
+    super.initState();
+    _icons = List<Icon>.generate(_iconData.length, (int i) {
+      final IconData data = _iconData[i];
+      return Icon(data, key: ValueKey<String>('tab-icon-$i'));
+    });
+    _selectedIcons = List<Icon?>.generate(_selectedIconData.length, (int i) {
+      final IconData? data = _selectedIconData[i];
+      return data == null
+          ? null
+          : Icon(data, key: ValueKey<String>('tab-selected-icon-$i'));
+    });
+  }
 
   @override
   void dispose() {
@@ -122,13 +166,11 @@ class _ShellState extends State<Shell> {
             controller: _tabs,
             topRow: 5,
             items: <GlassTabItem>[
-              for (final _Section t in sections)
+              for (var i = 0; i < sections.length; i++)
                 GlassTabItem(
-                  icon: Icon(t.icon),
-                  selectedIcon: t.selectedIcon == null
-                      ? null
-                      : Icon(t.selectedIcon),
-                  label: t.label,
+                  icon: _icons[i],
+                  selectedIcon: _selectedIcons[i],
+                  label: sections[i].label,
                 ),
             ],
             pages: <Widget>[

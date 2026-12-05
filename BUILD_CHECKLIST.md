@@ -492,6 +492,15 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 - [x] Located the raster cost in per-surface liquidum filter passes and distinguished shared brightness snapshots from raster work.
 - [ ] Phone/profile after-measurement (requires the user's POCO X6 Pro; not available in this workspace).
 
+### Phase 2 — narrow the tab-switch frame
+
+- [x] **Stable tab icons.** `lib/shell.dart` now creates the nine normal tab `Icon`s and the two selected `Icon`s once in `initState`, keyed by tab index, and reuses those exact instances in every portrait `GlassTabItem`. A Shell rebuild can no longer recreate the icons at the old `shell.dart:127` hot line. Landscape still receives the same `IconData` values and is visually unchanged.
+- [ ] **Stable hidden Navigators.** Cache each tab's `Navigator` widget once; only `NavigatorPopHandler.enabled` follows the active tab.
+- [x] **Correct wrappers left alone.** The ten `TickerMode` / `ExcludeFocus` / `HeroMode` chains, the per-page `Dormant` checks, first-show section builds and local image updates were not changed.
+- [x] **Shell double-build not "fixed" by guesswork.** Phase 1 found no code trigger; no speculative state-management change was made.
+- [ ] Analyze + affected widget tests after the sub-fixes (blocked locally: no Flutter SDK in this workspace; CI remains the executable gate).
+- [ ] Phone/profile after-measurement (requires the user's POCO X6 Pro; not available in this workspace).
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

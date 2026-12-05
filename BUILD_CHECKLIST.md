@@ -552,6 +552,7 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - `e2ba710` — one surgical `RepaintBoundary` around the static photo.
 - `4d4d08c` — first-show frame regression test.
 - `6ee2a73` — `TabScope` dependency fix + controller-replacement regression test.
+- `b14cfea` — verification handoff, before/after table and honest pending checks.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 
@@ -565,4 +566,4 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
 **Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
-**Last updated:** 2026-12-05 — Round 10 code is pushed through `6ee2a73` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, and the `TabScope` lifecycle fix. Round 9 remains the last CI-verified state (run 47526241781, 47 tests green). Round 10 analyze/tests/APKs and the phone after-trace are pending because this workspace has no Flutter SDK or device; no performance win is claimed.
+**Last updated:** 2026-12-05 — Round 10 code is pushed through `b14cfea` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, and the `TabScope` lifecycle fix. Round 9 remains the last CI-verified state (run 47526241781, 47 tests green). Round 10 analyze/tests/APKs and the phone after-trace are pending because this workspace has no Flutter SDK or device; no performance win is claimed.

@@ -11,10 +11,13 @@ class TabScope extends InheritedWidget {
 
   /// The closest scope's controller.
   static GlassTabController of(BuildContext context) {
-    final TabScope? scope = context
-        .getInheritedWidgetOfExactType<TabScope>();
-    assert(scope != null, 'No TabScope above this context.');
-    return scope!.controller;
+    // Depend on the scope, not just read it: Dormant subscribes to this
+    // controller, so a replaced controller must rebuild it and move the
+    // subscription. Index changes still notify only the ListenableBuilder;
+    // this dependency fires only when the controller instance changes.
+    final TabScope scope = context
+        .dependOnInheritedWidgetOfExactType<TabScope>()!;
+    return scope.controller;
   }
 
   @override

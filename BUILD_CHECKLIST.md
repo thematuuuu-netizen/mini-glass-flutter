@@ -512,6 +512,13 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 - [x] **Real first-show regression test.** `test/tab_switch_frame_test.dart` visits tabs 0–7, then taps Settings for its first showing. It uses Flutter's `debugOnRebuildDirtyWidget` callback to assert: zero tab-strip `Icon` builds, at most one `Shell` build, one `Navigator` build (only the newly shown tab), nine pop-handler builds, and the unchanged ten-wrapper / nine-Navigator / nine-Dormant instance counts. The test deliberately coincides the tap with one Shell-read settings notification so it fails on the old icon/Navigator recreation code.
 - [ ] **Test execution.** Not run locally: this workspace has no Flutter SDK. The test is added to the same CI suite as the existing 47 tests; no existing test was weakened or deleted.
 
+### Phase 5 — self bug-hunt
+
+- **Found and fixed: `TabScope.of` did not register an inherited dependency** (`lib/widgets/tab_scope.dart:13–17`). `Dormant` could keep listening to a replaced controller because `getInheritedWidgetOfExactType` does not notify dependents. Changed to `dependOnInheritedWidgetOfExactType`; this fires only when the controller instance changes, not on tab-index changes. Regression: `test/tab_scope_test.dart` reuses one const `Dormant` across a controller replacement and proves it resubscribes.
+- **Reviewed, no change: `AppSettings` setters notify even for an unchanged value** (`lib/settings/app_settings.dart:462–469`). This can cause an avoidable rebuild if a caller writes the current value, but no tab-tap path writes settings and no measured frame in this round proves it. Reported as a suspected inefficiency; a debug trace of `notifyListeners` during the phone's double-build frame would confirm whether it participates.
+- **Reviewed, no change: `NowPlaying` Next sets `_playing = true` even when already true** (`lib/widgets/now_playing.dart:78–83`). At most one cheap local rebuild; no measured jank, so no speculative fix.
+- **Reviewed, no change: `TwoRowTabScaffold` retains navigator caches if its page count shrinks** (`lib/widgets/two_row_tab_scaffold.dart:229–238`). The app's ten-page count is fixed, so this is not reachable in the product; changing it would add lifecycle complexity without a measured benefit.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

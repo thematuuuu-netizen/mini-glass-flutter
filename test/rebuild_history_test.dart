@@ -9,10 +9,10 @@ import 'package:liquidum/liquidum.dart';
 
 import 'package:mini_glass/debug/history_panel.dart';
 import 'package:mini_glass/debug/rebuild_counter.dart';
-import 'package:mini_glass/debug/vm_recorder.dart';
 import 'package:mini_glass/main.dart';
 import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/controls_section.dart';
+import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';

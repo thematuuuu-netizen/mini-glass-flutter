@@ -507,6 +507,11 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 - [x] **Kept liquidum's sharing as-is.** The existing single `GlassBackdrop` remains the shared coarse brightness snapshot; no per-surface sampler or timer was added. The per-surface frost/light/glass passes are liquidum's approved look and were not removed or retuned.
 - [ ] **Measured raster result.** Not available in this workspace (no Flutter SDK / physical device). No raster-time win is claimed; the user's identical POCO X6 Pro DevTools scenario must confirm a drop from the 26.6–30.1 ms baseline. If it does not drop, revert this boundary.
 
+### Phase 4 — widget regression test
+
+- [x] **Real first-show regression test.** `test/tab_switch_frame_test.dart` visits tabs 0–7, then taps Settings for its first showing. It uses Flutter's `debugOnRebuildDirtyWidget` callback to assert: zero tab-strip `Icon` builds, at most one `Shell` build, one `Navigator` build (only the newly shown tab), nine pop-handler builds, and the unchanged ten-wrapper / nine-Navigator / nine-Dormant instance counts. The test deliberately coincides the tap with one Shell-read settings notification so it fails on the old icon/Navigator recreation code.
+- [ ] **Test execution.** Not run locally: this workspace has no Flutter SDK. The test is added to the same CI suite as the existing 47 tests; no existing test was weakened or deleted.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

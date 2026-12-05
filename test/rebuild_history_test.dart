@@ -308,7 +308,7 @@ void main() {
     expect(
       RebuildCounter.history.map((RebuildRun r) => r.label),
       contains('scroll'),
-      reason: 'Activity must open a scroll run on the page\u2019s movement',
+      reason: 'A scroll must open a flow run on the page\u2019s movement',
     );
   });
 
@@ -327,9 +327,6 @@ void main() {
     tabs.index = 2; // Controls
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // the tab-switch run ends
-    // The tab-switch entry has landed, so the panel is up — dismiss it
-    // first, exactly as a person would (it would cover the segment).
-    RebuildCounter.dismissReport();
 
     final Finder controls = find.byType(ControlsSection);
     final Finder segment = find.descendant(
@@ -372,9 +369,6 @@ void main() {
     tabs.index = 1; // Buttons
     await tester.pump();
     await tester.pump(const Duration(seconds: 1)); // the tab-switch run ends
-    // Dismiss the panel the tab-switch entry just raised — it would cover
-    // the buttons under it.
-    RebuildCounter.dismissReport();
 
     final Finder button = find.descendant(
       of: find.byType(ButtonsSection),

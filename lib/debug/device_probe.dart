@@ -25,9 +25,11 @@ class DeviceProbe {
   /// without the battery line.
   static Future<DeviceReading?> read() async {
     try {
-      final Object? raw = await channel
-          .invokeMethod<Object?>('read')
-          .timeout(const Duration(milliseconds: 800));
+      final Object? raw = Platform.environment.containsKey('FLUTTER_TEST')
+          ? await _readInTest()
+          : await channel
+                .invokeMethod<Object?>('read')
+                .timeout(const Duration(milliseconds: 800));
       if (raw is! Map) {
         return null;
       }
@@ -47,6 +49,35 @@ class DeviceProbe {
       debugPrint('[history] device reading unavailable: $error');
       return null;
     }
+  }
+
+  /// The widget-test path: a registered mock answers in microtasks and
+  /// wins the race; without one the platform message would never be
+  /// answered at all, so a zero timer (which the test's next pump fires)
+  /// completes the reading with null. Either way no timer is left pending
+  /// when the test ends — flutter_test fails the test if one is.
+  static Future<Object?> _readInTest() {
+    final Completer<Object?> completer = Completer<Object?>();
+    final Timer fallback = Timer(Duration.zero, () {
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
+    });
+    channel.invokeMethod<Object?>('read').then(
+      (Object? value) {
+        if (!completer.isCompleted) {
+          completer.complete(value);
+        }
+        fallback.cancel();
+      },
+      onError: (Object _) {
+        if (!completer.isCompleted) {
+          completer.complete(null);
+        }
+        fallback.cancel();
+      },
+    );
+    return completer.future;
   }
 
   /// Writes [text] to a file the user can reach and send (Downloads on

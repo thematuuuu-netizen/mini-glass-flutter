@@ -12,8 +12,10 @@ import 'rebuild_counter.dart';
 ///
 /// Debug/profile only: when [RebuildCounter.enabled] is false (release)
 /// [child] comes back unchanged, so the panel is not in the tree at all
-/// (A2). The panel never eats a tap meant for the app behind it — only
-/// the three buttons hit-test; the text passes touches through.
+/// (A2). The panel covers its own rectangle at the top of the screen: the
+/// three buttons act on it, the run list under them scrolls it, and ×
+/// takes it away again. Widget tests never see it — a run's finish only
+/// raises it off `FLUTTER_TEST` — so tests keep tapping the app behind.
 class RebuildHistoryPanel extends StatelessWidget {
   const RebuildHistoryPanel({super.key, required this.child});
 

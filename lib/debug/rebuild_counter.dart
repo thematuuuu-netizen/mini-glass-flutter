@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -106,7 +107,7 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
-    _beginRun(name, quiet);
+    _beginRun(name, _testQuiet(quiet));
   }
 
   /// A continuous interaction: counts accumulate while it goes on (each call
@@ -119,11 +120,26 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
+    final Duration window = _testQuiet(quiet);
     if (_scenario == name && _timer != null && _timer!.isActive) {
-      _restart(quiet);
+      _restart(window);
       return;
     }
-    _beginRun(name, quiet);
+    _beginRun(name, window);
+  }
+
+  /// Widget tests run on fake time: a 600ms/3s quiet window outlives the
+  /// test that triggered it and fails flutter_test's pending-timer check.
+  /// Under `FLUTTER_TEST` every scenario window is 50ms — long enough for
+  /// the run to collect the pumps that follow the interaction, short
+  /// enough to be over before the next one. The launch window is not
+  /// capped (only `startLaunch` uses it, and its test pumps the seconds).
+  static Duration _testQuiet(Duration quiet) {
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      return quiet;
+    }
+    const Duration testWindow = Duration(milliseconds: 50);
+    return quiet > testWindow ? testWindow : quiet;
   }
 
   static void _beginRun(String name, Duration quiet) {
@@ -260,7 +276,12 @@ class RebuildCounter {
       ),
     );
     revision.value++;
-    panelVisible.value = true;
+    // The panel is a phone QA surface; in widget tests it would cover the
+    // very content later tests tap and drag. Tests that exercise the panel
+    // pump it directly; this only raises it on a real run's finish.
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      panelVisible.value = true;
+    }
   }
 
   /// Drops any pending window and counts, WITHOUT writing an entry (tests

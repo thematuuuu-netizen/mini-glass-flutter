@@ -501,6 +501,12 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 - [ ] Analyze + affected widget tests after the sub-fixes (blocked locally: no Flutter SDK in this workspace; CI remains the executable gate).
 - [ ] Phone/profile after-measurement (requires the user's POCO X6 Pro; not available in this workspace).
 
+### Phase 3 — reduce raster cost
+
+- [x] **Isolate the static photo layer.** `lib/shell.dart` wraps the one static background `Photo` in a `RepaintBoundary`. The photo does not change when a tab switches, while the scaffold above it does; the boundary prevents a scaffold repaint from needlessly re-rasterizing the full-screen photo. This is the only new boundary and does not change pixels, glass density, tint, radius or optics.
+- [x] **Kept liquidum's sharing as-is.** The existing single `GlassBackdrop` remains the shared coarse brightness snapshot; no per-surface sampler or timer was added. The per-surface frost/light/glass passes are liquidum's approved look and were not removed or retuned.
+- [ ] **Measured raster result.** Not available in this workspace (no Flutter SDK / physical device). No raster-time win is claimed; the user's identical POCO X6 Pro DevTools scenario must confirm a drop from the 26.6–30.1 ms baseline. If it does not drop, revert this boundary.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

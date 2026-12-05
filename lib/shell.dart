@@ -257,7 +257,10 @@ class _ShellState extends State<Shell> {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const Photo(backgroundPhotoName),
+        // The photo is static and expensive to raster. Keep its layer when
+        // the scaffold above it repaints for a tab switch; this is one
+        // deliberate boundary, not a blanket wrap of the page tree.
+        const RepaintBoundary(child: Photo(backgroundPhotoName)),
         scaffold,
       ],
     );

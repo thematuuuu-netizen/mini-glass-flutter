@@ -79,6 +79,10 @@ class RebuildCounter {
   // ---- scenario state (a pulse or a flow, one live at a time) ----------
 
   static final Map<Type, int> _counts = <Type, int>{};
+
+  /// Every `build()` since the capture started — the realtime window's
+  /// exact per-class build counts (entries use their own run counts).
+  static final Map<String, int> _allCounts = <String, int>{};
   static String _scenario = '';
   static Timer? _timer;
   static final List<FrameSample> _runSamples = <FrameSample>[];
@@ -231,6 +235,10 @@ class RebuildCounter {
         _launchBattery ?? Future<DeviceReading?>.value();
     _launchBattery = null;
     final FrameStats stats = FrameStats.compute(samples);
+    final Map<String, int> countsByType = <String, int>{
+      for (final MapEntry<Type, int> e in counts.entries)
+        e.key.toString(): e.value,
+    };
 
     // Log-correctness check (measurement-fix 5): the capture cannot hold
     // more frames than the display could have produced in the window.
@@ -244,10 +252,7 @@ class RebuildCounter {
     final RebuildRun run = RebuildRun(
       label: 'cold launch',
       finishedAt: DateTime.now(),
-      counts: <String, int>{
-        for (final MapEntry<Type, int> e in counts.entries)
-          e.key.toString(): e.value,
-      },
+      counts: countsByType,
       frameCount: samples.length,
       avgFrameMs: stats.avgFrameMs,
       avgUiMs: stats.avgUiMs,
@@ -261,6 +266,7 @@ class RebuildCounter {
       windowMs: windowMs,
       perFrame: samples,
       startCaptureMs: _launchStartCaptureMs,
+      engaged: engageFor(samples, countsByType, _frameTypes),
       vmAutoRecord: VmRecorder.recording,
     );
     _history.add(run);
@@ -308,6 +314,7 @@ class RebuildCounter {
       return;
     }
     _counts.update(type, (int n) => n + 1, ifAbsent: () => 1);
+    _allCounts.update(type.toString(), (int n) => n + 1, ifAbsent: () => 1);
     if (_launchLive) {
       _launchCounts.update(type, (int n) => n + 1, ifAbsent: () => 1);
     }
@@ -401,13 +408,14 @@ class RebuildCounter {
     debugPrint(line.toString());
 
     final FrameStats stats = FrameStats.compute(samples);
+    final Map<String, int> countsByType = <String, int>{
+      for (final MapEntry<Type, int> e in counts.entries)
+        e.key.toString(): e.value,
+    };
     final RebuildRun run = RebuildRun(
       label: label,
       finishedAt: DateTime.now(),
-      counts: <String, int>{
-        for (final MapEntry<Type, int> e in counts.entries)
-          e.key.toString(): e.value,
-      },
+      counts: countsByType,
       frameCount: samples.length,
       avgFrameMs: stats.avgFrameMs,
       avgUiMs: stats.avgUiMs,
@@ -419,6 +427,7 @@ class RebuildCounter {
       refreshHz: stats.hz,
       perFrame: samples,
       startCaptureMs: _runStartCaptureMs,
+      engaged: engageFor(samples, countsByType, _frameTypes),
     );
     _history.add(run);
     revision.value++;
@@ -458,6 +467,7 @@ class RebuildCounter {
     _launchTickScheduled = false;
     _launchLive = false;
     _counts.clear();
+    _allCounts.clear();
     _runSamples.clear();
     _launchCounts.clear();
     _launchSamples.clear();
@@ -502,6 +512,108 @@ class RebuildCounter {
       out.write('\n${run.toText()}\n');
     }
     return out.toString();
+  }
+
+  /// The realtime measurement as plain text (the panel's live section):
+  /// DevTools' frame-chart averages and jank rate over every frame since
+  /// `main()`, plus the widget classes engaged in that window with their
+  /// average cost. Recomputed on every call — the panel ticks it once a
+  /// second while open.
+  static String realtimeText() {
+    if (_frameLog.isEmpty) {
+      return 'live — no frame captured yet';
+    }
+    final FrameStats stats = FrameStats.compute(_frameLog);
+    final List<EngagedStat> engaged = engageFor(
+      _frameLog,
+      _allCounts,
+      _frameTypes,
+    );
+    final StringBuffer out = StringBuffer(
+      'live — since main() (t=${(_captureMs / 1000).toStringAsFixed(1)} s):\n',
+    );
+    out.write(
+      '  frames ${stats.count}'
+      ' · avg frame ${stats.avgFrameMs!.toStringAsFixed(1)} ms'
+      ' · avg UI ${stats.avgUiMs!.toStringAsFixed(1)} ms'
+      ' · avg raster ${stats.avgRasterMs!.toStringAsFixed(1)} ms\n',
+    );
+    out.write(
+      '  jank ${stats.jankCount}/${stats.count}'
+      ' (${(stats.jankRate * 100).toStringAsFixed(1)}%)'
+      ' over the ${stats.budgetMs.toStringAsFixed(1)} ms budget'
+      ' (${stats.hz.toStringAsFixed(1)} Hz display)\n',
+    );
+    if (engaged.isNotEmpty) {
+      out.write(
+        '  engaged — top rebuilders (cost = avg UI ms of the frames each '
+        'class rebuilt in):\n',
+      );
+      const int liveLimit = 10;
+      for (final EngagedStat e in engaged.take(liveLimit)) {
+        final String cost = e.avgUiMs == null
+            ? ''
+            : ' · avg UI ${e.avgUiMs!.toStringAsFixed(1)} ms';
+        out.write(
+          '    ${e.type}: ${e.builds} builds · ${e.frames} frames$cost\n',
+        );
+      }
+      if (engaged.length > liveLimit) {
+        out.write('    … ${engaged.length - liveLimit} more classes\n');
+      }
+    }
+    return out.toString();
+  }
+
+  /// Which widget classes were engaged in [samples] — every class whose
+  /// `build()` ran in one of the window's frames, with how many builds it
+  /// had ([counts] — exact, from `record()`), how many frames it touched,
+  /// and its average cost: the mean UI ms of exactly those frames (the
+  /// DevTools "Track widget rebuilds" list plus the frame-chart cost of
+  /// the frames it appears in). Sorted by builds, then frames.
+  static List<EngagedStat> engageFor(
+    List<FrameSample> samples,
+    Map<String, int> counts,
+    Map<int, Set<String>> frameTypes,
+  ) {
+    final Map<String, int> frames = <String, int>{};
+    final Map<String, double> uiSum = <String, double>{};
+    for (final FrameSample s in samples) {
+      final Set<String>? types = frameTypes[s.seq];
+      if (types == null) {
+        continue;
+      }
+      for (final String type in types) {
+        frames[type] = (frames[type] ?? 0) + 1;
+        uiSum[type] = (uiSum[type] ?? 0) + s.uiMs;
+      }
+    }
+    final List<EngagedStat> result = <EngagedStat>[
+      for (final MapEntry<String, int> e in frames.entries)
+        EngagedStat(
+          type: e.key,
+          builds: counts[e.key] ?? 0,
+          frames: e.value,
+          avgUiMs: uiSum[e.key]! / e.value,
+        ),
+    ];
+    // A class with builds but no attributed frame (recorded outside a
+    // frame — tests, or between frames) still belongs in the list, at its
+    // counts' position, with no cost to invent.
+    for (final MapEntry<String, int> c in counts.entries) {
+      if (!frames.containsKey(c.key)) {
+        result.add(
+          EngagedStat(type: c.key, builds: c.value, frames: 0, avgUiMs: null),
+        );
+      }
+    }
+    result.sort(
+      (EngagedStat a, EngagedStat b) =>
+          b.builds != a.builds
+          ? b.builds.compareTo(a.builds)
+          : b.frames.compareTo(a.frames),
+    );
+    return result;
   }
 
   /// Hides the panel (the × on it).
@@ -577,6 +689,12 @@ class RebuildCounter {
     if (lastSeq >= 0 && _pendingTypes.isNotEmpty) {
       _frameTypes[lastSeq] = Set<String>.of(_pendingTypes);
       _pendingTypes.clear();
+      // Bounded: the map keeps the last 20000 frames (~2.8 min at
+      // 120 Hz) — entries freeze their engagement when they land, and a
+      // longer window would only grow memory without new information.
+      while (_frameTypes.length > 20000) {
+        _frameTypes.remove(_frameTypes.keys.first);
+      }
     }
     if (_launchLive) {
       // A frame arrived: the app is not idle — hold the settle timer and
@@ -731,6 +849,24 @@ class FrameStats {
       count <= (windowMs / 1000.0) * hz + 2;
 }
 
+/// One widget class engaged in a window: how many builds it had (exact,
+/// from `record()`), how many of the window's frames it rebuilt in, and
+/// its average cost — the mean UI ms of exactly those frames. Null cost
+/// means no frame carried the class (it was recorded outside one).
+class EngagedStat {
+  const EngagedStat({
+    required this.type,
+    required this.builds,
+    required this.frames,
+    required this.avgUiMs,
+  });
+
+  final String type;
+  final int builds;
+  final int frames;
+  final double? avgUiMs;
+}
+
 /// One appended measurement run. Counts, frames and order are fixed the
 /// moment it lands (A5: nothing is ever overwritten); the battery line
 /// and the launch CPU sample fill their own fields in when the reading
@@ -757,6 +893,7 @@ class RebuildRun {
     this.windowMs,
     this.perFrame = const <FrameSample>[],
     this.startCaptureMs = 0,
+    this.engaged = const <EngagedStat>[],
     this.batteryPercent,
     this.batteryTempC,
     this.thermalStatus,
@@ -807,6 +944,10 @@ class RebuildRun {
   /// Capture-clock offset of the run's start; per-frame lines print
   /// `captureMs − startCaptureMs`.
   final double startCaptureMs;
+
+  /// The classes engaged in this window, frozen when the entry landed —
+  /// [RebuildCounter.engageFor]'s definition, printed by [toText].
+  final List<EngagedStat> engaged;
 
   /// Filled in by the reading when it arrives (never blocks the entry).
   double? batteryPercent;
@@ -889,6 +1030,21 @@ class RebuildRun {
         );
       for (final MapEntry<String, int> e in sorted) {
         out.write('${e.key}: ${e.value}\n');
+      }
+    }
+    if (engaged.isNotEmpty) {
+      out.write(
+        'engaged — widget classes that rebuilt in this window (DevTools: '
+        'Track widget rebuilds); cost = avg UI ms of the frames they '
+        'rebuilt in:\n',
+      );
+      for (final EngagedStat e in engaged) {
+        final String cost = e.avgUiMs == null
+            ? ''
+            : ' · avg UI ${e.avgUiMs!.toStringAsFixed(1)} ms';
+        out.write(
+          '${e.type}: ${e.builds} builds · ${e.frames} frames$cost\n',
+        );
       }
     }
     if (perFrame.isNotEmpty) {

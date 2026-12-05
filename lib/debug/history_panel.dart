@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -9,6 +12,11 @@ import 'rebuild_counter.dart';
 /// Copy hands the whole history over as plain text; Save writes it to a
 /// report file the user can reach and send — no coding needed to get the
 /// report off the phone.
+///
+/// measurement-fix 2: above the history sits the LIVE section — the
+/// realtime measurement (DevTools frame-chart averages and jank rate over
+/// the refresh budget, plus the engaged widget classes and their average
+/// cost), refreshed once a second while the panel is open.
 ///
 /// Debug/profile only: when [RebuildCounter.enabled] is false (release)
 /// [child] comes back unchanged, so the panel is not in the tree at all
@@ -158,6 +166,7 @@ class _PanelBody extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(status!, style: _text),
                 ),
+              const _LiveSection(),
               Flexible(
                 child: SingleChildScrollView(
                   child: Text(
@@ -168,6 +177,58 @@ class _PanelBody extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The live measurement (measurement-fix 2): every second while the panel
+/// is open it re-reads `RebuildCounter.realtimeText()` — the averages and
+/// jank rate DevTools' frame chart shows, over the window since `main()`.
+/// In widget tests there is no clock to tick on (a pending Timer fails
+/// the test), so the text is rendered once — the same honest snapshot.
+class _LiveSection extends StatefulWidget {
+  const _LiveSection();
+
+  @override
+  State<_LiveSection> createState() => _LiveSectionState();
+}
+
+class _LiveSectionState extends State<_LiveSection> {
+  String _text = RebuildCounter.realtimeText();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      _tick = Timer.periodic(const Duration(seconds: 1), (Timer _) {
+        if (mounted) {
+          setState(() => _text = RebuildCounter.realtimeText());
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        _text,
+        style: const TextStyle(
+          color: Color(0xFFEDEDED),
+          fontSize: 9,
+          height: 1.35,
+          fontFamily: 'monospace',
+          decoration: TextDecoration.none,
         ),
       ),
     );

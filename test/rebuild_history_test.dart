@@ -230,6 +230,33 @@ void main() {
     );
   });
 
+  testWidgets('the panel carries the live measurement section (M2)',
+      (WidgetTester tester) async {
+    RebuildCounter.panelVisible.value = true;
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(size: Size(800, 600)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: RebuildHistoryPanel(
+            child: SizedBox(width: 800, height: 600),
+          ),
+        ),
+      ),
+    );
+
+    // The realtime measurement sits above the history and says what it
+    // is — with no engine frames in a widget test it says exactly that,
+    // and it never invents a number.
+    expect(find.textContaining('live —'), findsOneWidget);
+    expect(find.textContaining('no frame captured yet'), findsOneWidget);
+    expect(find.textContaining('history (0 runs)'), findsOneWidget);
+
+    RebuildCounter.panelVisible.value = false;
+    await tester.pump();
+    expect(find.textContaining('live —'), findsNothing);
+  });
+
   testWidgets('the cold-launch run starts itself and lands with its numbers',
       (WidgetTester tester) async {
     // main() starts this; in tests the VM recorder stays home

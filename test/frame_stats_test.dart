@@ -92,6 +92,57 @@ void main() {
     expect(FrameStats.withinFrameBudget(0, 0, 60), isTrue);
   });
 
+  test('engagement joins each frame to the classes that rebuilt in it',
+      () {
+    final List<FrameSample> samples = <FrameSample>[
+      sample(seq: 1, ui: 10),
+      sample(seq: 2, ui: 20),
+      sample(seq: 3, ui: 30),
+    ];
+    final Map<int, Set<String>> frameTypes = <int, Set<String>>{
+      1: <String>{'A'},
+      2: <String>{'A', 'B'},
+      3: <String>{'B'},
+    };
+    final Map<String, int> counts = <String, int>{'A': 5, 'B': 2};
+    final List<EngagedStat> engaged = RebuildCounter.engageFor(
+      samples,
+      counts,
+      frameTypes,
+    );
+    // Sorted by exact builds; cost = mean UI ms of exactly those frames.
+    expect(engaged.first.type, 'A');
+    expect(engaged.first.builds, 5);
+    expect(engaged.first.frames, 2);
+    expect(engaged.first.avgUiMs, closeTo(15, 0.001)); // (10 + 20) / 2
+    expect(engaged.last.type, 'B');
+    expect(engaged.last.builds, 2);
+    expect(engaged.last.frames, 2);
+    expect(engaged.last.avgUiMs, closeTo(25, 0.001)); // (20 + 30) / 2
+  });
+
+  test('a class counted outside any frame keeps its builds, no fake cost',
+      () {
+    final List<EngagedStat> engaged = RebuildCounter.engageFor(
+      <FrameSample>[sample(seq: 1, ui: 10)],
+      <String, int>{'NoFrame': 4},
+      <int, Set<String>>{},
+    );
+    expect(engaged, hasLength(1));
+    expect(engaged.single.builds, 4);
+    expect(engaged.single.frames, 0);
+    expect(engaged.single.avgUiMs, isNull);
+  });
+
+  test('the live text is honest before any frame exists', () {
+    // (In widget tests the engine delivers no FrameTimings, so this is
+    // also the state every test panel shows.)
+    expect(
+      RebuildCounter.realtimeText(),
+      contains('no frame captured yet'),
+    );
+  });
+
   test('the report defines every field and prints no undefined "rest"',
       () {
     final RebuildRun run = RebuildRun(
@@ -114,17 +165,28 @@ void main() {
         sample(seq: 2, captureMs: 116, ui: 7, raster: 4, total: 11),
       ],
       startCaptureMs: 100,
+      engaged: <EngagedStat>[
+        const EngagedStat(
+          type: 'MyWidget',
+          builds: 3,
+          frames: 2,
+          avgUiMs: 6.5,
+        ),
+      ],
     );
     final String text = run.toText();
     // Every line the fix demands: window with its rule, averages, jank
     // with budget+Hz, first frame with its definition, the DevTools
-    // rebuild source, and a per-frame table.
+    // rebuild source, engagement with its cost definition, and a
+    // per-frame table.
     expect(text, contains('main() entry → settled'));
     expect(text, contains('avg UI'));
     expect(text, contains('budget'));
     expect(text, contains('Hz display'));
     expect(text, contains('first frame 1520 ms'));
     expect(text, contains('Track widget rebuilds'));
+    expect(text, contains('engaged'));
+    expect(text, contains('MyWidget: 3 builds · 2 frames · avg UI 6.5 ms'));
     expect(text, contains('per-frame'));
     // The undefined Round-8 field is gone from the output.
     expect(text, isNot(contains('rest ')));

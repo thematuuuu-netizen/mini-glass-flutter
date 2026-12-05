@@ -165,14 +165,35 @@ class _AlbumsPage extends StatefulWidget {
 
 class _AlbumsPageState extends State<_AlbumsPage> {
   String _query = '';
-  int _added = 0;
+
+  /// The albums as data (Fix Prompt 9, Phase D): a real list, so a delete
+  /// removes an album instead of a count going down. Was a row count.
+  final List<int> _albums = List<int>.generate(40, (int i) => i);
+
+  /// What the list shows: the albums matching the search.
+  List<int> get _rows => <int>[
+    for (final int i in _albums)
+      if ('Album ${i + 1}'.toLowerCase().contains(_query.toLowerCase())) i,
+  ];
+
+  void _add() => setState(
+    () => _albums.add(_albums.isEmpty ? 0 : _albums.last + 1),
+  );
+
+  /// The toolbar's and the menu's Delete. This demo list has no selection
+  /// (nowhere to tap to pick a row), so Delete takes the top row of what
+  /// is on screen — the one the eye is on.
+  void _deleteTop() {
+    final List<int> shown = _rows;
+    if (shown.isEmpty) {
+      return;
+    }
+    setState(() => _albums.remove(shown.first));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final List<int> rows = <int>[
-      for (var i = 0; i < 40 + _added; i++)
-        if ('Album ${i + 1}'.toLowerCase().contains(_query.toLowerCase())) i,
-    ];
+    final List<int> rows = _rows;
     return GlassPage(
       title: widget.search ? 'Search' : 'Albums',
       largeTitle: true,
@@ -199,14 +220,14 @@ class _AlbumsPageState extends State<_AlbumsPage> {
                     label: 'Delete',
                     icon: CupertinoIcons.trash,
                     destructive: true,
-                    onPressed: () {},
+                    onPressed: _deleteTop,
                   ),
                 ],
               ),
               GlassBarItem(
                 icon: CupertinoIcons.add,
                 semanticLabel: 'Add',
-                onPressed: () => setState(() => _added++),
+                onPressed: _add,
               ),
             ],
       toolbar: widget.search
@@ -215,7 +236,7 @@ class _AlbumsPageState extends State<_AlbumsPage> {
               GlassBarItem(
                 icon: CupertinoIcons.trash,
                 semanticLabel: 'Delete',
-                onPressed: () {},
+                onPressed: _deleteTop,
               ),
               const GlassBarItem.space(),
               GlassBarItem(

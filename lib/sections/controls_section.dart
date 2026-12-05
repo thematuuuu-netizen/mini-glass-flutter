@@ -82,7 +82,11 @@ class _ControlsSectionState extends State<ControlsSection> {
             },
             groupValue: _segment,
             tint: s.segmentTint,
-            onValueChanged: (String v) => setState(() => _segment = v),
+            onValueChanged: (String v) {
+              // The segment tap window (Fix Prompt 9, A11).
+              RebuildCounter.pulse('tap segment');
+              setState(() => _segment = v);
+            },
           ),
         ),
         // The selected view, 16pt under its control (the gap inside a

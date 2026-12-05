@@ -87,6 +87,9 @@ class _ActivityState extends State<Activity> {
 
   bool _onScroll(ScrollNotification n) {
     if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) != 0) {
+      // The scroll measurement window (Fix Prompt 9, A11): one entry per
+      // scroll — its own per-type counts, its frames, its jank.
+      RebuildCounter.flow('scroll');
       _move();
     }
     return false;

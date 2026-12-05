@@ -51,7 +51,12 @@ class _ButtonsSectionState extends State<ButtonsSection> {
   @override
   Widget build(BuildContext context) {
     RebuildCounter.record(ButtonsSection);
-    void tap() => setState(() => _taps++);
+    void tap() {
+      // The glass-button tap window (Fix Prompt 9, A11): each tap is its
+      // own run — label + the widget types it rebuilt, counted by cost.
+      RebuildCounter.pulse('tap glass button');
+      setState(() => _taps++);
+    }
     final AppTokens t = context.tokens;
     final AppSettings s = AppScope.of(context);
 

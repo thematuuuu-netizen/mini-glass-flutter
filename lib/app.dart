@@ -1,11 +1,14 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/scheduler.dart';
+import 'package:embedded_devtools/embedded_devtools.dart';
 import 'package:liquidum/liquidum.dart';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show Theme;
 
+import 'debug/history_panel.dart';
 import 'debug/rebuild_counter.dart';
 import 'design/tokens.dart';
 import 'gradient/gradient.dart';
@@ -85,8 +88,21 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
         child: CupertinoApp(
           title: 'Mini Glass',
           debugShowCheckedModeBanner: false,
-          builder: (BuildContext context, Widget? child) =>
-              _Environment(child: RebuildCounter.wrap(child!)),
+          builder: (BuildContext context, Widget? child) {
+            final Widget body =
+                _Environment(child: RebuildCounter.wrap(child!));
+            // The DevTools bubble and the history panel are the QA surface
+            // of Round 8 (Fix Prompt 9, A2): debug/profile only. The const
+            // kReleaseMode guard returns the release tree exactly as it
+            // was — no bubble, no panel — and lets the AOT compiler drop
+            // them entirely.
+            if (kReleaseMode) {
+              return body;
+            }
+            return EmbeddedDevToolsOverlay(
+              child: RebuildHistoryPanel(child: body),
+            );
+          },
           home: const Shell(),
         ),
       ),

@@ -1,9 +1,13 @@
 // Mini Glass — a showcase of the liquidum kit (Apple's Liquid Glass for
 // Flutter, measured against UIKit), portrait or landscape, for Android.
+import 'dart:async';
+
+import 'package:embedded_devtools/embedded_devtools.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'debug/rebuild_counter.dart';
 import 'design/tokens.dart';
 import 'settings/orientation.dart';
 import 'settings/settings_store.dart';
@@ -17,6 +21,16 @@ Future<void> main() async {
   // and tests keep Flutter's own error widget, so a failure stays loud.
   if (kReleaseMode) {
     ErrorWidget.builder = (FlutterErrorDetails details) => const _ErrorView();
+  }
+  // Round 8 (Fix Prompt 9, Phase A): the measurement instrument starts
+  // with the app — the DevTools server behind the bubble, the VM timeline
+  // recording, and the cold-launch history run (auto, no tap to start).
+  // kReleaseMode, NOT kDebugMode: kDebugMode is false in profile builds,
+  // and profile is the build handed to the phone. The const guard lets the
+  // AOT compiler drop all of it from release (A2).
+  if (!kReleaseMode) {
+    unawaited(EmbeddedDevTools.start());
+    RebuildCounter.startLaunch();
   }
   // The kit's shaders and the Settings section's choices, as last saved,
   // loaded at the same time: neither waits for the other.

@@ -1,13 +1,15 @@
 import 'dart:async';
 
-import 'dart:ui' show FrameTiming;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'device_probe.dart';
 import 'vm_recorder.dart';
+
+// `main()` starts the timeline recorder beside the counter, so one import
+// covers both halves of the launch recording.
+export 'vm_recorder.dart';
 
 /// Counts `build()` calls per widget type, and keeps every measurement run
 /// as its own entry in an append-only history (Fix Prompt 9, Phase A —

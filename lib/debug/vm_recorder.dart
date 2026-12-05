@@ -38,8 +38,9 @@ class VmRecorder {
     }
     _launchStart = DateTime.now();
     try {
-      final developer.ServiceInfo info = await developer.Service.getInfo()
-          .timeout(const Duration(seconds: 2));
+      final developer.ServiceProtocolInfo info =
+          await developer.Service.getInfo()
+              .timeout(const Duration(seconds: 2));
       final Uri? http = info.serverUri;
       if (http == null) {
         return;

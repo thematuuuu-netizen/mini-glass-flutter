@@ -428,6 +428,10 @@ void main() {
       await tester.pump();
     }
 
+    // Drain the counter's flow window the last jumpTo opened (a pending
+    // Timer fails the test).
+    await tester.pump(const Duration(milliseconds: 100));
+
     FlutterError.onError = previous;
     report.insert(0, '$setup: defects $defects, errors ${errors.length}');
     report.addAll(errors);

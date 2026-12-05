@@ -72,7 +72,16 @@ jobs:
           note notice startup startup.txt 20
           cat design1.txt design2.txt design3.txt design4.txt > design.txt 2>/dev/null || true
           note notice design design.txt 60
-          [ "${{ job.status }}" = success ] || { grep -A4 -E "❌|Expected:|Actual:|Which:|The following|overflowed|Error:" test.txt | head -60 > testfail.txt; note error failed testfail.txt 60; }
+          # Every failing test's message, in chunks: one annotation holds
+          # about 4 KB, and the API returns them all — the previous single
+          # 60-line note hid all but the last failures.
+          [ "${{ job.status }}" = success ] || {
+            grep -A25 -E "❌|Expected:|Actual:|Which:|The following|overflowed|Error:" test.txt > testfail.txt || true
+            for i in 0 1 2 3; do
+              sed -n "$((i*70+1)),$(((i+1)*70))p" testfail.txt > "testfail$i.txt"
+              note error "failed $((i+1))" "testfail$i.txt" 70
+            done
+          }
           [ "${{ job.status }}" = success ] || note error test test.txt 80
           [ "${{ job.status }}" = success ] || note error build build.txt 60
           grep -A5 '^  liquidum:' pubspec.lock > liquidum.txt || true

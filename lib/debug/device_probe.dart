@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 /// The phone's own numbers for one history entry (Fix Prompt 9, A7):
@@ -54,28 +55,29 @@ class DeviceProbe {
 
   /// The widget-test path: a registered mock answers in microtasks and
   /// wins the race; without one the platform message would never be
-  /// answered at all, so a zero timer (which the test's next pump fires)
-  /// completes the reading with null. Either way no timer is left pending
-  /// when the test ends — flutter_test fails the test if one is.
+  /// answered at all, so the next DRAWN FRAME completes the reading with
+  /// null — a frame callback, not a timer, because flutter_test fails any
+  /// test that ends with a timer pending.
   static Future<Object?> _readInTest() {
     final Completer<Object?> completer = Completer<Object?>();
-    final Timer fallback = Timer(Duration.zero, () {
+    SchedulerBinding.instance.addPostFrameCallback((Duration _) {
       if (!completer.isCompleted) {
         completer.complete(null);
       }
     });
+    // A frame must be scheduled for that callback to run; tests pump one
+    // after every interaction, and this is the test-only path.
+    SchedulerBinding.instance.ensureVisualUpdate();
     channel.invokeMethod<Object?>('read').then(
       (Object? value) {
         if (!completer.isCompleted) {
           completer.complete(value);
         }
-        fallback.cancel();
       },
       onError: (Object _) {
         if (!completer.isCompleted) {
           completer.complete(null);
         }
-        fallback.cancel();
       },
     );
     return completer.future;

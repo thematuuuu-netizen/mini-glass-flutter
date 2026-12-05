@@ -107,7 +107,7 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
-    _beginRun(name, _testQuiet(quiet));
+    _beginRun(name, _testQuiet(quiet, max: _testPulseWindow));
   }
 
   /// A continuous interaction: counts accumulate while it goes on (each call
@@ -120,7 +120,7 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
-    final Duration window = _testQuiet(quiet);
+    final Duration window = _testQuiet(quiet, max: _testFlowWindow);
     if (_scenario == name && _timer != null && _timer!.isActive) {
       _restart(window);
       return;
@@ -128,18 +128,20 @@ class RebuildCounter {
     _beginRun(name, window);
   }
 
-  /// Widget tests run on fake time: a 600ms/3s quiet window outlives the
-  /// test that triggered it and fails flutter_test's pending-timer check.
-  /// Under `FLUTTER_TEST` every scenario window is 50ms — long enough for
-  /// the run to collect the pumps that follow the interaction, short
-  /// enough to be over before the next one. The launch window is not
-  /// capped (only `startLaunch` uses it, and its test pumps the seconds).
-  static Duration _testQuiet(Duration quiet) {
+  // Widget tests run on fake time, and flutter_test fails any test that
+  // ends with a timer pending. Under `FLUTTER_TEST` the windows shrink —
+  // but not to the same size: a pulse's counts are what a test snapshots
+  // right after its pumps (rebuild_count), so its window must outlast
+  // those pumps; a flow only has to be over before the test ends, so its
+  // window fits inside one 50ms pump step.
+  static const Duration _testPulseWindow = Duration(milliseconds: 500);
+  static const Duration _testFlowWindow = Duration(milliseconds: 50);
+
+  static Duration _testQuiet(Duration quiet, {required Duration max}) {
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
       return quiet;
     }
-    const Duration testWindow = Duration(milliseconds: 50);
-    return quiet > testWindow ? testWindow : quiet;
+    return quiet > max ? max : quiet;
   }
 
   static void _beginRun(String name, Duration quiet) {

@@ -5,6 +5,7 @@
 // same frame, so the test toggles one Shell-read setting immediately before
 // the first tap; that makes the test fail on the old code instead of passing
 // merely because a widget test did not reproduce the phone's extra invalidate.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
@@ -88,10 +89,15 @@ void main() {
       CupertinoIcons.gear_alt.codePoint,
     };
     bool underTabBar(Element e) {
-      for (Element? p = e.parent; p != null; p = p.parent) {
-        if (p.widget is GlassTabBar) return true;
-      }
-      return false;
+      bool found = false;
+      e.visitAncestorElements((Element ancestor) {
+        if (ancestor.widget is GlassTabBar) {
+          found = true;
+          return false;
+        }
+        return true;
+      });
+      return found;
     }
 
     final int tabIconBuilds = countWhere(

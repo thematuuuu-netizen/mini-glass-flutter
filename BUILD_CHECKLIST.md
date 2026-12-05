@@ -563,9 +563,9 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [x] Verified the CupertinoIcons export and the nine icon constants in Flutter 3.50.1 source.
 - [x] Verified `visitAncestorElements` in Flutter 3.50.1 source.
 - [x] Diagnosis written before changing the test.
-- [ ] Test-file API fix.
-- [ ] `flutter analyze` 0 errors (requires Flutter SDK; not installed in this workspace).
-- [ ] Test file + full suite green (requires Flutter SDK; not installed in this workspace).
+- [x] Test-file API fix: added `package:flutter/cupertino.dart` and replaced `Element.parent` with `visitAncestorElements`; no app code or assertion changed.
+- [ ] `flutter analyze` 0 errors — attempted locally, but `flutter` is not installed in this workspace (`command not found`); pending CI.
+- [ ] Test file + full suite green — attempted locally, but `flutter` is not installed in this workspace (`command not found`); pending CI.
 - [ ] New manual CI run number / green result (pending the user's workflow run).
 
 ## Kit gaps and notes (liquidum 1.0.3)

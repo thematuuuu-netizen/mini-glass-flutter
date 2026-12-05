@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kReleaseMode, visibleForTesting;
 
 /// The launch's Timeline half (Fix Prompt 9, A4): at cold launch this
 /// connects to the app's OWN VM service over a local websocket — the same

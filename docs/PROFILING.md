@@ -77,6 +77,23 @@ Nothing below is assumed beyond Flutter + DevTools.
    position in DevTools 2.61). If rebuild tracking is greyed out or missing
    in profile mode, use the in-app overlay (section 4) — that is what it
    exists for.
+7. **Debug APK without `flutter run` — PC DevTools over USB
+   (measurement-fix 2c).** The debug build keeps Flutter's VM service
+   exposed; the phone's own panel is next to it, not instead of it:
+
+   ```bash
+   # the service URL prints in logcat when the debug app starts
+   adb logcat -s flutter | grep -i "VM service"
+   # e.g. Dart VM service listening on ws://127.0.0.1:PORT/XXXX/=
+   adb forward tcp:PORT tcp:PORT
+   dart devtools              # then paste ws://127.0.0.1:PORT/.../=
+   ```
+
+   UNVERIFIED in this workspace (no device): the exact logcat line on the
+   phone's Android version. What is verified: no manifest or build change
+   disables the service (Round 8/9 never touched `AndroidManifest.xml`'s
+   debug setup), and `debug` is the only build with the service — profile
+   and release do not have it.
 
 Notes:
 
@@ -228,22 +245,37 @@ the prompt alone.
 From **this user's phone**, via the in-app panel — no PC needed:
 
 1. **The saved report:** panel → **Save** (or **Copy**) after all five
-   scenarios. It contains, per labeled run: frame stats (worst UI/raster
-   ms, jank), the top rebuilders with counts, launch extras (first frame,
-   rest, top VM CPU methods) and the battery % / temperature °C / thermal
-   line.
+   scenarios. It contains, per labeled run: frame stats (avg frame/UI/
+   raster ms, jank over the display's own budget — 8.3 ms on the phone's
+   120 Hz screen), the top rebuilders with counts, the engaged widgets
+   with their average cost, a per-frame table, launch extras (window in
+   ms with its settle rule, first frame, top VM CPU methods) and the
+   battery % / temperature °C / thermal line. Every line states its
+   definition (Round 9 — the undefined "rest" is gone).
 2. **Screenshots:** the panel after each scenario (b), (c) and (d), plus
    how the app felt.
 3. **(e) heat:** warm/hot + where, battery % drop (the panel's entries
    carry it per run), anything that felt different.
+4. **DevTools parity (Round 9):** with someone's PC on the flow in
+   section 1, record one cold launch in DevTools (profile mode) and send
+   its `timeToFirstFrame` + frame averages next to the panel's cold
+   launch entry — any difference is the point (ours starts at Dart
+   `main()`, DevTools at engine start; jank budgets must both be 8.3 ms
+   at 120 Hz).
 
 PC-only extras (DevTools frame averages, Memory view, Track-widget
 rebuilds screenshots) are **not executable by this user** — if someone
 runs the PC flow (section 1), their numbers are a bonus, not a gate.
 
 Also: the optional Settings-tap top-10 (audit row #1), if easy.
+And, if an emulator is available: `patrol test --target
+patrol_test/components_test.dart` (Round 9's component tests — they were
+never run in the build sandbox, which has no emulator).
 
 ## 7. Phases — where each stands after Round 8
+
+<!-- Round 9 added a section 8 below; this section's text is Round 8's. -->
+
 
 - **Phase 2 — DONE** (commit `6cfb76f`): the animated gradient is gone;
   the background is the static photo the user picked (milky_way, order
@@ -262,3 +294,37 @@ Also: the optional Settings-tap top-10 (audit row #1), if easy.
   retargeted here, BUILD_CHECKLIST Round 8 appended.
 
 Numbers to send back are listed in section 6 above.
+
+## 8. Round 9 — the measurement-fix (what changed in the panel)
+
+- **The cold-launch entry is a real window now.** It starts on `main()`'s
+  first line and ends when the app settles — 1.0 s with no produced frame
+  after the first, hard cap 30 s (DevTools defines no fixed startup
+  window; "launch until idle" is the standard practice, and the entry
+  states exactly which rule it used). Touching the app mid-launch no
+  longer cuts the window: the launch keeps its own buffers, and the panel
+  opens by itself when the window lands.
+- **The live section** at the top of the panel shows the realtime
+  numbers once a second while the panel is open: frame/UI/raster
+  averages and the jank rate over the refresh budget (1000/Hz — 8.3 ms
+  on this phone), for every frame the app has drawn; plus the engaged
+  widget classes with their average cost (mean UI ms of exactly the
+  frames they rebuilt in).
+- **Definitions everywhere.** Frame = one engine frame; UI = build +
+  layout + paint; raster = raster thread; jank = total over budget;
+  first frame = `main()` → first rendered frame (DevTools' trace-startup
+  starts at engine init — said so in the entry); rebuilds = build() calls
+  per widget class (DevTools: Track widget rebuilds). Every frame is
+  captured exactly once (sequence, monotonic stamps, engine frameNumber
+  check, window×Hz capacity bound — a violation prints `LOG BUG`).
+- **The master toggle.** Settings → Measurements → **Record
+  measurements**, and the same switch as a row in the panel. OFF is
+  zero measurement work — no frame callback, no scenario runs, no
+  launch window, no auto-open — persisted and read at start-up before
+  anything records; the DevTools bubble stays as the way back in.
+  Copy, Save, the battery line and the glass are unchanged.
+- **Dismissal (2c):** the panel closes with its ×; the DevTools sheet
+  closes with its own control (or down-drag); the bubble is draggable
+  anywhere — and stays, because it is the entry to settings when
+  measurements are off. The debug build's VM service stays exposed for
+  a PC's `dart devtools` over `adb forward` (section 1, step 7).

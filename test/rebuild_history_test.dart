@@ -258,6 +258,40 @@ void main() {
     expect(find.textContaining('live —'), findsNothing);
   });
 
+  testWidgets('the panel toggle flips the master switch (M3)',
+      (WidgetTester tester) async {
+    RebuildCounter.panelVisible.value = true;
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(size: Size(800, 600)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: RebuildHistoryPanel(
+            child: SizedBox(width: 800, height: 600),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('measurements: ON — tap to stop recording'),
+      findsOneWidget,
+    );
+    expect(RebuildCounter.measurementOn, isTrue);
+
+    await tester.tap(find.text('measurements: ON — tap to stop recording'));
+    await tester.pump();
+    expect(RebuildCounter.measurementOn, isFalse);
+    expect(
+      find.text('measurements: OFF — tap to resume recording'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('measurements: OFF — tap to resume recording'));
+    await tester.pump();
+    expect(RebuildCounter.measurementOn, isTrue);
+  });
+
   testWidgets('the cold-launch run starts itself and lands with its numbers',
       (WidgetTester tester) async {
     // main() starts this; in tests the VM recorder stays home

@@ -334,6 +334,27 @@ class SettingsSection extends StatelessWidget {
             ],
           ),
         ),
+        // measurement-fix 3: the master switch for ALL measurement work
+        // (frames, rebuilds, the launch window, the panel's auto-open).
+        // Stored, read at start-up before any recording, default ON; OFF
+        // leaves the bubble and this switch as the way back in.
+        Block(
+          caption: 'Measurements',
+          footer: 'The QA surface: frame and rebuild recording, the cold-'
+              'launch window and the history panel with Copy/Save. Off '
+              'records nothing at all — the bubble and this switch stay, '
+              'so the way back in is always here.',
+          child: Group(
+            children: <Widget>[
+              SwitchRow(
+                label: 'Record measurements',
+                detail: 'Frames, rebuilds and the history panel',
+                value: s.measurements,
+                onChanged: (bool v) => s.measurements = v,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

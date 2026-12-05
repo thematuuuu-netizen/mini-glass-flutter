@@ -64,6 +64,86 @@ class RebuildCounter {
   /// Never in release (and the release tree-shaken path changes nothing).
   static bool get enabled => !kReleaseMode;
 
+  // ---- the master toggle (measurement-fix 3) ---------------------------
+
+  /// The persisted master switch (AppSettings.measurements): while false
+  /// there is ZERO measurement work — no frame callback, no scenario
+  /// hooks, no launch window, no auto-open. Set only through
+  /// [setMeasurementOn]; `AppSettings._set` calls it on every change, so
+  /// the stored setting and the recording can never disagree.
+  static bool _measurementOn = true;
+
+  /// The switch's current position (the panel's toggle and tests read it).
+  static bool get measurementOn => _measurementOn;
+
+  /// Whether the engine frame callback is currently attached — [OFF]
+  /// removes it, [ON] puts it back (the scope may already be mounted).
+  static bool _timingsRegistered = false;
+
+  /// Flips the master switch. OFF cancels every live window WITHOUT
+  /// landing it — a window that never completed has no defined end, and
+  /// the spec for OFF is zero recording — and keeps every entry already
+  /// in the history (append-only; the panel still shows them). ON
+  /// re-arms the frame capture from here; the launch window does not
+  /// come back (a launch happens once per process).
+  static void setMeasurementOn(bool on) {
+    if (!enabled || on == _measurementOn) {
+      return;
+    }
+    _measurementOn = on;
+    if (on) {
+      _captureWatch ??= (Stopwatch()..start());
+      _registerTimings();
+      debugPrint('[history] measurements ON');
+    } else {
+      _unregisterTimings();
+      _timer?.cancel();
+      _timer = null;
+      _scenario = '';
+      _counts.clear();
+      _runSamples.clear();
+      _pendingBattery = null;
+      _launchIdleTimer?.cancel();
+      _launchIdleTimer = null;
+      _launchCapTimer?.cancel();
+      _launchCapTimer = null;
+      _launchTickScheduled = false;
+      _launchLive = false;
+      _launchCounts.clear();
+      _launchSamples.clear();
+      _launchBattery = null;
+      _pendingTypes.clear();
+      _frameTypes.clear();
+      _frameLog.clear();
+      _frameSeq = 0;
+      _allCounts.clear();
+      debugPrint('[history] measurements OFF — no recording, no callbacks');
+    }
+  }
+
+  /// Attaches the engine frame callback once (idempotent).
+  static void _registerTimings() {
+    if (!enabled || !_measurementOn || _timingsRegistered) {
+      return;
+    }
+    try {
+      SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
+      _timingsRegistered = true;
+    } catch (_) {
+      // No binding yet — a pure unit test flipping the toggle. The
+      // scope's initState attaches the callback when the tree mounts.
+    }
+  }
+
+  /// Detaches it (idempotent) — OFF's "no callbacks" made concrete.
+  static void _unregisterTimings() {
+    if (!_timingsRegistered) {
+      return;
+    }
+    SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
+    _timingsRegistered = false;
+  }
+
   // ---- the two measurement windows, stated in every report -------------
 
   /// The entry window's settle rule: the app is settled after this long
@@ -170,7 +250,7 @@ class RebuildCounter {
   /// to start; the entry lands when the app settles (or at the cap), and
   /// the panel opens with it.
   static void startLaunch() {
-    if (!enabled || _launchLive) {
+    if (!enabled || !_measurementOn || _launchLive) {
       return;
     }
     armLaunchClock();
@@ -276,9 +356,9 @@ class RebuildCounter {
       '(window ${windowMs.round()} ms, ${samples.length} frames)',
     );
     // The entry lands and the user must not go looking for it (4): the
-    // panel opens by itself. In widget tests it would cover the content
-    // later tests tap, so only a real run raises it.
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+    // panel opens by itself — only while the master switch is ON, and
+    // never in widget tests (it would cover the content later tests tap).
+    if (_measurementOn && !Platform.environment.containsKey('FLUTTER_TEST')) {
       panelVisible.value = true;
     }
 
@@ -310,7 +390,7 @@ class RebuildCounter {
 
   /// One `build()` of [type] (the widget class, not its State).
   static void record(Type type) {
-    if (!enabled) {
+    if (!enabled || !_measurementOn) {
       return;
     }
     _counts.update(type, (int n) => n + 1, ifAbsent: () => 1);
@@ -327,7 +407,7 @@ class RebuildCounter {
     String name, {
     Duration quiet = const Duration(milliseconds: 600),
   }) {
-    if (!enabled) {
+    if (!enabled || !_measurementOn) {
       return;
     }
     _beginRun(name, quiet);
@@ -341,7 +421,7 @@ class RebuildCounter {
     String name, {
     Duration quiet = const Duration(seconds: 3),
   }) {
-    if (!enabled) {
+    if (!enabled || !_measurementOn) {
       return;
     }
     if (_scenario == name && _timer != null && _timer!.isActive) {
@@ -434,8 +514,9 @@ class RebuildCounter {
     debugPrint('[history] appended: $label -> ${_history.length} entries');
     // The panel is a phone QA surface; in widget tests it would cover the
     // very content later tests tap and drag. Tests that exercise the panel
-    // pump it directly; this only raises it on a real run's finish.
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+    // pump it directly; this only raises it on a real run's finish — and
+    // never while the master switch is OFF.
+    if (_measurementOn && !Platform.environment.containsKey('FLUTTER_TEST')) {
       panelVisible.value = true;
     }
 
@@ -466,6 +547,12 @@ class RebuildCounter {
     _launchCapTimer = null;
     _launchTickScheduled = false;
     _launchLive = false;
+    _measurementOn = true;
+    // Detach before forgetting the flag: a reset between tests can run
+    // while the previous test's scope is still mounted — the callback
+    // must not survive it (double registration would capture every
+    // frame twice).
+    _unregisterTimings();
     _counts.clear();
     _allCounts.clear();
     _runSamples.clear();
@@ -520,6 +607,10 @@ class RebuildCounter {
   /// average cost. Recomputed on every call — the panel ticks it once a
   /// second while open.
   static String realtimeText() {
+    if (!_measurementOn) {
+      return 'live — measurements OFF; history below still shows what '
+          'was recorded';
+    }
     if (_frameLog.isEmpty) {
       return 'live — no frame captured yet';
     }
@@ -529,8 +620,14 @@ class RebuildCounter {
       _allCounts,
       _frameTypes,
     );
+    // The window the numbers cover, on the capture clock (armed at
+    // main()'s first line): first to last captured frame — an OFF stretch
+    // in between shows up as a gap between these two numbers.
+    final double fromS = _frameLog.first.captureMs / 1000.0;
+    final double toS = _frameLog.last.captureMs / 1000.0;
     final StringBuffer out = StringBuffer(
-      'live — since main() (t=${(_captureMs / 1000).toStringAsFixed(1)} s):\n',
+      'live — window t=${fromS.toStringAsFixed(1)} s → '
+      't=${toS.toStringAsFixed(1)} s (capture clock, since main()):\n',
     );
     out.write(
       '  frames ${stats.count}'
@@ -638,7 +735,7 @@ class RebuildCounter {
   /// monotonicity, and the samples fan out to the live log, the live
   /// scenario run and the launch window.
   static void _onFrameTimings(List<FrameTiming> timings) {
-    if (!enabled || timings.isEmpty) {
+    if (!enabled || !_measurementOn || timings.isEmpty) {
       return;
     }
     final FrameSample? lastLogged =
@@ -1094,17 +1191,15 @@ class _RebuildScopeState extends State<_RebuildScope> {
       // The capture clock for tests and paths that never armed it in
       // main(); on device `armLaunchClock()` got there first.
       RebuildCounter._captureWatch ??= (Stopwatch()..start());
-      SchedulerBinding.instance
-          .addTimingsCallback(RebuildCounter._onFrameTimings);
+      // The frame callback attaches only while the master switch is ON —
+      // stored OFF at start-up means it never attaches at all.
+      RebuildCounter._registerTimings();
     }
   }
 
   @override
   void dispose() {
-    if (RebuildCounter.enabled) {
-      SchedulerBinding.instance
-          .removeTimingsCallback(RebuildCounter._onFrameTimings);
-    }
+    RebuildCounter._unregisterTimings();
     RebuildCounter.reset();
     super.dispose();
   }

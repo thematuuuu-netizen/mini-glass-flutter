@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'device_probe.dart';
 import 'rebuild_counter.dart';
+import '../settings/app_settings.dart';
 
 /// The measurement history as a plain-text panel over the app's top-left
 /// (Fix Prompt 9, A6): one section per run, headed by its label and time;
@@ -166,6 +167,7 @@ class _PanelBody extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(status!, style: _text),
                 ),
+              const _MeasurementToggle(),
               const _LiveSection(),
               Flexible(
                 child: SingleChildScrollView(
@@ -183,9 +185,72 @@ class _PanelBody extends StatelessWidget {
   }
 }
 
+/// The master switch, in the panel (measurement-fix 3): the numbers live
+/// here, so the switch that stops or resumes recording them lives beside
+/// them. It follows `AppSettings.measurements` when an `AppScope` is
+/// above (the app — the persisted setting flips with it) and drives
+/// `RebuildCounter` directly when the panel is pumped bare (tests).
+class _MeasurementToggle extends StatefulWidget {
+  const _MeasurementToggle();
+
+  @override
+  State<_MeasurementToggle> createState() => _MeasurementToggleState();
+}
+
+class _MeasurementToggleState extends State<_MeasurementToggle> {
+  /// The scope without subscribing — subscriptions belong to build.
+  AppScope? _scope() {
+    final Element? element =
+        context.getElementForInheritedWidgetOfExactType<AppScope>();
+    return element?.widget as AppScope?;
+  }
+
+  void _flip() {
+    final bool next = !RebuildCounter.measurementOn;
+    final AppSettings? settings = _scope()?.notifier;
+    if (settings != null) {
+      // AppSettings._set hands the value straight to RebuildCounter —
+      // one path, no drift — and persists it for the next launch.
+      settings.measurements = next;
+    } else {
+      RebuildCounter.setMeasurementOn(next);
+    }
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool on =
+        _scope()?.notifier?.measurements ?? RebuildCounter.measurementOn;
+    return Semantics(
+      button: true,
+      label: on ? 'Stop measurements' : 'Resume measurements',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _flip,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            on
+                ? 'measurements: ON — tap to stop recording'
+                : 'measurements: OFF — tap to resume recording',
+            style: const TextStyle(
+              color: Color(0xFF8ECBFF),
+              fontSize: 9,
+              height: 1.35,
+              fontFamily: 'monospace',
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The live measurement (measurement-fix 2): every second while the panel
 /// is open it re-reads `RebuildCounter.realtimeText()` — the averages and
-/// jank rate DevTools' frame chart shows, over the window since `main()`.
+/// jank rate DevTools' frame chart shows, over the window it covers.
 /// In widget tests there is no clock to tick on (a pending Timer fails
 /// the test), so the text is rendered once — the same honest snapshot.
 class _LiveSection extends StatefulWidget {

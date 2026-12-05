@@ -2,6 +2,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
+import '../debug/rebuild_counter.dart';
+
 /// The segmented control's selection at rest (`GlassSegmentedControl.tint`,
 /// UIKit's `selectedSegmentTintColor`).
 enum SegmentSelection {
@@ -263,6 +265,20 @@ class AppSettings extends ChangeNotifier {
 
   static const int _allOptics = 511;
 
+  // --- Measurements (the master toggle, measurement-fix 3) ---------------
+
+  bool _measurements = true;
+
+  /// The master switch for ALL measurement work: frame capture, scenario
+  /// runs, the launch window, auto-opening the history panel. Default ON;
+  /// persisted, and read at start-up BEFORE any recording begins (the
+  /// `apply` inside `SettingsStore.read` is where a stored `false` lands —
+  /// [_set] hands every change to `RebuildCounter`, so the counter can
+  /// never drift from this field). While false the DevTools bubble and
+  /// this switch stay — the way back in.
+  bool get measurements => _measurements;
+  set measurements(bool v) => _set(() => _measurements = v);
+
   /// Every setting back to the kit's defaults.
   void reset() => _set(() {
     _appearance = null;
@@ -298,6 +314,7 @@ class AppSettings extends ChangeNotifier {
     _barPadding = null;
     _boldLabels = false;
     _optics = _allOptics;
+    _measurements = true;
   });
 
   // --- Persistence -----------------------------------------------------------
@@ -342,6 +359,7 @@ class AppSettings extends ChangeNotifier {
     'barPadding': _barPadding,
     'boldLabels': _boldLabels,
     'optics': _optics,
+    'measurements': _measurements,
   };
 
   /// Takes the settings in [map] (from [toMap]); anything missing or
@@ -436,11 +454,17 @@ class AppSettings extends ChangeNotifier {
       _barPadding = number('barPadding', _barPadding);
       _boldLabels = pick('boldLabels', _boldLabels);
       _optics = pick('optics', _optics) & _allOptics;
+      // Missing from an older save keeps the default: ON.
+      _measurements = pick('measurements', _measurements);
     });
   }
 
   void _set(VoidCallback change) {
     change();
+    // The counter's master switch follows every change through here —
+    // setters, apply (the start-up read) and reset alike — so the stored
+    // setting and the recording can never disagree.
+    RebuildCounter.setMeasurementOn(_measurements);
     notifyListeners();
   }
 }

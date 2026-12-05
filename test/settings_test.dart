@@ -3,9 +3,13 @@ import 'dart:ui' show Brightness;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
+import 'package:mini_glass/debug/rebuild_counter.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 
 void main() {
+  setUp(RebuildCounter.reset);
+  tearDown(RebuildCounter.reset);
+
   test('settings survive a save and a load (shared_preferences JSON)', () {
     // Round 8, Phase B dropped palette/gradient/speed with the animated
     // gradient; everything else still round-trips.
@@ -33,6 +37,29 @@ void main() {
     expect(s.glassTintIndex, 0);
     expect(s.glassStyle, GlassStyle.regular);
     expect(s.rtl, isFalse);
+    // An older save with no 'measurements' key keeps the default: ON.
+    expect(s.measurements, isTrue);
+    expect(RebuildCounter.measurementOn, isTrue);
+  });
+
+  test('the measurements master switch persists and drives the counter',
+      () {
+    expect(AppSettings().measurements, isTrue);
+
+    final AppSettings s = AppSettings()..measurements = false;
+    // One path: the stored field and the counter's switch move together.
+    expect(RebuildCounter.measurementOn, isFalse);
+    expect(s.toMap()['measurements'], isFalse);
+
+    final Object? saved = jsonDecode(jsonEncode(s.toMap()));
+    final AppSettings b = AppSettings()
+      ..apply(saved! as Map<String, Object?>);
+    expect(b.measurements, isFalse);
+    expect(RebuildCounter.measurementOn, isFalse);
+
+    s.reset();
+    expect(s.measurements, isTrue);
+    expect(RebuildCounter.measurementOn, isTrue);
   });
 
   test('the segmented control takes the kit\'s default, as its examples', () {

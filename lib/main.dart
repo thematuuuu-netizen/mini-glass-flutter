@@ -31,19 +31,29 @@ Future<void> main() async {
   // kReleaseMode, NOT kDebugMode: kDebugMode is false in profile builds,
   // and profile is the build handed to the phone. The const guard lets the
   // AOT compiler drop all of it from release (A2).
+  //
+  // The DevTools server and its bubble are NOT measurement work: they
+  // start regardless of the master toggle — with measurements OFF the
+  // bubble stays as the static entry to settings (and the PC's
+  // `dart devtools` keeps its connection), measurement-fix 3 + 2c.
   if (!kReleaseMode) {
-    // Round 8 (Fix Prompt 9, Phase A): the measurement instrument starts
-    // with the app — the DevTools server behind the bubble, the VM
-    // timeline recording, and the cold-launch history window (auto; the
-    // entry lands when the app settles, no tap to start).
     unawaited(EmbeddedDevTools.start());
+  }
+  // The kit's shaders start loading now, in parallel with the settings.
+  final Future<void> shaders = precacheShaders();
+  // The master toggle is read BEFORE any recording starts (measurement-
+  // fix 3): `load` applies the stored map through `AppSettings._set`,
+  // which hands it to `RebuildCounter` — a stored OFF means the launch
+  // window and the frame callback never begin. The explicit call below
+  // states the contract where it is enforced.
+  final SettingsStore store = await SettingsStore.load();
+  if (!kReleaseMode) {
+    RebuildCounter.setMeasurementOn(store.settings.measurements);
+    // The cold-launch window (auto; lands when the app settles) — a
+    // no-op while the master switch is OFF.
     RebuildCounter.startLaunch();
   }
-  // The kit's shaders and the Settings section's choices, as last saved,
-  // loaded at the same time: neither waits for the other.
-  final Future<SettingsStore> loading = SettingsStore.load();
-  await precacheShaders();
-  final SettingsStore store = await loading;
+  await shaders;
   // Portrait by default, turning with the phone (Settings → Orientation).
   await OrientationSync(store.settings).apply();
   runApp(MiniGlassApp(settings: store.settings));

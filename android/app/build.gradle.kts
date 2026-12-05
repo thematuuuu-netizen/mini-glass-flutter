@@ -27,6 +27,14 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Patrol (measurement-fix, 2b): the instrumentation runner that
+        // `patrol test` drives; clearPackageData keeps every run fresh.
+        testInstrumentationRunner = "pl.leancode.patrol.PatrolJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+    }
+
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
     buildTypes {
@@ -36,6 +44,13 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+// Patrol (2b): the orchestrator its instrumentation runs under. Test
+// sources compile only for `patrol test` / connectedCheck — a normal
+// `flutter build apk` never touches them.
+dependencies {
+    androidTestUtil("androidx.test:orchestrator:1.5.1")
 }
 
 kotlin {

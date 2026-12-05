@@ -28,11 +28,115 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      # Round 8 (Fix Prompt 9, Phase A): the in-app DevTools. `bundle` copies
+      # the DevTools web build out of this SDK into assets/ and writes the
+      # generated pubspec asset block, so the in-app bubble has something to
+      # serve; the second pub get registers the new assets.
+      - name: Bundle in-app DevTools
+        run: |
+          dart run embedded_devtools:bundle
+          flutter pub get
+
+      # Each check keeps its output, and the report steps below turn it into
+      # annotations, readable on the run's page and through the API.
+      - name: Analyze
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.txt
+
+      - name: Test
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee test.txt
+
+      - name: Build debug APK (arm64-v8a)
+        run: |
+          set -o pipefail
+          flutter build apk --debug --target-platform android-arm64 2>&1 | tee build.txt
+
+      - name: Report
+        if: always()
+        run: |
+          note() { # level, title, file, lines
+            [ -s "$3" ] || return 0
+            body=$(tail -n "$4" "$3" | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')
+            echo "::$1 title=$2::$body"
+          }
+          note notice analyze analyze.txt 80
+          note notice perf perf.txt 40
+          note notice layout layout.txt 40
+          note notice scroll scroll.txt 20
+          note notice alert alert.txt 20
+          note notice tabs tabs.txt 20
+          note notice pages pages.txt 20
+          note notice startup startup.txt 20
+          cat design1.txt design2.txt design3.txt design4.txt > design.txt 2>/dev/null || true
+          note notice design design.txt 60
+          # Every failing test's message, in chunks: one annotation holds
+          # about 4 KB, and the API returns them all — the previous single
+          # 60-line note hid all but the last failures.
+          [ "${{ job.status }}" = success ] || {
+            grep -A12 -E "❌|Expected:|Actual:|Which:|The following|overflowed|Error:" test.txt > testfail.txt || true
+            for i in 0 1 2 3 4 5; do
+              sed -n "$((i*70+1)),$(((i+1)*70))p" testfail.txt > "testfail$i.txt"
+              note error "failed $((i+1))" "testfail$i.txt" 70
+            done
+            # One line per failing test, so no failure can hide past the
+            # chunk budget: flutter marks each with [E].
+            grep -E "\[E\]" test.txt > testfailed.txt || true
+            note error "failed tests" testfailed.txt 60
+          }
+          [ "${{ job.status }}" = success ] || note error test test.txt 80
+          [ "${{ job.status }}" = success ] || note error build build.txt 60
+          grep -A5 '^  liquidum:' pubspec.lock > liquidum.txt || true
+          note notice liquidum liquidum.txt 6
+
+      - name: Report pubspec.lock
+        if: always()
+        run: |
+          # In pieces: an annotation holds about 4 KB.
+          split -b 3800 -d pubspec.lock lock.part.
+          for f in lock.part.*; do
+            echo "::notice title=$f::$(sed -e 's/%/%25/g' "$f" | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: mini-glass-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+
+      # The speed to judge on the phone: the kit's README asks for profile or
+      # release mode ("debug builds are much slower"). Built after the debug
+      # APK is uploaded, so that one never depends on it. Signed with the
+      # debug keys (android/app/build.gradle.kts), for sideloading.
+      - name: Build release APK (arm64-v8a)
+        run: |
+          set -o pipefail
+          # Release carries none of the in-app DevTools feature (Fix Prompt 9,
+          # A2): drop the generated asset block and its ~94 MB web build —
+          # the same debug/profile-only scope as the network-security
+          # exception — then build exactly as before.
+          git checkout -- pubspec.yaml
+          rm -rf assets/devtools assets/devtools_extensions
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 2>&1 | tee release.txt
+
+      - name: Report release build
+        if: failure()
+        run: |
+          [ -s release.txt ] || exit 0
+          echo "::error title=release::$(tail -n 60 release.txt | sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\n/%0A/g')"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-glass-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload resolved pubspec.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock
+          path: pubspec.lock

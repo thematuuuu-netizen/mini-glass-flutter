@@ -1,197 +1,85 @@
-import 'dart:math' as math;
+// Mini Glass — a showcase of the liquidum kit (Apple's Liquid Glass for
+// Flutter, measured against UIKit), portrait or landscape, for Android.
+import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:embedded_devtools/embedded_devtools.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
-void main() async {
+import 'app.dart';
+import 'debug/rebuild_counter.dart';
+import 'design/tokens.dart';
+import 'settings/orientation.dart';
+import 'settings/settings_store.dart';
+
+export 'app.dart' show MiniGlassApp;
+
+Future<void> main() async {
+  // Measurement-fix 1 (2026-12-05): the entry window's clock starts on
+  // THIS line — the first line of main(), before the binding, before
+  // anything — so the recorded window begins at the earliest
+  // Dart-visible moment of the launch. No-op in release (kReleaseMode
+  // is const, so the AOT compiler drops the call with everything else).
+  RebuildCounter.armLaunchClock();
   WidgetsFlutterBinding.ensureInitialized();
-  await LiquidGlassWidgets.initialize();
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
-  runApp(const MiniGlassApp());
+  // A widget that fails to build shows a quiet line in a release build,
+  // not a red or grey box (skill 21, friendly-error-view). Debug builds
+  // and tests keep Flutter's own error widget, so a failure stays loud.
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) => const _ErrorView();
+  }
+  // kReleaseMode, NOT kDebugMode: kDebugMode is false in profile builds,
+  // and profile is the build handed to the phone. The const guard lets the
+  // AOT compiler drop all of it from release (A2).
+  //
+  // The DevTools server and its bubble are NOT measurement work: they
+  // start regardless of the master toggle — with measurements OFF the
+  // bubble stays as the static entry to settings (and the PC's
+  // `dart devtools` keeps its connection), measurement-fix 3 + 2c.
+  if (!kReleaseMode) {
+    unawaited(EmbeddedDevTools.start());
+  }
+  // The kit's shaders start loading now, in parallel with the settings.
+  final Future<void> shaders = precacheShaders();
+  // The master toggle is read BEFORE any recording starts (measurement-
+  // fix 3): `load` applies the stored map through `AppSettings._set`,
+  // which hands it to `RebuildCounter` — a stored OFF means the launch
+  // window and the frame callback never begin. The explicit call below
+  // states the contract where it is enforced.
+  final SettingsStore store = await SettingsStore.load();
+  if (!kReleaseMode) {
+    RebuildCounter.setMeasurementOn(store.settings.measurements);
+    // The cold-launch window (auto; lands when the app settles) — a
+    // no-op while the master switch is OFF.
+    RebuildCounter.startLaunch();
+  }
+  await shaders;
+  // Portrait by default, turning with the phone (Settings → Orientation).
+  await OrientationSync(store.settings).apply();
+  runApp(MiniGlassApp(settings: store.settings));
 }
 
-class MiniGlassApp extends StatelessWidget {
-  const MiniGlassApp({super.key});
+/// What a widget that failed to build shows in a release build.
+class _ErrorView extends StatelessWidget {
+  const _ErrorView();
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlassWidgets.wrap(
-      child: const CupertinoApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Mini Glass',
-        home: MiniGlassHome(),
-      ),
-    );
-  }
-}
-
-class MiniGlassHome extends StatefulWidget {
-  const MiniGlassHome({super.key});
-
-  @override
-  State<MiniGlassHome> createState() => _MiniGlassHomeState();
-}
-
-class _MiniGlassHomeState extends State<MiniGlassHome>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  int _selected = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 24),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final width = math.min(640.0, MediaQuery.sizeOf(context).width - 48);
-    return GlassScaffold(
-      background: _AnimatedOrangeBackground(controller: _ctrl),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 20),
-            child: SizedBox(
-              width: width,
-              child: GlassSegmentedControl(
-                segments: const [
-                  GlassSegment(label: 'SONGS'),
-                  GlassSegment(label: 'PROJECT'),
-                  GlassSegment(label: 'SETTINGS'),
-                  GlassSegment(label: 'UPDATES'),
-                ],
-                selectedIndex: _selected,
-                onSegmentSelected: (i) => setState(() => _selected = i),
-                selectedTextStyle: const TextStyle(
-                  color: Color(0xFFFFFFFF),
-                  fontWeight: FontWeight.w800,
-                ),
-                unselectedTextStyle: const TextStyle(
-                  color: Color(0xB3FFFFFF),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+    const AppTokens t = AppTokens.standard;
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(t.space16),
+        child: Text(
+          'This part could not be shown.',
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontSize: t.caption,
+            fontWeight: t.regular,
+            color: t.colors.gray,
           ),
         ),
       ),
     );
   }
-}
-
-/// Full-screen warm-orange gradient with large soft blobs drifting slowly
-/// in overlapping sine/cosine paths, so the refraction through the glass
-/// above them is plainly visible.
-class _AnimatedOrangeBackground extends StatelessWidget {
-  const _AnimatedOrangeBackground({required this.controller});
-
-  final AnimationController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, child) {
-        final t = controller.value; // 0..1 over one 24 s loop
-        final size = MediaQuery.sizeOf(context);
-        return Stack(
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFFBF360C),
-                    Color(0xFFF4511E),
-                    Color(0xFFFB8C00),
-                    Color(0xFFFFA000),
-                    Color(0xFFFF7043),
-                  ],
-                ),
-              ),
-            ),
-            ..._blobs(size, t),
-          ],
-        );
-      },
-    );
-  }
-
-  List<Widget> _blobs(Size size, double t) {
-    const twoPi = math.pi * 2;
-    const specs = [
-      // baseX, baseY (fractions of screen), diameter, color,
-      // drift amplitude X/Y (px), frequency, phase
-      _BlobSpec(0.15, 0.10, 280, 0xFFFFB347, 70, 45, 1.0, 0.0),
-      _BlobSpec(0.50, 0.06, 320, 0xFFFF7043, 90, 55, 0.8, 2.0),
-      _BlobSpec(0.84, 0.12, 260, 0xFFFFCA28, 65, 40, 1.2, 4.0),
-      _BlobSpec(0.35, 0.68, 300, 0xFFFF8A65, 95, 60, 0.9, 1.0),
-    ];
-    return specs.map((s) {
-      final dx = s.ampX * math.sin(twoPi * t * s.freq + s.phase);
-      final dy = s.ampY * math.cos(twoPi * t * s.freq * 0.9 + s.phase);
-      final cx = s.bx * size.width;
-      final cy = s.by * size.height;
-      return Positioned(
-        left: cx - s.size / 2,
-        top: cy - s.size / 2,
-        width: s.size,
-        height: s.size,
-        child: Transform.translate(
-          offset: Offset(dx, dy),
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  Color(s.color).withValues(alpha: 0.95),
-                  Color(s.color).withValues(alpha: 0.55),
-                  Color(s.color).withValues(alpha: 0.0),
-                ],
-                stops: const [0.0, 0.45, 1.0],
-              ),
-            ),
-          ),
-        ),
-      );
-    }).toList();
-  }
-}
-
-class _BlobSpec {
-  const _BlobSpec(
-    this.bx,
-    this.by,
-    this.size,
-    this.color,
-    this.ampX,
-    this.ampY,
-    this.freq,
-    this.phase,
-  );
-
-  final double bx;
-  final double by;
-  final double size;
-  final int color;
-  final double ampX;
-  final double ampY;
-  final double freq;
-  final double phase;
 }

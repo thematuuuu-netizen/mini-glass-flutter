@@ -596,7 +596,15 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [x] Read the full failing test and all exercised code; named every TickerMode source with file + line.
 - [x] Audited every other assertion in the test file in the same pass; only the TickerMode finder is wrong.
 - [x] Diagnosis written before changing test code.
-- [x] Phase 1 save step: commit and push this diagnosis before the fix phase.
+- [x] Phase 1 save step: diagnosis committed and pushed as `34d6f03` before the fix phase.
+- [x] Phase 2 fix: scoped the `TickerMode` finder with `find.byElementPredicate` to `TickerMode` elements whose immediate element parent is `Offstage`; this counts the scaffold's 10 page wrappers and excludes Flutter's 18 OverlayEntry tickers. No app code or other assertion changed.
+- [x] Re-read the final full test, `shell.dart`, `two_row_tab_scaffold.dart` and `dormant.dart`; checked every finder, expectation and import. `git diff --check` is clean.
+- [x] Confirmed by re-read that the test still fails on the old code: old Shell rebuilds recreate the normal tab Icons, and old scaffold rebuilds rebuild all nine Navigators. The new TickerMode finder does not weaken those guards.
+- [ ] `flutter analyze` 0 errors — attempted locally, but `flutter` is not installed (`command not found`); pending CI. Run #102 Analyze passed before this test-only finder change.
+- [ ] Failing test file passes — attempted locally, but `flutter` is not installed (`command not found`); pending CI.
+- [ ] Full suite (55 tests) green — attempted locally, but `flutter` is not installed (`command not found`); pending CI.
+- [ ] `dart format` check — attempted locally, but `dart` is not installed (`command not found`); formatting was re-read manually.
+- [x] Phase 2 save step: commit and push the test-only fix before the verification phase.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 

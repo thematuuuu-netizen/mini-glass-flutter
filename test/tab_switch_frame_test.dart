@@ -140,11 +140,26 @@ void main() {
 
     // The instance counts remain the correct ten wrappers / nine built
     // Navigators; the fix lowers build cost, not the number of tabs.
+    // Each built Navigator also contributes two Flutter OverlayEntry
+    // TickerModes, so count only the scaffold's direct Offstage children.
+    bool isPageTickerMode(Element element) {
+      if (element.widget is! TickerMode) return false;
+      bool directOffstageChild = false;
+      element.visitAncestorElements((Element ancestor) {
+        directOffstageChild = ancestor.widget is Offstage;
+        return false;
+      });
+      return directOffstageChild;
+    }
+
     final Finder scaffold = find.byType(TwoRowTabScaffold);
     expect(
       find.descendant(
         of: scaffold,
-        matching: find.byType(TickerMode, skipOffstage: false),
+        matching: find.byElementPredicate(
+          isPageTickerMode,
+          skipOffstage: false,
+        ),
         skipOffstage: false,
       ),
       findsNWidgets(10),

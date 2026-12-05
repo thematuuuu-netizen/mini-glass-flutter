@@ -116,6 +116,7 @@ class RebuildCounter {
       _frameTypes.clear();
       _frameLog.clear();
       _frameSeq = 0;
+      _droppedLiveFrames = 0;
       _allCounts.clear();
       debugPrint('[history] measurements OFF — no recording, no callbacks');
     }
@@ -188,8 +189,65 @@ class RebuildCounter {
 
   /// Every frame the app has drawn since the capture clock started — the
   /// realtime measurement's data and the source both entries slice from.
+  /// The live window is bounded, like [_frameTypes]: a long session must
+  /// not retain forever (and recompute engagement over) every frame.
   static final List<FrameSample> _frameLog = <FrameSample>[];
+  static const int _maxFrames = 20000;
   static int _frameSeq = 0;
+
+  /// How many old live samples the bounded log has dropped. Debug-only;
+  /// landed scenario/launch entries keep their own complete sample lists.
+  static int _droppedLiveFrames = 0;
+
+  /// Read-only count of live samples discarded by the bounded window.
+  static int get droppedLiveFrames => _droppedLiveFrames;
+
+  /// Test seam: feed one engine sample through the same append/trim path
+  /// as [_onFrameTimings]. Returns the sample that was appended. Never
+  /// changes a widget or records a frame that did not exist.
+  @visibleForTesting
+  static FrameSample debugAppendFrameSample({
+    required double uiMs,
+    required double rasterMs,
+    required double totalMs,
+    required int buildStartUs,
+  }) {
+    final FrameSample sample = FrameSample(
+      seq: ++_frameSeq,
+      captureMs: _captureMs,
+      uiMs: uiMs,
+      rasterMs: rasterMs,
+      totalMs: totalMs,
+      buildStartUs: buildStartUs,
+    );
+    _frameLog.add(sample);
+    _trimFrameLog();
+    return sample;
+  }
+
+  /// A copy of the live frames, for tests and diagnostics. The panel uses
+  /// [realtimeText], which reads the bounded log without copying it.
+  static List<FrameSample> get liveFrames =>
+      List<FrameSample>.unmodifiable(_frameLog);
+
+  /// Drops samples beyond the newest [_maxFrames]. The live text reports
+  /// the running total; the console says so once, not on every later frame.
+  /// This is a live-window bound, not a correction to engine timings.
+  static void _trimFrameLog() {
+    if (_frameLog.length <= _maxFrames) {
+      return;
+    }
+    final int excess = _frameLog.length - _maxFrames;
+    final bool firstDrop = _droppedLiveFrames == 0;
+    _frameLog.removeRange(0, excess);
+    _droppedLiveFrames += excess;
+    if (firstDrop) {
+      debugPrint(
+        '[history] live log bounded to the newest $_maxFrames frames; '
+        'older samples will be dropped from the live window only',
+      );
+    }
+  }
 
   /// Monotonic capture clock: armed at `main()`'s first line (the entry
   /// window's start), at [startLaunch], or when the app tree attaches the
@@ -565,6 +623,7 @@ class RebuildCounter {
     _frameTypes.clear();
     _frameLog.clear();
     _frameSeq = 0;
+    _droppedLiveFrames = 0;
     _captureWatch?.stop();
     _captureWatch = null;
     _launchWatch?.stop();
@@ -602,8 +661,8 @@ class RebuildCounter {
   }
 
   /// The realtime measurement as plain text (the panel's live section):
-  /// DevTools' frame-chart averages and jank rate over every frame since
-  /// `main()`, plus the widget classes engaged in that window with their
+  /// DevTools' frame-chart averages and jank rate over the retained live
+  /// window, plus the widget classes engaged in that window with their
   /// average cost. Recomputed on every call — the panel ticks it once a
   /// second while open.
   static String realtimeText() {
@@ -641,6 +700,12 @@ class RebuildCounter {
       ' over the ${stats.budgetMs.toStringAsFixed(1)} ms budget'
       ' (${stats.hz.toStringAsFixed(1)} Hz display)\n',
     );
+    if (_droppedLiveFrames > 0) {
+      out.writeln(
+        '  live log bounded to the newest $_maxFrames frames; '
+        '$_droppedLiveFrames older samples dropped',
+      );
+    }
     if (engaged.isNotEmpty) {
       out.write(
         '  engaged — top rebuilders (cost = avg UI ms of the frames each '
@@ -732,8 +797,9 @@ class RebuildCounter {
   /// The engine's frame timings — the ONE place frames enter the log.
   /// Every frame is captured exactly once (a single registered callback;
   /// seq increments in delivery order), timestamps are checked for
-  /// monotonicity, and the samples fan out to the live log, the live
-  /// scenario run and the launch window.
+  /// monotonicity, frame numbers are checked within each delivered batch,
+  /// and the samples fan out to the live log, the live scenario run and
+  /// the launch window.
   static void _onFrameTimings(List<FrameTiming> timings) {
     if (!enabled || !_measurementOn || timings.isEmpty) {
       return;
@@ -751,7 +817,9 @@ class RebuildCounter {
       if (prevBuildUs != null && buildUs < prevBuildUs) {
         debugPrint('[history] LOG BUG: frame timestamps went backwards');
       }
-      // The engine numbers every frame: a repeat would be a double count.
+      // Within this delivered batch the engine's frame numbers should
+      // increase; a repeat or reversal would double-count or reorder it.
+      // Cross-batch delivery is not reconstructed here.
       final int frameNumber = timing.frameNumber;
       if (prevFrameNumber != null &&
           frameNumber >= 0 &&
@@ -781,6 +849,9 @@ class RebuildCounter {
       }
       lastSeq = seq;
     }
+    // Trim once per delivered batch rather than shifting the bounded list
+    // for every sample in it. Scenario and launch buffers stay complete.
+    _trimFrameLog();
     // Engagement attribution: the classes recorded since the last batch
     // belong to this batch's latest frame (its build was the current one).
     if (lastSeq >= 0 && _pendingTypes.isNotEmpty) {
@@ -801,6 +872,10 @@ class RebuildCounter {
       _scheduleLaunchTick();
     }
   }
+
+  /// The live log's frame cap, exposed read-only for diagnostics/tests.
+  /// Kept small enough for bounded long-session memory and live recompute.
+  static int get liveFrameCapacity => _maxFrames;
 }
 
 /// One engine frame, captured exactly once: sequence, monotonic capture
@@ -834,8 +909,8 @@ class FrameSample {
   final double totalMs;
 
   /// The engine's build-start stamp in microseconds — same epoch across
-  /// frames, monotonic; the log-order check compares these (and the
-  /// engine's frameNumber catches a double-counted frame).
+  /// frames, monotonic; the log-order check compares these. Frame numbers
+  /// are also checked for repeats within each delivered timing batch.
   final int buildStartUs;
 }
 

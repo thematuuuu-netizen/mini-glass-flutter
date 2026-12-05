@@ -22,6 +22,75 @@ FrameSample sample({
 }
 
 void main() {
+  setUp(RebuildCounter.reset);
+  tearDown(RebuildCounter.reset);
+
+  test('the live frame log keeps only the newest bounded window', () {
+    final int capacity = RebuildCounter.liveFrameCapacity;
+    expect(capacity, greaterThan(0));
+    for (var i = 0; i < capacity + 3; i++) {
+      RebuildCounter.debugAppendFrameSample(
+        uiMs: 4,
+        rasterMs: 3,
+        totalMs: 7,
+        buildStartUs: (i + 1) * 16667,
+      );
+    }
+    expect(RebuildCounter.liveFrames, hasLength(capacity));
+    expect(RebuildCounter.droppedLiveFrames, 3);
+    expect(RebuildCounter.liveFrames.first.seq, 4);
+    expect(RebuildCounter.liveFrames.last.seq, capacity + 3);
+    final FrameStats stats = FrameStats.compute(
+      RebuildCounter.liveFrames,
+      hz: 120,
+    );
+    expect(stats.count, capacity);
+    expect(stats.avgUiMs, closeTo(4, 0.0001));
+    expect(stats.avgRasterMs, closeTo(3, 0.0001));
+    expect(
+      RebuildCounter.realtimeText(),
+      contains('3 older samples dropped'),
+    );
+  });
+
+  test('the live frame log exposes an immutable snapshot', () {
+    RebuildCounter.debugAppendFrameSample(
+      uiMs: 5,
+      rasterMs: 2,
+      totalMs: 7,
+      buildStartUs: 16667,
+    );
+    final List<FrameSample> frames = RebuildCounter.liveFrames;
+    expect(
+      () => frames.add(sample()),
+      throwsUnsupportedError,
+      reason: 'a caller must not rewrite the captured window',
+    );
+    RebuildCounter.debugAppendFrameSample(
+      uiMs: 6,
+      rasterMs: 3,
+      totalMs: 9,
+      buildStartUs: 33334,
+    );
+    expect(frames, hasLength(1), reason: 'the snapshot must not be a view');
+  });
+
+  test('reset clears the bounded-window drop accounting', () {
+    final int capacity = RebuildCounter.liveFrameCapacity;
+    for (var i = 0; i < capacity + 1; i++) {
+      RebuildCounter.debugAppendFrameSample(
+        uiMs: 1,
+        rasterMs: 1,
+        totalMs: 2,
+        buildStartUs: (i + 1) * 16667,
+      );
+    }
+    expect(RebuildCounter.droppedLiveFrames, 1);
+    RebuildCounter.reset();
+    expect(RebuildCounter.liveFrames, isEmpty);
+    expect(RebuildCounter.droppedLiveFrames, 0);
+  });
+
   test('frame statistics are the DevTools quantities over a window', () {
     final FrameStats stats = FrameStats.compute(
       <FrameSample>[

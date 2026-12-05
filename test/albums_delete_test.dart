@@ -66,11 +66,17 @@ void main() {
     // toolbar's Add.
     await tester.pumpAndSettle();
 
-    // Add appends: the next new album is the last one.
+    // Add appends: the new album is the list's last row, and the list
+    // builds its rows lazily — scroll it into view before looking.
     await tester.tap(find.bySemanticsLabel('Add'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    // 40 albums, two deleted, one added: Album 40 stays, Album 41 exists.
-    expect(find.text('Album 41'), findsOneWidget, reason: 'Add appends');
+    final Finder added = find.text('Album 41');
+    await tester.scrollUntilVisible(
+      added,
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(added, findsOneWidget, reason: 'Add appends');
   });
 }

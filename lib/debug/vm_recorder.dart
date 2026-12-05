@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
 
 /// The launch's Timeline half (Fix Prompt 9, A4): at cold launch this
 /// connects to the app's OWN VM service over a local websocket — the same
@@ -16,12 +16,14 @@ import 'package:flutter/foundation.dart';
 /// Every step is best effort and failure is reported, never assumed: a
 /// service that does not answer logs one line and the entry is written
 /// without the CPU line (`vmAutoRecord` says which happened). Release has
-/// no VM service and is skipped outright; tests are skipped too (no
-/// service there, and its timers would fail the run).
+/// no VM service and is skipped outright; the real connection path is
+/// skipped in widget tests. [connectForTest] exercises the same lifecycle
+/// over a caller-supplied local WebSocket without a VM service.
 class VmRecorder {
   VmRecorder._();
 
   static WebSocket? _socket;
+  static StreamSubscription<dynamic>? _subscription;
   static int _nextId = 0;
   static final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
   static DateTime? _launchStart;
@@ -60,45 +62,157 @@ class VmRecorder {
       final WebSocket socket = await WebSocket.connect(
         ws.toString(),
       ).timeout(const Duration(seconds: 3));
-      _socket = socket;
-      socket.listen(
-        _onMessage,
-        onDone: () => _socket = null,
-        onError: (Object _) => _socket = null,
-        cancelOnError: true,
-      );
-      await _rpc('clearVMTimeline', <String, Object?>{});
-      try {
-        // The streams DevTools' own Record button keeps, so the numbers
-        // look the same whether recording started there or here.
-        await _rpc('setVMTimelineFlags', <String, Object?>{
-          'recordTimeline': true,
-          'recordedStreams': <String>[
-            'Dart',
-            'Embedder',
-            'GC',
-            'Isolate',
-            'VM',
-            'Compiler',
-            'API',
-            'Debugger',
-          ],
-        });
-      } on Exception {
-        // Some VMs accept only the flag; retry without the stream list.
-        await _rpc('setVMTimelineFlags', <String, Object?>{
-          'recordTimeline': true,
-        });
-      }
-      debugPrint('[history] VM timeline auto-recording from cold launch');
+      await _attach(socket);
+      await _startTimeline();
     } catch (error) {
-      _socket = null;
+      await _disconnect();
       debugPrint('[history] VM auto-record unavailable: $error');
     }
   }
 
-  static void _onMessage(dynamic data) {
-    if (data is! String) {
+  /// Connects an already-open socket and starts the launch timeline.
+  ///
+  /// This is the real connection lifecycle, not a mock of its replies: it
+  /// installs the stream listener, fails any calls left on an older socket,
+  /// then issues the same `clearVMTimeline` and `setVMTimelineFlags` RPCs.
+  /// Tests use it with a local WebSocket; production uses [beginLaunch].
+  @visibleForTesting
+  static Future<void> connectForTest(
+    WebSocket socket, {
+    DateTime? since,
+  }) async {
+    _launchStart = since ?? DateTime.now();
+    await _attach(socket);
+    await _startTimeline();
+  }
+
+  static Future<void> _attach(WebSocket socket) async {
+    final WebSocket? previous = _socket;
+    _socket = socket;
+    if (previous != null && !identical(previous, socket)) {
+      _failPending(
+        const DevToolsRpcException('VM service socket replaced'),
+      );
+      final StreamSubscription<dynamic>? old = _subscription;
+      _subscription = null;
+      if (old != null) {
+        try {
+          await old.cancel();
+        } on Exception {
+          // The old stream may already be gone; it is no longer owned.
+        }
+      }
+      // Do not make a reconnect wait for the old peer's close handshake.
+      // The old subscription is already cancelled; close is best effort.
+      unawaited(_closeSocket(previous));
+    }
+    final StreamSubscription<dynamic> subscription = socket.listen(
+      (dynamic data) => _onMessage(socket, data),
+      onDone: () => _onClosed(socket),
+      onError: (Object _) => _onClosed(socket),
+      cancelOnError: true,
+    );
+    _subscription = subscription;
+  }
+
+  static Future<void> _startTimeline() async {
+    await _rpc('clearVMTimeline', <String, Object?>{});
+    try {
+      // The streams DevTools' own Record button keeps, so the numbers
+      // look the same whether recording started there or here.
+      await _rpc('setVMTimelineFlags', <String, Object?>{
+        'recordTimeline': true,
+        'recordedStreams': <String>[
+          'Dart',
+          'Embedder',
+          'GC',
+          'Isolate',
+          'VM',
+          'Compiler',
+          'API',
+          'Debugger',
+        ],
+      });
+    } on Exception {
+      // Some VMs accept only the flag; retry without the stream list.
+      await _rpc('setVMTimelineFlags', <String, Object?>{
+        'recordTimeline': true,
+      });
+    }
+    debugPrint('[history] VM timeline auto-recording from cold launch');
+  }
+
+  static void _onClosed(WebSocket socket) {
+    if (!identical(_socket, socket)) {
+      return;
+    }
+    _socket = null;
+    _subscription = null;
+    _failPending(const DevToolsRpcException('VM service socket closed'));
+  }
+
+  /// Closes the owned socket and completes every outstanding RPC. Safe to
+  /// call more than once; a late reply from the old stream cannot resolve
+  /// a newer call because its id is no longer in the pending map.
+  @visibleForTesting
+  static Future<void> disconnectForTest() async {
+    await _disconnect();
+  }
+
+  /// Exposes one real RPC to the lifecycle tests. The production CPU path
+  /// uses this same method, so a failed waiter proves the production
+  /// pending-call cleanup rather than a test-only simulation.
+  @visibleForTesting
+  static Future<Object?> debugRpcForTest(
+    String method, {
+    Map<String, Object?> params = const <String, Object?>{},
+  }) => _rpc(method, params);
+
+  static Future<void> _disconnect() async {
+    final WebSocket? socket = _socket;
+    final StreamSubscription<dynamic>? subscription = _subscription;
+    _socket = null;
+    _subscription = null;
+    _failPending(const DevToolsRpcException('VM service disconnected'));
+    if (subscription != null) {
+      try {
+        await subscription.cancel();
+      } on Exception {
+        // A stream that already closed is already released.
+      }
+    }
+    if (socket != null) {
+      try {
+        await socket.close();
+      } on Exception {
+        // Already gone: disconnection is still complete.
+      }
+    }
+  }
+
+  static Future<void> _closeSocket(WebSocket socket) async {
+    try {
+      await socket.close();
+    } on Exception {
+      // Already gone: disconnection is still complete.
+    }
+  }
+
+  static void _failPending(DevToolsRpcException error) {
+    if (_pending.isEmpty) {
+      return;
+    }
+    final List<Completer<Object?>> waiting = _pending.values.toList();
+    _pending.clear();
+    for (final Completer<Object?> completer in waiting) {
+      if (!completer.isCompleted) {
+        completer.completeError(error);
+      }
+    }
+  }
+
+  static void _onMessage(WebSocket source, dynamic data) {
+    if (!identical(_socket, source) || data is! String) {
       return;
     }
     try {
@@ -139,19 +253,20 @@ class VmRecorder {
     final int id = ++_nextId;
     final Completer<Object?> completer = Completer<Object?>();
     _pending[id] = completer;
-    socket.add(
-      jsonEncode(<String, Object?>{
-        'jsonrpc': '2.0',
-        'id': id,
-        'method': method,
-        'params': params,
-      }),
-    );
     try {
+      socket.add(
+        jsonEncode(<String, Object?>{
+          'jsonrpc': '2.0',
+          'id': id,
+          'method': method,
+          'params': params,
+        }),
+      );
       return await completer.future.timeout(timeout);
-    } on TimeoutException {
+    } finally {
+      // Also removes a completed call, and removes a timed-out call so a
+      // late reply cannot leave an unobserved completer in the map.
       _pending.remove(id);
-      rethrow;
     }
   }
 

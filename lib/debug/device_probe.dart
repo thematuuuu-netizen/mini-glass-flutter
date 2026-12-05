@@ -55,19 +55,23 @@ class DeviceProbe {
 
   /// The widget-test path: a registered mock answers in microtasks and
   /// wins the race; without one the platform message would never be
-  /// answered at all, so the next DRAWN FRAME completes the reading with
-  /// null — a frame callback, not a timer, because flutter_test fails any
-  /// test that ends with a timer pending.
+  /// answered at all, so two completions race — the next DRAWN FRAME (a
+  /// frame callback, answered 'no reading') and a zero-duration Timer
+  /// (fired by the next elapse of any size). Whichever first; a test
+  /// drains both before it ends (a pending Timer fails a test).
   static Future<Object?> _readInTest() {
     final Completer<Object?> completer = Completer<Object?>();
-    SchedulerBinding.instance.addPostFrameCallback((Duration _) {
+    void answer() {
       if (!completer.isCompleted) {
         completer.complete(null);
       }
-    });
+    }
+
+    SchedulerBinding.instance.addPostFrameCallback((Duration _) => answer());
     // A frame must be scheduled for that callback to run; tests pump one
     // after every interaction, and this is the test-only path.
     SchedulerBinding.instance.ensureVisualUpdate();
+    Timer(Duration.zero, answer);
     channel.invokeMethod<Object?>('read').then(
       (Object? value) {
         if (!completer.isCompleted) {

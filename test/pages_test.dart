@@ -183,5 +183,9 @@ void main() {
     File('pages.txt').writeAsStringSync('${report.join('\n')}\n');
     // ignore: avoid_print
     print(report.join('\n'));
+
+    // The tab switch and the scrolls opened run windows; drain them (a
+    // pending Timer fails the test).
+    await tester.pump(const Duration(seconds: 4));
   });
 }

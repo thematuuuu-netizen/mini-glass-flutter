@@ -11,7 +11,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
-import 'package:mini_glass/sections/bars_section.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
@@ -29,8 +28,10 @@ void main() {
 
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
+    // The Bars tab is not mounted until we switch to it: read the
+    // controller off the tab that IS showing.
     final GlassTabController tabs = TabScope.of(
-      tester.element(find.byType(BarsSection)),
+      tester.element(find.byType(GlassSection)),
     );
     tabs.index = 4; // Bars
     await tester.pump();

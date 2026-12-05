@@ -96,6 +96,10 @@ void main() {
       FlutterError.onError = previous;
       found.addAll(errors);
       expect(errors, isEmpty, reason: errors.join('\n'));
+
+      // The drags opened a flow window (3s); drain it (a pending Timer
+      // fails the test).
+      await tester.pump(const Duration(seconds: 4));
     });
   }
 }

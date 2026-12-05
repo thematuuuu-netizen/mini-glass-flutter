@@ -249,7 +249,7 @@ class VmRecorder {
       );
     return <String>[
       for (final MapEntry<String, int> e in sorted.take(take))
-        '${e.key} (${e.value} samples)',
+        '${e.key} (${e.value} ${e.value == 1 ? 'sample' : 'samples'})',
     ];
   }
 }

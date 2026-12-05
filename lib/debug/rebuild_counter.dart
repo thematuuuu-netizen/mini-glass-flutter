@@ -107,7 +107,7 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
-    _beginRun(name, _testQuiet(quiet, max: _testPulseWindow));
+    _beginRun(name, quiet);
   }
 
   /// A continuous interaction: counts accumulate while it goes on (each call
@@ -120,28 +120,11 @@ class RebuildCounter {
     if (!enabled) {
       return;
     }
-    final Duration window = _testQuiet(quiet, max: _testFlowWindow);
     if (_scenario == name && _timer != null && _timer!.isActive) {
-      _restart(window);
+      _restart(quiet);
       return;
     }
-    _beginRun(name, window);
-  }
-
-  // Widget tests run on fake time, and flutter_test fails any test that
-  // ends with a timer pending. Under `FLUTTER_TEST` the windows shrink —
-  // but not to the same size: a pulse's counts are what a test snapshots
-  // right after its pumps (rebuild_count), so its window must outlast
-  // those pumps; a flow only has to be over before the test ends, so its
-  // window fits inside one 50ms pump step.
-  static const Duration _testPulseWindow = Duration(milliseconds: 500);
-  static const Duration _testFlowWindow = Duration(milliseconds: 50);
-
-  static Duration _testQuiet(Duration quiet, {required Duration max}) {
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
-      return quiet;
-    }
-    return quiet > max ? max : quiet;
+    _beginRun(name, quiet);
   }
 
   static void _beginRun(String name, Duration quiet) {

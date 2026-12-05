@@ -113,6 +113,9 @@ void main() {
       }
       await finger.up();
       await tester.pump(const Duration(seconds: 1));
+      // The drag opened a flow window (3s); drain it (a pending Timer
+      // fails the test).
+      await tester.pump(const Duration(seconds: 4));
       debugOnProfilePaint = null;
 
       report.add(

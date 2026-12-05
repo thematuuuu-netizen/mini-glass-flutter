@@ -75,5 +75,9 @@ void main() {
     await tester.pump();
     final GlassPage page = tester.widget<GlassPage>(find.byType(GlassPage));
     expect(page.backgroundColor, const Color(0x00FFFFFF));
+
+    // The last tab switch opened a pulse window (600ms); drain it (a
+    // pending Timer fails the test).
+    await tester.pump(const Duration(seconds: 4));
   });
 }

@@ -59,5 +59,9 @@ void main() {
 
     expect(settings.badges, isFalse);
     expect(tester.widget<GlassSwitch>(toggle).value, isFalse);
+
+    // The tab switch opened a pulse window (600ms); drain it (a pending
+    // Timer fails the test).
+    await tester.pump(const Duration(seconds: 4));
   });
 }

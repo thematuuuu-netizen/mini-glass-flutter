@@ -92,5 +92,9 @@ void main() {
           .pixels,
       400,
     );
+
+    // The jumpTo opened a flow window; drain it (a pending Timer fails
+    // the test).
+    await tester.pump(const Duration(seconds: 4));
   });
 }

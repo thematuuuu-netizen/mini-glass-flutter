@@ -203,7 +203,11 @@ class RebuildCounter {
         rest: rest,
         launchStart: launchStart,
       ),
-    );
+    ).catchError((Object error, StackTrace stack) {
+      // One failed append must never poison the chain: later entries
+      // would silently stop. Say it out loud (the CI chunks read this).
+      debugPrint('[history] append failed: $error\n$stack');
+    });
   }
 
   static Future<void> _append({
@@ -232,9 +236,20 @@ class RebuildCounter {
         jank++;
       }
     }
-    final DeviceReading? reading = await battery;
-    final List<String> cpuTop =
-        isLaunch ? await VmRecorder.launchCpuTop() : const <String>[];
+    // A missing reading must never cost the entry itself (A7): the
+    // battery line is optional, the entry is not. The timeout also keeps
+    // one stuck future from holding up every later append.
+    final DeviceReading? reading = await battery.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => null,
+    );
+    final List<String> cpuTop = isLaunch
+        ? await VmRecorder.launchCpuTop().timeout(
+            const Duration(seconds: 2),
+            onTimeout: () => const <String>[],
+          )
+        : const <String>[];
+    debugPrint('[history] append start: $label');
     _history.add(
       RebuildRun(
         label: label,
@@ -261,6 +276,7 @@ class RebuildCounter {
       ),
     );
     revision.value++;
+    debugPrint('[history] appended: $label -> ${_history.length} entries');
     // The panel is a phone QA surface; in widget tests it would cover the
     // very content later tests tap and drag. Tests that exercise the panel
     // pump it directly; this only raises it on a real run's finish.
@@ -294,6 +310,7 @@ class RebuildCounter {
   static void clearHistory() {
     _history.clear();
     revision.value++;
+    debugPrint('[history] appended: $label -> ${_history.length} entries');
   }
 
   /// A copy of the counts so far (tests read the measurement directly,

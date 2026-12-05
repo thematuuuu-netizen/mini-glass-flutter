@@ -53,7 +53,9 @@ void main() {
     // The `...` menu's Delete: the new top row is gone too.
     await tester.tap(find.bySemanticsLabel('More'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    // The menu's own spring: give it a full second to settle, or the
+    // tap lands where the item was.
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Delete'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

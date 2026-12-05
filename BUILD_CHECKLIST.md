@@ -612,6 +612,70 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [x] Phase 3 save step: commit and push this verification record.
 - [ ] New manual CI run number / green result (pending the user's workflow run).
 
+## Round 11 — raster cost fix (2026-12-05)
+
+### Phase 1 — diagnosis (written before code changes)
+
+**Measured baseline (user's POCO X6 Pro, debug, USB DevTools, Impeller, 120 Hz).** Scroll raster **39.6–53.7 ms/frame**, UI **10.3–25.2 ms**, FPS **35**. First tab-showing raster **27.7 ms**, UI **~17–20 ms**. The display budget is **8.3 ms**. Rebuilds are already once per instance; the dominant measured cost is raster/composition, not Dart rebuilds. No local Flutter/Dart SDK or physical device exists in this workspace, so the after-measurements remain pending the user's identical phone scenario.
+
+**The dominant mechanism is repeated per-surface backdrop filter/composition work.** liquidum v1.0.3 paints every standalone `Glass` / `GlassButton` / `GlassSwitch` / `GlassSlider` / segmented / date control through its own heavy-frost blur, light shader filter and glass shader filter (`glass_render.dart:619–645`, `:676–690`). Every page's `ScrollRepaintBoundary` deliberately marks the whole glass-bearing item dirty on every scroll tick (`lib/widgets/scroll_repaint.dart:48–75`; the scroll correctness test in `test/scroll_test.dart` requires this), and every repaint resubmits those filters over the changing scene. Each portrait row of the app's two `GlassTabBar`s likewise owns frost heavy/light captures and bar/lens captures (`tab_bar.dart:1246–1268`, `:2002–2059`, `:2140–2159`). The single static photo has had its own retained layer since Round 10 (`lib/shell.dart:260–264`), but a backdrop filter still samples/composites the scene behind it; that photo boundary does not remove the N filters.
+
+**What is already shared — and what is not.** `GlassBackdrop` shares the coarse **luminance** snapshot once per drawn frame (`glass_backdrop.dart:174–213`, `:245–247`) and liquidum has a `GlassShare` frost/glass capture path (`:44–108`, `glass_render.dart:623–687`). The app's ordinary glass is **inside** the scaffold's backdrop, however (`lib/widgets/two_row_tab_scaffold.dart:373–422`), so `glassShareFor` rejects it via `_holds` (`glass_backdrop.dart:82–100`): the kit draws those surfaces in their own slots, and overlapping glass cannot share. The two rows' `GlassTabBar`s use private captures. Flutter 3.50.1's generic `BackdropGroup` / `BackdropFilter.grouped` only opts in **widget** `BackdropFilter`s (`basic.dart:471–493`, `:676–704`); liquidum emits `BackdropFilterLayer`s directly, so wrapping the app in that widget would be a no-op for the kit's glass and is not a valid fix.
+
+**The source does not establish a safe look-preserving app-side removal of those kit-owned passes.** All ordinary glass filters are already clipped (frost to the shape bounds; glass to bounds + the kit's shadow reach: `glass_render.dart:638`, `:681`; tab frost to its path and bar/lens to their own bounds). There is no full-screen glass in `lib/`. The static photo is not baked into glass, and baking while scrolling text/rows/controls pass behind glass would change the image. The kit exposes no public API to supply a pre-sampled snapshot or group its private passes. Lowering sigma, deleting the shadow reach, bypassing frost, or caching moving glass would change the approved look. Therefore Phase 2 must not invent a cosmetic workaround; the only measurable structural experiment available is to reduce **how often** the kit-owned scroll glass passes run, without changing any optical value or the on-screen result. That experiment and its limits are recorded below; the phone trace decides whether it is a win.
+
+**Photo/backdrop detail.** `lib/shell.dart:251–264` puts the one full-screen `milky_way` photo in a retained repaint layer outside both tab hosts and outside `GlassBackdrop`. The page backgrounds are clear (`SectionPage`, `lib/settings/app_settings.dart`). During scroll, page rows/text and controls change behind the glass, so the glass cannot sample a frozen photo-only snapshot. Offstage pages are unmounted by `Dormant` (`lib/widgets/dormant.dart:35–45`), so hidden tabs do not keep drawing their glass.
+
+#### Per-surface audit
+
+The region is the filter's **local painted/clip region**, not the size of the screen. `Yes` means the filter must be resubmitted while the scroll offset changes; a retained photo layer does not make the glass input static.
+
+| Surface / source | Blur sigma / filter region | Sampling | Repaint while scrolling? |
+|---|---|---|---|
+| Two portrait tab bars — `two_row_tab_scaffold.dart:424–465`; kit `tab_bar.dart:2002–2059`, `:2140–2159` | Heavy frost sigma **2.9 × platter scale** (20 with Reduce Transparency); frost clipped to the platter/search/accessory path. Bar/lens clipped to bar + shadow margin and lens + shadow margin. | Private frost capture and private bar/lens capture per row; bar/lens share within a row only. Not shared with page glass or the other row. | **Yes** when the backdrop under the floating rows changes or the bar animates. |
+| Page navigation/toolbars — `GlassPage` in `lib/widgets/section_page.dart:55–68` and `bars_section.dart` | Kit's scroll-edge shader (blur **1.72** in the top effect; `scroll_edge.dart:36–41`) over the top edge strip; glass bars use the kit's size-dependent frost (2.9 at 62pt). | Kit bar/scroll-edge layers, private to the page; not grouped with content glass. | **Yes** while the page scrolls under the bar; the edge effect's strength follows scroll. |
+| Standalone `Glass` material/size/corner/press/tuned panels — `glass_section.dart:108–195`, `buttons_section.dart:217`, `controls_section.dart`, `widgets/section_page.dart` `Panel` | Regular heavy **2.9 at 62pt**, scaled by height; clear **1.88**; light 0.46 regular / 0.30 clear. Frost clipped to shape bounds; glass to shape + **41.06pt** regular shadow reach (2 clear). | Per-surface kit frost/glass captures. App glass is inside the page's `GlassBackdrop`, so the kit's sibling-sharing path rejects it. | **Yes**, because `ScrollRepaintBoundary` marks the whole item on scroll (`scroll_repaint.dart:48–75`) and the backdrop rows move. |
+| `GlassButton` (all section buttons, featured save/book, menus/sheets triggers) — `lib/widgets/art.dart`, `lib/sections/*` | The containing glass's regular/clear size-dependent frost (clear heavy 1.88) and material; clipped to button bounds + shadow reach. | Per-button kit passes. | **Yes** when its scroll item repaints or a press/menu morphs it. |
+| `GlassGroup` — `glass_section.dart:292–359` | Group optics use the smallest/largest shape; same regular frost table (2.9 at 62pt); one group shape union + shadow reach. | One group capture for its up-to-eight shapes, not one per child; still private from other groups. | **Yes** when its scroll item repaints or group presence animates. |
+| `GlassSegmentedControl` — `glass_section.dart:90`, `controls_section.dart`, `settings_section.dart` | Kit control track/thumb frost and selection; clipped to the control. Its own draw path saves a layer for the selection (`controls/segmented.dart:627`). | Private control capture, not shared with surrounding glass. | **Yes** when its scroll item repaints or selection/lift animates. |
+| `GlassSlider` / `GlassSwitch` — `controls_section.dart`, `settings_section.dart`, `sheets_section.dart` | Kit thumb/track frost, local control clip; size-dependent glass optics. | Private control captures. | **Yes** when their scroll item repaints or a drag changes the control. |
+| `GlassDatePicker` — `date_section.dart:71–110` | Local capsule/picker frost; clipped to its control. | Private kit captures. | **Yes** when its scroll item repaints or the picker animates. |
+| Demo `GlassTabBar`s inside the Tab Bar section — `tab_bar_section.dart:108–184` | Same 2.9 heavy frost and bar/lens clips as the app bars. | Private per demo bar; bar/lens share within each bar. | **Yes** when their scroll items repaint or selection/search/accessory animates. |
+| Featured photo glass — `lib/widgets/art.dart` `FeaturedPhoto` | Clear save button + regular bottom panel; each clipped to its shape + shadow reach. | Private kit captures over the photo/content, not shared with the background photo layer. | **Yes** when the card scrolls or saved state/press changes. |
+| Menus, context/edit menus, popovers, sheets, alerts — `menus_section.dart`, `sheets_section.dart`; shown on demand | Menu opening blur up to **8** (`glass_menu.dart:175–177`), context shadow blur; each overlay clipped to its own shape. | Private overlay captures; not part of the page group. | **Only when open/animating**, not for a closed page's steady scroll. |
+| Static `milky_way` background — `lib/shell.dart:263` | Full-screen image, **no glass filter of its own**. | Retained `RepaintBoundary` layer since Round 10. | **No** photo repaint merely because the scaffold repaints; the scene behind glass still changes during scroll. |
+| Plain groups / text / rows / scroll gaps — `SectionPage`, `tab_bar_section.dart` “Scroll to minimize” | No glass blur. | N/A. | Plain blocks/gaps use a normal retained boundary and move without per-scroll repaint (`scroll_repaint.dart:24–31`). |
+
+#### Phase 1 checklist
+
+- [x] Read the master instruction, Fix Prompt 11, re-read note, performance skills 02/03/26, the production guide's Blur/RepaintBoundary/saveLayer/Opacity/Clipping/Scrolling/Images sections, and the Quegenx reference before editing code.
+- [x] Audited every glass family in `lib/sections/`, `lib/widgets/`, `lib/shell.dart`, and `lib/widgets/two_row_tab_scaffold.dart`; the table above separates kit-internal sharing from per-surface raster passes.
+- [x] Verified the filters are already shape-clipped; no full-screen glass or app-authored `Opacity` / `ShaderMask` / `saveLayer` around glass was found.
+- [x] Verified liquidum v1.0.3 against the app and Flutter 3.50.1's `BackdropGroup` API; a generic group would not opt liquidum's private layers into sharing.
+- [x] Distinguished the retained static-photo layer from the changing backdrop that glass must sample during scroll.
+- [ ] Measured after-result on the user's phone (not available here).
+
+### Phase 2 — reduce raster cost
+
+- [ ] Structural scroll experiment, measured on the phone before it can be called a fix. No optical value or visual widget may change. A speculative `BackdropGroup` wrapper or a frozen glass snapshot is explicitly rejected above because it is either a no-op or changes the look.
+- [ ] `flutter analyze` and affected tests after the experiment (blocked locally: no Flutter SDK).
+- [ ] Measured scroll raster below 39.6–53.7 ms and first-show raster below 27.7 ms (pending the phone).
+
+### Phase 3 — widget regression proof
+
+- [ ] Add a real structural test that fails on the pre-fix code and proves the accepted mechanism; it must not pretend to measure GPU time.
+- [ ] Preserve all 55 existing tests; re-read the complete new test and touched code before pushing.
+
+### Phase 4 — self bug-hunt
+
+- [ ] Review listeners/controllers/repaint boundaries/measurement code and record each finding with file + line; fix only provable bugs, one per commit.
+
+### Phase 5 — verification and handoff
+
+- [ ] Attempt Analyze, the focused/full tests and formatting; record unavailable tooling honestly.
+- [ ] Push every completed phase, attempt AUTO-CI after each push, and record the exact dispatch result.
+- [ ] Report raster and UI before/after separately; no unmeasured performance or visual claim.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

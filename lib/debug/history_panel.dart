@@ -81,15 +81,21 @@ class _HistoryPanelState extends State<_HistoryPanel> {
         }
         // Clear of the status bar; over the page's content, which a
         // profiling screenshot does not need to read through.
-        return Align(
-          alignment: Alignment.topLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 56, left: 8, right: 8),
-            child: _PanelBody(
-              status: _status,
-              onCopy: _copy,
-              onSave: _save,
-              onDismiss: _dismiss,
+        // The panel's own history list scrolls inside this layer: those
+        // notifications stop here — scrolling the report is not the app
+        // scrolling, and it must never open a flow run.
+        return NotificationListener<ScrollNotification>(
+          onNotification: (ScrollNotification _) => true,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 56, left: 8, right: 8),
+              child: _PanelBody(
+                status: _status,
+                onCopy: _copy,
+                onSave: _save,
+                onDismiss: _dismiss,
+              ),
             ),
           ),
         );

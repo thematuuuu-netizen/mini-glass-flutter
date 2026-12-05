@@ -157,6 +157,8 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null),
     );
 
+    // The panel is a report the user opens; show it.
+    RebuildCounter.panelVisible.value = true;
     await tester.pumpWidget(
       const MediaQuery(
         data: MediaQueryData(size: Size(800, 600)),
@@ -205,6 +207,8 @@ void main() {
           .setMockMethodCallHandler(deviceChannel, null),
     );
 
+    // The panel is a report the user opens; show it.
+    RebuildCounter.panelVisible.value = true;
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(size: Size(800, 600)),
@@ -294,8 +298,9 @@ void main() {
     await tester.pumpWidget(const MiniGlassApp());
     await tester.pump();
 
+    // Logical screen is 444 x 986 (1220x2712 at 2.75): start inside it.
     final TestGesture finger = await tester.startGesture(
-      const Offset(600, 900),
+      const Offset(200, 500),
     );
     for (var i = 0; i < 30; i++) {
       await finger.moveBy(const Offset(0, -12));

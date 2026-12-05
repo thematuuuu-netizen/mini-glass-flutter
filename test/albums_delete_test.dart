@@ -62,6 +62,10 @@ void main() {
     expect(find.text('Album 3'), findsOneWidget);
     expect(find.text('Album 4'), findsOneWidget);
 
+    // Let the menu finish closing — its overlay would sit over the
+    // toolbar's Add.
+    await tester.pumpAndSettle();
+
     // Add appends: the next new album is the last one.
     await tester.tap(find.bySemanticsLabel('Add'));
     await tester.pump();

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 /// The phone's own numbers for one history entry (Fix Prompt 9, A7):
@@ -53,25 +52,15 @@ class DeviceProbe {
     }
   }
 
-  /// The widget-test path: a registered mock answers in microtasks and
-  /// wins the race; without one the platform message would never be
-  /// answered at all, so two completions race — the next DRAWN FRAME (a
-  /// frame callback, answered 'no reading') and a zero-duration Timer
-  /// (fired by the next elapse of any size). Whichever first; a test
-  /// drains both before it ends (a pending Timer fails a test).
+  /// The widget-test path. A registered mock answers through the channel
+  /// and wins (its microtask is queued first); without one the platform
+  /// message is never answered at all, so a microtask — registered right
+  /// after the send — completes the reading with 'no reading' (null). A
+  /// microtask, not a Timer and not a frame: flutter_test fails any test
+  /// that ends with a Timer pending, and a test may end without drawing
+  /// another frame.
   static Future<Object?> _readInTest() {
     final Completer<Object?> completer = Completer<Object?>();
-    void answer() {
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    }
-
-    SchedulerBinding.instance.addPostFrameCallback((Duration _) => answer());
-    // A frame must be scheduled for that callback to run; tests pump one
-    // after every interaction, and this is the test-only path.
-    SchedulerBinding.instance.ensureVisualUpdate();
-    Timer(Duration.zero, answer);
     channel.invokeMethod<Object?>('read').then(
       (Object? value) {
         if (!completer.isCompleted) {
@@ -84,6 +73,11 @@ class DeviceProbe {
         }
       },
     );
+    scheduleMicrotask(() {
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
+    });
     return completer.future;
   }
 

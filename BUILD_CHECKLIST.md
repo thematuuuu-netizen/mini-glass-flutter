@@ -653,28 +653,51 @@ The region is the filter's **local painted/clip region**, not the size of the sc
 - [x] Verified the filters are already shape-clipped; no full-screen glass or app-authored `Opacity` / `ShaderMask` / `saveLayer` around glass was found.
 - [x] Verified liquidum v1.0.3 against the app and Flutter 3.50.1's `BackdropGroup` API; a generic group would not opt liquidum's private layers into sharing.
 - [x] Distinguished the retained static-photo layer from the changing backdrop that glass must sample during scroll.
+- [x] Diagnosis committed and pushed as `1e07449`; AUTO-CI dispatch started [run #104](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47581039818), which finished **success**: Analyze, Test, debug APK and release APK all passed.
 - [ ] Measured after-result on the user's phone (not available here).
 
 ### Phase 2 — reduce raster cost
 
-- [ ] Structural scroll experiment, measured on the phone before it can be called a fix. No optical value or visual widget may change. A speculative `BackdropGroup` wrapper or a frozen glass snapshot is explicitly rejected above because it is either a no-op or changes the look.
-- [ ] `flutter analyze` and affected tests after the experiment (blocked locally: no Flutter SDK).
-- [ ] Measured scroll raster below 39.6–53.7 ms and first-show raster below 27.7 ms (pending the phone).
+- [x] **No app-side raster sub-fix was shipped.** This is deliberate, not an omitted phase: the kit owns all of the optical passes, its filters are already clipped, the generic Flutter backdrop group does not apply to its private layers, and the moving page content makes a frozen glass snapshot incorrect. Freezing/deleting a filter, reducing sigma or removing the shadow reach would change the approved look; caching the scrolling glass would leave it at the wrong screen coordinates. None of those forbidden workarounds was attempted. The only source-supported app-side photo layer was already added in Round 10. A raster win therefore remains unproved, and no visual/performance success is claimed.
+- [x] Local `flutter analyze` / tests report `command not found` because this workspace has no Flutter/Dart SDK. The diagnosis-only commit was instead verified by CI run #104: Analyze and Test passed, as did both APK builds. No raster sub-fix was shipped, so there is no post-fix phone number to report.
+- [ ] Measured scroll raster below 39.6–53.7 ms and first-show raster below 27.7 ms (pending the phone). **Acceptance is not met by this diagnosis-only round.** The next useful measurement is an Impeller layer/filter trace of one Glass-page scroll frame, naming the live backdrop/filter layer bounds; without it, the source cannot justify a look-preserving change.
 
 ### Phase 3 — widget regression proof
 
-- [ ] Add a real structural test that fails on the pre-fix code and proves the accepted mechanism; it must not pretend to measure GPU time.
-- [ ] Preserve all 55 existing tests; re-read the complete new test and touched code before pushing.
+- [ ] **Not completed: there is no Phase 2 structural raster change to prove.** No `test/raster_structure_test.dart` exists. A paint-count test for the already-existing photo boundary would also pass on the pre-fix code, so it would not satisfy this phase's fail-on-old-code requirement and was not fabricated. The existing `test/scroll_test.dart` still guards the moving-glass repaint behavior; no raster reduction is claimed.
+- [x] Preserved all 55 existing tests in the pushed diagnosis; no assertion was weakened or deleted. CI run #104 passed the full suite on `1e07449`.
 
 ### Phase 4 — self bug-hunt
 
-- [ ] Review listeners/controllers/repaint boundaries/measurement code and record each finding with file + line; fix only provable bugs, one per commit.
+- [x] Reviewed glass/raster code, `ScrollRepaintBoundary` attach/detach and position replacement, `Dormant`/`TabScope`, controller disposal, image boundaries, and the measurement/VM recorder code.
+- [ ] **Identified; fix written but not yet saved or verified: frame-log unbounded growth.** The old `lib/debug/rebuild_counter.dart` appended every frame to `_frameLog` forever. The live view uses the whole log, so a long session had unbounded memory and an ever-growing recompute/engagement cost. The pending change bounds the log to the newest 20,000 frames (matching `_frameTypes`), exposes an immutable snapshot, counts discarded samples, discloses truncation in `realtimeText()` and resets the accounting with the measurement state. `test/frame_stats_test.dart` adds bound/retention, immutability and reset/drop-accounting coverage. This is a measurement-memory fix, not a raster optimization.
+- [ ] **Identified; fix written but not yet saved or verified: stale pending VM RPCs after socket replacement/failure.** The old `lib/debug/vm_recorder.dart` replaced `_socket` without cancelling the old subscription or failing pending completers. A second launch/failed connection could leak the old stream and leave `_rpc` callers waiting for their timeout. The pending change owns/cancels the subscription, fails pending calls, ignores late replies from a replaced socket, closes the old socket without awaiting its handshake, and removes completed/timed-out RPCs in `finally`. `test/vm_recorder_lifecycle_test.dart` uses real loopback WebSockets through `connectForTest` / `debugRpcForTest` (not `beginLaunch`, which requires a VM service) to exercise replacement and disconnect with an outstanding RPC. Runtime verification is pending CI.
+- [x] **Reviewed, no speculative change: scroll glass repaint.** `RenderScrollRepaintBoundary` removes its old position listener and adds the new one; attach/detach are symmetric. Removing the per-scroll repaint is not an optimization — `test/scroll_test.dart` proves it would draw the glass at stale screen coordinates.
+- [x] **Reviewed, no speculative change: `NowPlaying` Next writes `true` when already playing.** `lib/widgets/now_playing.dart:78–83` can cause one avoidable local rebuild, but it is not on the measured raster path and has no measured frame impact.
+- [x] **Reviewed, no speculative change: controller replacement with a different tab count.** `TwoRowTabScaffold` retains its Navigator cache when the page count shrinks; the app's ten-page count is fixed, so this is not reachable in the product.
+- [x] **Left because it would change the look: kit-owned optical passes.** liquidum's per-surface heavy/light/glass filters and shadow reach are the approved material. Changing them is outside this fix's rules.
+- [x] **Suspected, not claimed: duplicate frame-number detection across callback batches.** `_onFrameTimings` resets `prevFrameNumber` for each delivered batch, so a duplicate that straddles two callbacks is not detected. The engine's callback contract and an over-bound frame count are the available checks; no reproduced duplicate exists, so the measurement code was not changed speculatively.
+- [x] **Suspected, not claimed: `Pressable` keeps its last pressed state after a cancelled/aborted pointer sequence.** `lib/widgets/pressable.dart:38–59` resets on tap up/cancel, but a disabled callback replacement while held is not exercised by the measured scenario. No proven visual defect was found.
 
 ### Phase 5 — verification and handoff
 
-- [ ] Attempt Analyze, the focused/full tests and formatting; record unavailable tooling honestly.
-- [ ] Push every completed phase, attempt AUTO-CI after each push, and record the exact dispatch result.
-- [ ] Report raster and UI before/after separately; no unmeasured performance or visual claim.
+- [x] Attempted `flutter analyze`, focused/full `flutter test`, and `dart format`; each exits 127 (`command not found`). Formatting and API usage are re-read manually; CI is the executable gate.
+- [x] Phase 1 diagnosis committed and pushed as `1e07449`; AUTO-CI dispatch succeeded and [run #104](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47581039818) finished **success** on that commit (Analyze, Test, debug APK and release APK).
+- [ ] Measurement-lifecycle fixes are written but not yet committed or CI-verified; each completed fix will be saved separately with an AUTO-CI dispatch attempt after its push.
+- [x] Report raster and UI before/after separately; no unmeasured performance or visual claim.
+
+#### Before / after (UI and raster kept separate)
+
+| Metric | Before (user's phone) | After |
+|---|---:|---|
+| Scroll raster | 39.6–53.7 ms/frame | **Not measured — no raster sub-fix shipped** |
+| First tab-showing raster | 27.7 ms | **Not measured** |
+| Scroll UI | 10.3–25.2 ms | **Not measured** |
+| Tab-showing UI | ~17–20 ms | **Not measured** |
+| Scroll FPS | 35 | **Not measured** |
+| Display budget | 8.3 ms (120 Hz) | unchanged |
+
+**Measurement status:** the before numbers are the user's POCO X6 Pro debug USB DevTools trace. There is no local SDK/device, and widget-test paint counts are structural evidence, not GPU timings. No after-number is invented. The memory/lifecycle fixes above must not be described as a raster improvement.
 
 ## Kit gaps and notes (liquidum 1.0.3)
 
@@ -688,4 +711,4 @@ The region is the filter's **local painted/clip region**, not the size of the sc
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
 **Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
-**Last updated:** 2026-12-05 — Round 10 code and CI test fixes are pushed through `fa065a1` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, the `TabScope` lifecycle fix, and the run #101/#102 test-finder corrections. Run #102 passed Analyze but failed one test; the post-fix suite/APKs and phone after-trace are pending because this workspace has no Flutter SDK or device. Round 9 remains the last fully CI-verified state (run 47526241781, 47 tests green); no new green run or performance win is claimed.
+**Last updated:** 2026-12-05 — Round 11's per-surface raster diagnosis is pushed as `1e07449` on `arena/1f95c638-mini-glass-flutter`; [CI run #104](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47581039818) is green on it, including Analyze, Test and both APK builds. The earlier Round 10 verification is run #103 on `b89469d`. No look-preserving raster sub-fix has been selected, so the phone raster/FPS acceptance targets remain unmet and no performance win is claimed. Measurement-memory and VM-socket lifecycle fixes are under review and are not raster improvements.

@@ -568,6 +568,21 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [ ] Test file + full suite green — attempted locally, but `flutter` is not installed in this workspace (`command not found`); pending CI.
 - [ ] New manual CI run number / green result (pending the user's workflow run).
 
+### CI run #101 fix (2026-12-05)
+
+- **Before:** [CI run #101](https://github.com/thematuuuu-netizen/mini-glass-flutter/actions/runs/47555006018) on `311bdb5` passed Analyze, then failed at Test: 54 tests passed, 1 failed; APK steps were skipped.
+- **Failure:** `test/tab_switch_frame_test.dart:65` expected one `Text('Settings')` below `GlassTabBar`, but liquidum v1.0.3 mounts both normal and selected `TabContent` layers for a tab, each with its own label `Text` (`lib/src/tab_bar/tab_content.dart:121–134`). The finder found two valid widgets; the app code is correct.
+- **Fix:** target the unique tappable `Semantics` whose label is `Settings` instead of a label `Text` that the kit intentionally duplicates. Keep the tap, first-show setup and every rebuild assertion unchanged.
+- **Re-read finding before push:** the test's coincident invalidation used `badges`, which adds/removes the dot `LayoutBuilder`/`Stack` around the bar and can reparent it, invalidating the icon-rebuild measurement. Switch that invalidation to `boldLabels`, which changes only the label style and preserves the tree shape. This keeps the test able to fail on the old icon/Navigator recreation code.
+- **Analyze cleanup:** run #101's Analyze step passed with two info-level notices: the new Cupertino import is deprecated in Flutter 3.50 and the widgets import became unnecessary. Follow the project's existing convention: keep the Cupertino import with `// ignore: deprecated_member_use` and remove the redundant widgets import.
+- [x] Re-read the full test, `shell.dart`, `two_row_tab_scaffold.dart`, `dormant.dart` and `tab_scope.dart` end to end.
+- [x] Checked every finder/expectation against the real ten-page / nine-built-tab tree and liquidum's four content layers.
+- [x] Confirmed the test still fails on the old code: old Shell rebuilds recreate the normal tab Icons, and old scaffold rebuilds rebuild all nine Navigators.
+- [x] Diagnosis written before changing the test.
+- [x] Applied the test-only finder/import/invalidation fix: unique tappable `Semantics`, `boldLabels` invalidation, deprecated-import ignore and no redundant widgets import.
+- [x] Re-read the final diff before pushing; `git diff --check` is clean. Local Flutter analyze/test remain unavailable (no SDK), so runtime verification is pending CI.
+- [ ] New manual CI run number / green result (pending the user's workflow run).
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.

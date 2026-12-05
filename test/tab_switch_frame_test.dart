@@ -5,8 +5,8 @@
 // same frame, so the test toggles one Shell-read setting immediately before
 // the first tap; that makes the test fail on the old code instead of passing
 // merely because a widget test did not reproduce the phone's extra invalidate.
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 
@@ -56,11 +56,19 @@ void main() {
     addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
     // Reproduce the phone frame's coincident invalidation. Shell reads
-    // `badges`, so this dirties Shell once without changing the selected tab.
-    settings.badges = !settings.badges;
+    // `boldLabels`, so this dirties Shell once without changing the selected
+    // tab or the tab bar's widget-tree shape.
+    settings.boldLabels = !settings.boldLabels;
+    // liquidum draws a tab's label in more than one content layer, but only
+    // one tappable Semantics widget identifies the Settings tab itself.
     final Finder settingsTab = find.descendant(
       of: find.byType(GlassTabBar),
-      matching: find.text('Settings'),
+      matching: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Settings' &&
+            widget.properties.onTap != null,
+      ),
     );
     expect(settingsTab, findsOneWidget);
     await tester.tap(settingsTab);

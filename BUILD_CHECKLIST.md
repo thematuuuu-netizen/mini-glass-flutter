@@ -604,7 +604,13 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 - [ ] Failing test file passes — attempted locally, but `flutter` is not installed (`command not found`); pending CI.
 - [ ] Full suite (55 tests) green — attempted locally, but `flutter` is not installed (`command not found`); pending CI.
 - [ ] `dart format` check — attempted locally, but `dart` is not installed (`command not found`); formatting was re-read manually.
-- [x] Phase 2 save step: commit and push the test-only fix before the verification phase.
+- [x] Phase 2 save step: test-only fix committed and pushed as `fa065a1` before the verification phase.
+- [x] Phase 3 verification record: Hypothesis A, the 10 + 18 TickerMode source breakdown, and the full assertion audit are documented above; no other wrong expectation was found.
+- [ ] Post-fix `flutter analyze` 0 errors — attempted locally, but `flutter` is not installed (`command not found`); pending the next manual CI run. Run #102 Analyze passed on `3a79908` before this test-only finder change.
+- [ ] Post-fix full suite (55 tests) green — attempted locally, but `flutter` is not installed (`command not found`); pending the next manual CI run.
+- [x] No workflow, binary asset, `.b64` file or decode script was changed; no app code, design value or existing regression assertion was changed.
+- [x] Phase 3 save step: commit and push this verification record.
+- [ ] New manual CI run number / green result (pending the user's workflow run).
 
 ## Kit gaps and notes (liquidum 1.0.3)
 
@@ -618,4 +624,4 @@ The "after" rebuild numbers above are **test assertions / code targets**, not a 
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
 **Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
-**Last updated:** 2026-12-05 — Round 10 code is pushed through `b14cfea` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, and the `TabScope` lifecycle fix. Round 9 remains the last CI-verified state (run 47526241781, 47 tests green). Round 10 analyze/tests/APKs and the phone after-trace are pending because this workspace has no Flutter SDK or device; no performance win is claimed.
+**Last updated:** 2026-12-05 — Round 10 code and CI test fixes are pushed through `fa065a1` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, the `TabScope` lifecycle fix, and the run #101/#102 test-finder corrections. Run #102 passed Analyze but failed one test; the post-fix suite/APKs and phone after-trace are pending because this workspace has no Flutter SDK or device. Round 9 remains the last fully CI-verified state (run 47526241781, 47 tests green); no new green run or performance win is claimed.

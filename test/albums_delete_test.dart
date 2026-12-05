@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
+import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';

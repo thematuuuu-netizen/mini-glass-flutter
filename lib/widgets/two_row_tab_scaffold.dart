@@ -114,6 +114,10 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
   final List<GlobalKey<NavigatorState>> _navigators =
       <GlobalKey<NavigatorState>>[];
   final List<HeroController> _heroes = <HeroController>[];
+  // A Navigator's configuration never changes for a tab. Cache the widget
+  // itself so a scaffold rebuild only updates the active/inactive pop handler
+  // around it; Flutter can then skip every hidden Navigator by identity.
+  final List<Widget?> _navigatorPages = <Widget?>[];
   final FocusNode _searchFocus = FocusNode();
   // Tabs whose navigator has been built, and is kept.
   final Set<int> _built = <int>{};
@@ -229,6 +233,7 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
     while (_navigators.length < widget.pages.length) {
       _navigators.add(GlobalKey<NavigatorState>());
       _heroes.add(HeroController());
+      _navigatorPages.add(null);
     }
     final MediaQueryData media = MediaQuery.of(context);
     final EdgeInsets inset = media.viewPadding;
@@ -510,18 +515,24 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
   }
 
   // A tab's navigator, whose first route is the tab's page (as the kit's).
+  // Only the pop handler follows the active tab; the Navigator widget is
+  // stable for the lifetime of the tab.
   Widget _page(int i, bool active) {
     final GlobalKey<NavigatorState> key = _navigators[i];
     return NavigatorPopHandler<Object?>(
       enabled: active,
       onPopWithResult: (_) => key.currentState?.maybePop(),
-      child: Navigator(
-        key: key,
-        observers: <NavigatorObserver>[_heroes[i]],
-        onGenerateRoute: (RouteSettings settings) => PageRouteBuilder<void>(
-          settings: settings,
-          pageBuilder: (BuildContext context, _, _) => _Root(index: i),
-        ),
+      child: _navigator(i),
+    );
+  }
+
+  Widget _navigator(int i) {
+    return _navigatorPages[i] ??= Navigator(
+      key: _navigators[i],
+      observers: <NavigatorObserver>[_heroes[i]],
+      onGenerateRoute: (RouteSettings settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (BuildContext context, _, _) => _Root(index: i),
       ),
     );
   }

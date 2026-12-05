@@ -495,7 +495,7 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 ### Phase 2 — narrow the tab-switch frame
 
 - [x] **Stable tab icons.** `lib/shell.dart` now creates the nine normal tab `Icon`s and the two selected `Icon`s once in `initState`, keyed by tab index, and reuses those exact instances in every portrait `GlassTabItem`. A Shell rebuild can no longer recreate the icons at the old `shell.dart:127` hot line. Landscape still receives the same `IconData` values and is visually unchanged.
-- [ ] **Stable hidden Navigators.** Cache each tab's `Navigator` widget once; only `NavigatorPopHandler.enabled` follows the active tab.
+- [x] **Stable hidden Navigators.** `lib/widgets/two_row_tab_scaffold.dart` caches each tab's `Navigator` widget once; only `NavigatorPopHandler.enabled` follows the active tab, so hidden Navigators are skipped by identity on later scaffold builds.
 - [x] **Correct wrappers left alone.** The ten `TickerMode` / `ExcludeFocus` / `HeroMode` chains, the per-page `Dormant` checks, first-show section builds and local image updates were not changed.
 - [x] **Shell double-build not "fixed" by guesswork.** Phase 1 found no code trigger; no speculative state-management change was made.
 - [ ] Analyze + affected widget tests after the sub-fixes (blocked locally: no Flutter SDK in this workspace; CI remains the executable gate).

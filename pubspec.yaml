@@ -31,6 +31,18 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  # Component tests on a real device/emulator (measurement-fix, 2b):
+  # `patrol test --target patrol_test/components_test.dart`. The only new
+  # package this round — everything else stays as it was.
+  patrol: ^4.12.0
+
+# Patrol's project configuration (the CLI reads this): where the tests
+# live (its default, stated for clarity) and the app it instruments.
+patrol:
+  app_name: Mini Glass
+  test_directory: patrol_test
+  android:
+    package_name: com.example.mini_glass
 
 flutter:
   uses-material-design: true

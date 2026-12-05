@@ -87,8 +87,9 @@ void main() {
     final (double activeFrames, double activeSamples) = await measure(
       moving: finger,
     );
-    // The finger stops, still down: the gradient goes on for about 300ms
-    // (Activity.linger), then stops. Frames counted until none is asked.
+    // The finger stops, still down: with the animated gradient gone
+    // (Round 8, Phase B) nothing keeps drawing — at most a kit spring
+    // settles. Frames counted until none is asked.
     var lingerFrames = 0;
     for (var i = 0; i < 120; i++) {
       await tester.pump(const Duration(microseconds: 16667));
@@ -183,8 +184,9 @@ void main() {
     expect(afterFrames, 0, reason: report);
     expect(stillFrames, lessThanOrEqualTo(1), reason: report);
     expect(activeFrames, greaterThan(50), reason: report);
-    // About 300ms after the last movement, then nothing.
-    expect(lingerMs, inInclusiveRange(250, 400), reason: report);
+    // No gradient tail: the app stops with the movement (the old
+    // gradient's ~300ms linger is gone with it).
+    expect(lingerMs, lessThan(250), reason: report);
     expect(stoppedFrames, 0, reason: report);
     expect(hiddenSampling, 0, reason: report);
   });

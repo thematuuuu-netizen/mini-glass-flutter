@@ -2,8 +2,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
-import '../gradient/gradient.dart';
-
 /// The segmented control's selection at rest (`GlassSegmentedControl.tint`,
 /// UIKit's `selectedSegmentTintColor`).
 enum SegmentSelection {
@@ -53,34 +51,16 @@ class AppSettings extends ChangeNotifier {
 
   // --- Background --------------------------------------------------------
 
-  GradientPalette _palette = GradientPalette.ember;
-  GradientPalette get palette => _palette;
-  set palette(GradientPalette v) => _set(() => _palette = v);
-
-  bool _gradient = true;
-
-  /// Whether the animated gradient is drawn, as one background layer behind
-  /// the whole app. Off, pages take the kit's default background.
-  bool get gradient => _gradient;
-  set gradient(bool v) => _set(() => _gradient = v);
-
   /// The color the kit's backgrounds (`GlassTabScaffold.backgroundColor`,
-  /// `GlassPage.backgroundColor`) take: clear over the gradient layer, so
-  /// the gradient shows through; the kit's default (null) without it.
+  /// `GlassPage.backgroundColor`) take: clear over the background photo
+  /// layer, so the photo shows through.
   ///
   /// Clear, but [kitBackground]'s red, green and blue: `GlassPage`'s
   /// scroll-edge effect washes the content under its bars toward the
   /// page's background by its color alone (its shader takes the red, green
   /// and blue, not the alpha), so a clear black washed the top of every
   /// page 80% toward black.
-  Color? pageBackground(Color kitBackground) =>
-      _gradient ? kitBackground.withAlpha(0) : null;
-
-  double _speed = 1;
-
-  /// How fast the gradient drifts (1: a 60 s loop).
-  double get speed => _speed;
-  set speed(double v) => _set(() => _speed = v);
+  Color? pageBackground(Color kitBackground) => kitBackground.withAlpha(0);
 
   // --- Appearance and accessibility ---------------------------------------
 
@@ -285,9 +265,6 @@ class AppSettings extends ChangeNotifier {
 
   /// Every setting back to the kit's defaults.
   void reset() => _set(() {
-    _palette = GradientPalette.ember;
-    _gradient = true;
-    _speed = 1;
     _appearance = null;
     _orientation = AppOrientation.portrait;
     _rotateWithDevice = true;
@@ -332,9 +309,6 @@ class AppSettings extends ChangeNotifier {
   /// Every setting, as plain values (saved by `SettingsStore`).
   Map<String, Object?> toMap() => <String, Object?>{
     'version': version,
-    'palette': _palette.name,
-    'gradient': _gradient,
-    'speed': _speed,
     'appearance': _appearance?.name,
     'orientation': _orientation.name,
     'rotateWithDevice': _rotateWithDevice,
@@ -399,9 +373,6 @@ class AppSettings extends ChangeNotifier {
     }
 
     _set(() {
-      _palette = GradientPalette.named(pick<String?>('palette', _palette.name));
-      _gradient = pick('gradient', _gradient);
-      _speed = number('speed', _speed) ?? _speed;
       _appearance = named(Brightness.values, 'appearance', _appearance);
       _orientation =
           named(AppOrientation.values, 'orientation', _orientation) ??

@@ -11,10 +11,8 @@ import 'package:flutter/material.dart' show Theme;
 import 'debug/history_panel.dart';
 import 'debug/rebuild_counter.dart';
 import 'design/tokens.dart';
-import 'gradient/gradient.dart';
 import 'settings/app_settings.dart';
 import 'shell.dart';
-import 'widgets/activity.dart';
 import 'widgets/art.dart';
 
 /// Loads the kit's shaders before the first frame: the glass's, as the
@@ -25,9 +23,9 @@ import 'widgets/art.dart';
 Future<void> precacheShaders() =>
     Future.wait(<Future<void>>[Glass.precache(), GlassTabBar.precache()]);
 
-/// The app: the settings over everything, one gradient clock for every
-/// page, and the accessibility settings applied as the kit reads them
-/// (from `MediaQuery`).
+/// The app: the settings over everything, the background photo behind
+/// every page, and the accessibility settings applied as the kit reads
+/// them (from `MediaQuery`).
 class MiniGlassApp extends StatefulWidget {
   const MiniGlassApp({super.key, this.settings});
 
@@ -111,7 +109,7 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
 }
 
 /// Applies the appearance, direction and accessibility settings on top of
-/// the system's, and runs the gradients' clock.
+/// the system's.
 class _Environment extends StatelessWidget {
   const _Environment({required this.child});
 
@@ -131,16 +129,19 @@ class _Environment extends StatelessWidget {
       ),
       child: Directionality(
         textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-        // The gradient moves only while something moves (a moving finger,
-        // or a scroll): at rest, and under a resting finger, the app draws
-        // no frames, as the kit's showcase. Speed 0 holds it still.
-        child: Activity(
-          builder: (BuildContext context, bool active, Widget child) =>
-              GradientClock(
-                speed: s.speed > 0 ? s.speed : 1,
-                running: s.gradient && active && s.speed > 0,
-                child: child,
-              ),
+        // Round 8, Phase B: no gradient clock and no Activity wrapper —
+        // the background is a static photo, so nothing animates at rest
+        // and the kit's own frame-driven rules are the whole story. The
+        // one thing kept from that wrapper is the scroll measurement
+        // window (Fix Prompt 9, A11): any real scroll opens the counter's
+        // `scroll` run, wherever the notification comes from.
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (ScrollNotification n) {
+            if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) != 0) {
+              RebuildCounter.flow('scroll');
+            }
+            return false;
+          },
           child: child,
         ),
       ),

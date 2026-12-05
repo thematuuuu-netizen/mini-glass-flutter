@@ -24,6 +24,13 @@ const List<String> photoNames = <String>[
 /// at start-up as [thumbnailAsset]s.
 const List<String> thumbnailNames = <String>['aurora', 'fjords', 'milky_way'];
 
+/// The app's background (Round 8, Phase B): one static photo behind the
+/// whole scaffold, the way liquidum's showcase lays its photo
+/// (`example/lib/showcase/home.dart`). The user picked it (2026-12-05);
+/// it replaces the animated gradient. Full size — it is the first screen,
+/// so it decodes during the launch, not at rest with the others.
+const String backgroundPhotoName = 'milky_way';
+
 /// The asset of photo [name].
 AssetImage photoAsset(String name) => AssetImage('assets/photos/$name.jpg');
 

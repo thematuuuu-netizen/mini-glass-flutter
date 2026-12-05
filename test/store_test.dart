@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// A setting dragged with a finger (a Settings slider) is saved once, when
 /// the finger lifts, not on every frame of the drag; a change without a
-/// finger is saved at the end of its frame.
+/// finger is saved at the end of its frame. (Round 8, Phase B: the
+/// setting under the finger is `barMargin` now — the gradient's `speed`
+/// went away with the animated gradient.)
 void main() {
   testWidgets('saves once per drag, and after a frame otherwise', (
     WidgetTester tester,
@@ -18,23 +20,23 @@ void main() {
 
     double? saved() => prefs.getString('mini_glass.settings.v1') == null
         ? null
-        : SettingsStore.read(prefs).speed;
+        : SettingsStore.read(prefs).barMargin;
 
     // Without a finger: saved after the frame.
-    store.settings.speed = 1.5;
+    store.settings.barMargin = 15;
     expect(saved(), isNull);
     await tester.pump();
-    expect(saved(), 1.5);
+    expect(saved(), 15);
 
     // With a finger down: nothing is written while it drags.
     final TestGesture finger = await tester.startGesture(const Offset(10, 10));
     for (var i = 1; i <= 30; i++) {
-      store.settings.speed = 1 + i / 100;
+      store.settings.barMargin = 10.0 + i ~/ 10;
       await finger.moveBy(const Offset(1, 0));
       await tester.pump(const Duration(microseconds: 16667));
-      expect(saved(), 1.5, reason: 'frame $i of the drag');
+      expect(saved(), 15, reason: 'frame $i of the drag');
     }
     await finger.up();
-    expect(saved(), closeTo(1.3, 1e-9));
+    expect(saved(), 13);
   });
 }

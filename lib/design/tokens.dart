@@ -191,7 +191,8 @@ class AppColors {
   CupertinoDynamicColor get groupFill =>
       CupertinoColors.secondarySystemGroupedBackground;
 
-  /// A caption straight on the gradient (liquidum's showcase `_Caption`).
+  /// A caption straight on the background photo (liquidum's showcase
+  /// `_Caption` over its photo).
   Color get onGradient => const Color(0xE6FFFFFF);
 
   /// Text in small glass: lerped from black (light glass) to white (dark

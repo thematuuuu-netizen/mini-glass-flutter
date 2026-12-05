@@ -184,8 +184,8 @@ void main() {
     // ignore: avoid_print
     print(report('brightness drag (3 s)', counts));
 
-    // Consume the counter's flow window (3 s after the last change) and the
-    // Activity linger, so no timer or ticker is left running.
+    // Consume the counter's flow window (3 s after the last change), so no
+    // timer is left running.
     await tester.pump(const Duration(seconds: 4));
 
     // The audit's question, answered as work: one drag frame rebuilds the

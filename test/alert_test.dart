@@ -11,8 +11,8 @@ import 'package:mini_glass/main.dart';
 import 'roboto.dart';
 
 /// The Glass section's (i) alert, in the whole app (its settings, its
-/// MediaQuery, the moving gradient): its dismiss must be the kit's own, as
-/// in the kit's showcase. The kit's alert fades away at its size, on a
+/// MediaQuery, the background photo): its dismiss must be the kit's own,
+/// as in the kit's showcase. The kit's alert fades away at its size, on a
 /// critically damped spring (response 2π / 22.9 s, `_AlertMetrics`), its
 /// dim easing out over 0.275s. Records the title's opacity frame by frame
 /// as the alert is dismissed and compares it with the kit's spring, stepped

@@ -131,9 +131,18 @@ void main() {
     print(report);
 
     expect(frames, lessThan(600), reason: 'the app must come to rest\n$report');
-    // The first screen shows no photo: none is decoded until the launch has
-    // come to rest (R6-1), and then every one is, before a tab shows it.
-    expect(photosDuringLaunch, 0, reason: report);
-    expect(decoded, photoNames.length + thumbnailNames.length, reason: report);
+    // Round 8, Phase B: the first screen IS a photo — the background
+    // (milky_way, full size) starts decoding with the first frame and
+    // finishes during the launch. No OTHER photo decodes during it: the
+    // content photos wait for the launch to come to rest (R6-1), and then
+    // every one of them is decoded, before a tab shows it.
+    expect(photosDuringLaunch, 1, reason: report);
+    // +1: the background photo. Its thumbnail (thumbnailNames) is a
+    // separate cache entry at a thumbnail's size.
+    expect(
+      decoded,
+      photoNames.length + thumbnailNames.length + 1,
+      reason: report,
+    );
   });
 }

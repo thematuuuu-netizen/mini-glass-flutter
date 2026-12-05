@@ -7,7 +7,6 @@ import 'package:liquidum/liquidum_debug.dart'
     show GlassTabBarDebug, GlassTabBarDebugOptions;
 
 import 'debug/rebuild_counter.dart';
-import 'gradient/gradient.dart';
 import 'sections/bars_section.dart';
 import 'sections/buttons_section.dart';
 import 'sections/controls_section.dart';
@@ -19,6 +18,7 @@ import 'sections/settings_section.dart';
 import 'sections/sheets_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
+import 'widgets/art.dart';
 import 'widgets/dormant.dart';
 import 'widgets/now_playing.dart';
 import 'widgets/tab_scope.dart';
@@ -172,8 +172,7 @@ class _ShellState extends State<Shell> {
             accessory: accessory,
             minimizeOnScroll: s.minimizeOnScroll,
             reduceTransparency: s.reduceTransparency,
-            // Clear over the gradient layer below; the kit's default
-            // without it.
+            // Clear, so the background photo below shows through.
             backgroundColor: s.pageBackground(
               CupertinoTheme.of(context).scaffoldBackgroundColor,
             ),
@@ -207,17 +206,16 @@ class _ShellState extends State<Shell> {
         child: host,
       ),
     );
-    // The gradient: one background layer under everything (pages, glass,
-    // bars), drawn once, never inside a page or a glass's backdrop. Off
-    // (Settings), nothing is drawn there and the pages take the kit's
-    // default background.
+    // The background photo: one static layer under everything (pages,
+    // glass, bars), drawn once, never inside a page or a glass's backdrop
+    // (what glass reads its look from) — the showcase lays its photo the
+    // same way (`example/lib/showcase/home.dart`, `Positioned.fill` over
+    // the page's content). Round 8, Phase B: this replaces the animated
+    // gradient (user order 2026-12-04).
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        if (s.gradient)
-          AnimatedGradient(palette: s.palette)
-        else
-          const SizedBox.shrink(),
+        const Photo(backgroundPhotoName),
         scaffold,
       ],
     );

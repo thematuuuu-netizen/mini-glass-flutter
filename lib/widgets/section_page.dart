@@ -1,8 +1,8 @@
 // The showcase's page and its building blocks, rebuilt on the design tokens
 // (`lib/design/tokens.dart`). The layout follows liquidum's own showcase
 // (example/lib/showcase): one backdrop for the whole page (here the app's
-// gradient) with glass floating over it, captions over groups, plain
-// grouped lists for settings-like rows, and photos only as content.
+// background photo) with glass floating over it, captions over groups,
+// plain grouped lists for settings-like rows, and photos only as content.
 import 'dart:math' as math;
 
 // ignore: deprecated_member_use
@@ -17,7 +17,8 @@ import 'scroll_repaint.dart';
 
 /// A section of the showcase: the kit's `GlassPage` with a large title (as
 /// every page of the kit's showcase), its glass bars over the app's
-/// gradient, and [children] (usually [Block]s) scrolling under them.
+/// background photo, and [children] (usually [Block]s) scrolling under
+/// them.
 ///
 /// Layout (skills 15 and 09): 16pt at the sides (plus the side insets in
 /// landscape), 32pt between blocks (twice the 16pt inside one), content
@@ -50,8 +51,8 @@ class SectionPage extends StatelessWidget {
       onBack: onBack,
       actions: actions,
       toolbar: toolbar,
-      // Clear, so the app's one gradient layer (behind the tab scaffold)
-      // shows through; the kit's default background when it is off.
+      // Clear, so the app's background photo (behind the tab scaffold)
+      // shows through.
       backgroundColor: s.pageBackground(
         CupertinoTheme.of(context).scaffoldBackgroundColor,
       ),
@@ -230,15 +231,11 @@ class Block extends StatelessWidget {
     );
   }
 
-  /// Text straight on the page: liquidum's showcase caption white over the
-  /// gradient, the system's secondary label over the kit's plain
-  /// background when the gradient is off.
-  static Color captionColor(BuildContext context) {
-    final AppColors c = context.tokens.colors;
-    return AppScope.of(context).gradient
-        ? c.onGradient
-        : c.secondaryLabel.resolveFrom(context);
-  }
+  /// Text straight on the page: liquidum's showcase caption white over
+  /// its backdrop — here the app's background photo, which is behind every
+  /// page as the gradient was (Round 8, Phase B).
+  static Color captionColor(BuildContext context) =>
+      context.tokens.colors.onGradient;
 }
 
 /// Glass configured by the Settings section (style, tint, light or dark,

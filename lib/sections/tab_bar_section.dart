@@ -13,8 +13,8 @@ import '../widgets/tab_scope.dart';
 /// tab keeps its page and its own navigator; tap the selected tab again to
 /// return to its first page; a search tab at the end). This section shows
 /// `GlassTabBar`, the bar on its own, styled as the kit's README does,
-/// each floating over the app's gradient as the app's own bar does, and
-/// switches the app's bar's extras.
+/// each floating over the app's background photo as the app's own bar
+/// does, and switches the app's bar's extras.
 ///
 /// ```text
 /// compact                           regular

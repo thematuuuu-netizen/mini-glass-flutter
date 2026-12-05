@@ -5,7 +5,6 @@ import 'package:flutter/cupertino.dart';
 
 import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
-import '../settings/app_settings.dart';
 import '../widgets/section_page.dart';
 import '../widgets/tab_scope.dart';
 
@@ -74,10 +73,9 @@ class SearchSection extends StatelessWidget {
     RebuildCounter.record(SearchSection);
     final AppTokens t = context.tokens;
     final EdgeInsets pad = MediaQuery.paddingOf(context);
-    final bool gradient = AppScope.of(context).gradient;
-    final Color title = gradient
-        ? t.colors.onColor
-        : t.colors.label.resolveFrom(context);
+    // Straight on the background photo, as it was on the gradient: the
+    // showcase's on-colour, not the plain page label.
+    final Color title = t.colors.onColor;
     final Color chevron = t.colors.tertiaryLabel.resolveFrom(context);
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: query,

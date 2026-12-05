@@ -3,14 +3,13 @@ import 'dart:ui' show Brightness;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
-import 'package:mini_glass/gradient/gradient.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 
 void main() {
   test('settings survive a save and a load (shared_preferences JSON)', () {
+    // Round 8, Phase B dropped palette/gradient/speed with the animated
+    // gradient; everything else still round-trips.
     final AppSettings a = AppSettings()
-      ..palette = GradientPalette.lagoon
-      ..speed = 2.5
       ..appearance = Brightness.dark
       ..reduceTransparency = true
       ..glassStyle = GlassStyle.clear
@@ -24,7 +23,6 @@ void main() {
 
     final AppSettings b = AppSettings()..apply(saved! as Map<String, Object?>);
     expect(b.toMap(), a.toMap());
-    expect(b.palette, GradientPalette.lagoon);
     expect(b.appearance, Brightness.dark);
     expect(b.barMargin, 12);
   });

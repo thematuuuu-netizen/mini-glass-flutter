@@ -4,7 +4,6 @@ import 'package:liquidum/liquidum.dart';
 import 'package:liquidum/liquidum_debug.dart' show GlassTabBarOptics;
 
 import '../debug/rebuild_counter.dart';
-import '../gradient/gradient.dart';
 import '../settings/app_settings.dart';
 import '../design/tokens.dart';
 import '../widgets/art.dart';
@@ -31,12 +30,11 @@ import '../widgets/section_page.dart';
 /// Settings               (Reset)   Settings                       (Reset)
 /// PREVIEW                          PREVIEW
 /// [[SONGS|PROJECT|..] (o) --- (B)] [[SONGS | PROJECT | ...] (o) ---- (B)]
-/// BACKGROUND                       BACKGROUND            GLASS
-/// [Gradient                 (on)]  [Gradient      (on)]  [Style          ]
-/// [Palette                      ]  [Palette          ]   [[Regular|Clear]]
-/// [[Ember|Aurora|Lagoon|Blossom]]  ...                   ...
-/// GLASS / TAB BAR / APPEARANCE AND ACCESSIBILITY / CONTROLS / BUTTONS /
-/// OPTICS, one under the other      two by two
+/// GLASS                            TAB BAR
+/// [Style                           [Badges               (on)]
+/// [[Regular|Clear]]                ...
+/// APPEARANCE AND ACCESSIBILITY / CONTROLS / BUTTONS / OPTICS,
+/// one under the other              side by side
 /// ```
 class SettingsSection extends StatelessWidget {
   const SettingsSection({super.key});
@@ -54,36 +52,9 @@ class SettingsSection extends StatelessWidget {
         const Block(caption: 'Preview', child: _Preview()),
         Columns(
           children: <Widget>[
-            Block(
-              caption: 'Background',
-              child: Group(
-                children: <Widget>[
-                  SwitchRow(
-                    label: 'Gradient',
-                    detail: 'The moving background, behind everything',
-                    value: s.gradient,
-                    onChanged: (bool v) => s.gradient = v,
-                  ),
-                  _Choice<GradientPalette>(
-                    label: 'Palette',
-                    value: s.palette,
-                    options: <GradientPalette, String>{
-                      for (final GradientPalette p in GradientPalette.all)
-                        p: p.name,
-                    },
-                    onChanged: (GradientPalette p) => s.palette = p,
-                  ),
-                  _SliderRow(
-                    label: 'Drift speed',
-                    value: s.speed,
-                    min: 0,
-                    max: 3,
-                    text: '${s.speed.toStringAsFixed(1)}\u00d7',
-                    onChanged: (double v) => s.speed = v,
-                  ),
-                ],
-              ),
-            ),
+            // Round 8, Phase B: the Background block (Gradient toggle,
+            // palette, drift speed) is gone with the animated gradient —
+            // the background is the static photo now, not a setting.
             Block(
               caption: 'Glass',
               child: Group(

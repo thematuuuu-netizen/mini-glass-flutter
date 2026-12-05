@@ -2,21 +2,24 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
-import 'package:mini_glass/gradient/gradient.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/widgets/art.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 import 'package:mini_glass/widgets/two_row_tab_scaffold.dart';
 
 import 'roboto.dart';
 
-/// The gradient is one background layer behind the whole app: drawn once,
-/// under the tab scaffold, never inside a page or any glass's backdrop
-/// (what glass reads its look from). The Settings toggle removes it.
+/// The background is one static photo layer behind the whole app: drawn
+/// once, under the tab scaffold, never inside a page or any glass's
+/// backdrop (what glass reads its look from). Round 8, Phase B: the
+/// animated gradient is gone (user order 2026-12-04); the photo is the
+/// one the user picked (2026-12-05), laid out like liquidum's showcase
+/// lays its photo.
 void main() {
   setUpAll(loadRoboto);
 
-  testWidgets('one gradient layer, outside every backdrop; toggle removes it', (
+  testWidgets('one background photo, outside every backdrop', (
     WidgetTester tester,
   ) async {
     tester.view
@@ -31,45 +34,46 @@ void main() {
     final GlassTabController tabs = TabScope.of(
       tester.element(find.byType(GlassSection)),
     );
+    // The background is the only full-size image of the chosen photo: the
+    // Bars row thumbnails use `Photo.thumbnail` (a resized decode), so
+    // this predicate is exactly the background layer.
+    Finder background() => find.byWidgetPredicate(
+      (Widget w) =>
+          w is Image &&
+          w.image is AssetImage &&
+          (w.image as AssetImage).assetName ==
+              'assets/photos/$backgroundPhotoName.jpg',
+      skipOffstage: false,
+    );
     for (var i = 0; i <= 9; i++) {
       tabs.index = i;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      final Finder gradients = find.byType(AnimatedGradient, skipOffstage: false);
-      expect(gradients, findsOneWidget, reason: 'tab $i');
+      final Finder photo = background();
+      expect(photo, findsOneWidget, reason: 'tab $i');
       expect(
-        find.ancestor(of: gradients, matching: find.byType(GlassBackdrop)),
+        find.ancestor(of: photo, matching: find.byType(GlassBackdrop)),
         findsNothing,
-        reason: 'tab $i: the gradient is inside a backdrop',
+        reason: 'tab $i: the photo is inside a backdrop',
       );
       expect(
-        find.ancestor(of: gradients, matching: find.byType(GlassTabScaffold)),
+        find.ancestor(of: photo, matching: find.byType(GlassTabScaffold)),
         findsNothing,
-        reason: 'tab $i: the gradient is inside the scaffold',
+        reason: 'tab $i: the photo is inside the scaffold',
       );
       expect(
-        find.ancestor(of: gradients, matching: find.byType(TwoRowTabScaffold)),
+        find.ancestor(of: photo, matching: find.byType(TwoRowTabScaffold)),
         findsNothing,
-        reason: 'tab $i: the gradient is inside the two-row host',
+        reason: 'tab $i: the photo is inside the two-row host',
       );
     }
 
-    // The pages are clear over the gradient, but keep the kit's background
+    // The pages are clear over the photo, but keep the kit's background
     // color for what `GlassPage`'s scroll-edge effect washes toward (its
     // shader reads the color without its alpha): white in light mode.
     tabs.index = 0;
     await tester.pump();
     final GlassPage page = tester.widget<GlassPage>(find.byType(GlassPage));
     expect(page.backgroundColor, const Color(0x00FFFFFF));
-
-    settings.gradient = false;
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(AnimatedGradient, skipOffstage: false), findsNothing);
-    // The scaffold kept its place (and its tab).
-    expect(tabs.index, 0);
-    settings.gradient = true;
-    await tester.pump();
-    expect(find.byType(AnimatedGradient, skipOffstage: false), findsOneWidget);
   });
 }

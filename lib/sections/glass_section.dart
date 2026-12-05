@@ -11,7 +11,7 @@ import '../widgets/tab_scope.dart';
 
 /// The material: `Glass` (regular, clear, tinted, dark; the kit's sizes;
 /// continuous corners; interactive; visible) and `GlassGroup` (glass that
-/// melts together), floating over the app's gradient as the kit's
+/// melts together), floating over the app's background photo as the kit's
 /// showcase's Glass tab floats it over its one backdrop
 /// (example/lib/showcase/studio.dart).
 ///
@@ -225,10 +225,10 @@ class _GlassSectionState extends State<GlassSection> {
 /// Regular, clear, tinted and dark glass (the kit's README and showcase),
 /// each taking a finger with the kit's own press (`interactive`).
 ///
-/// Their look is the system's, set rather than read: over the moving
-/// gradient, small glass left to itself would follow the luma behind it
+/// Their look is the system's, set rather than read: over the background
+/// photo, small glass left to itself would follow the luma behind it
 /// (UIKit's switch: dark below 0.210, light only above 0.492) and could
-/// flip as a dark part of the gradient drifts under it. Their labels take
+/// flip between a bright and a dark part of the photo. Their labels take
 /// the same look.
 class _Materials extends StatelessWidget {
   const _Materials({required this.system});

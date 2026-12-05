@@ -17,7 +17,7 @@ FrameSample sample({
     uiMs: ui,
     rasterMs: raster,
     totalMs: total,
-    timestamp: DateTime(2026, 12, 5),
+    buildStartUs: seq * 16667,
   );
 }
 

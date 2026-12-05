@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'dart:ui' show FlutterView, PlatformDispatcher;
+import 'dart:ui' show FlutterView, FramePhase, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -531,22 +531,37 @@ class RebuildCounter {
     }
     final FrameSample? lastLogged =
         _frameLog.isEmpty ? null : _frameLog.last;
-    DateTime? prevTs = lastLogged?.timestamp;
+    int? prevBuildUs = lastLogged?.buildStartUs;
+    int? prevFrameNumber;
     int lastSeq = -1;
     for (final FrameTiming timing in timings) {
       final int seq = ++_frameSeq;
-      final DateTime ts = timing.timestamp;
-      if (prevTs != null && ts.isBefore(prevTs)) {
+      // Same epoch across frames and monotonic (dart:ui's contract) —
+      // a frame older than the last one logged means out-of-order capture.
+      final int buildUs = timing.timestampInMicroseconds(FramePhase.buildStart);
+      if (prevBuildUs != null && buildUs < prevBuildUs) {
         debugPrint('[history] LOG BUG: frame timestamps went backwards');
       }
-      prevTs = ts;
+      // The engine numbers every frame: a repeat would be a double count.
+      final int frameNumber = timing.frameNumber;
+      if (prevFrameNumber != null &&
+          frameNumber >= 0 &&
+          prevFrameNumber >= 0 &&
+          frameNumber <= prevFrameNumber) {
+        debugPrint(
+          '[history] LOG BUG: engine frame $frameNumber after '
+          '$prevFrameNumber — a frame was captured twice',
+        );
+      }
+      prevBuildUs = buildUs;
+      prevFrameNumber = frameNumber;
       final FrameSample sample = FrameSample(
         seq: seq,
         captureMs: _captureMs,
         uiMs: timing.buildDuration.inMicroseconds / 1000.0,
         rasterMs: timing.rasterDuration.inMicroseconds / 1000.0,
         totalMs: timing.totalSpan.inMicroseconds / 1000.0,
-        timestamp: ts,
+        buildStartUs: buildUs,
       );
       _frameLog.add(sample);
       if (_scenario.isNotEmpty) {
@@ -582,7 +597,7 @@ class FrameSample {
     required this.uiMs,
     required this.rasterMs,
     required this.totalMs,
-    required this.timestamp,
+    required this.buildStartUs,
   });
 
   /// Global capture order (delivery order), starting at 1.
@@ -603,8 +618,10 @@ class FrameSample {
   /// is counted against this.
   final double totalMs;
 
-  /// The engine's stamp for the frame (monotonicity check).
-  final DateTime timestamp;
+  /// The engine's build-start stamp in microseconds — same epoch across
+  /// frames, monotonic; the log-order check compares these (and the
+  /// engine's frameNumber catches a double-counted frame).
+  final int buildStartUs;
 }
 
 /// Frame statistics over a window — the DevTools quantities, computed one

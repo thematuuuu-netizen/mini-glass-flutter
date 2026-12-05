@@ -81,13 +81,11 @@ void main() {
       CupertinoIcons.capsule_fill.codePoint,
       CupertinoIcons.slider_horizontal_3.codePoint,
       CupertinoIcons.rectangle_split_3x1.codePoint,
-      CupertinoIcons.rectangle_split_3x1_fill.codePoint,
       CupertinoIcons.macwindow.codePoint,
       CupertinoIcons.ellipsis_circle_fill.codePoint,
       CupertinoIcons.calendar.codePoint,
       CupertinoIcons.rectangle_stack_fill.codePoint,
       CupertinoIcons.gear_alt.codePoint,
-      CupertinoIcons.gear_alt_fill.codePoint,
     };
     bool underTabBar(Element e) {
       for (Element? p = e.parent; p != null; p = p.parent) {

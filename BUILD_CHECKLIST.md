@@ -477,9 +477,9 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 
 ### Phase 1 — diagnosis (written before code changes)
 
-- **Trigger verified from code: the tab switch, not image load.** `GlassTabController.index` (`liquidum` v1.0.3, `lib/src/tab_scaffold.dart:300–304`) changes the index and calls `notifyListeners()` exactly once, only when the value changes. `TwoRowTabScaffold` registers `_changed` at `lib/widgets/two_row_tab_scaffold.dart:138`; `_changed` (`:178–185`) opens the measurement pulse and calls `setState` once. That one scaffold build evaluates the ten page wrappers (`:395–410`) and `_page()` for each already-built tab (`:513–527`). There is no `ImageStreamListener` or image `addListener` anywhere in `lib/`; `Photo` is a `StatelessWidget` (`lib/widgets/art.dart:66–117`) and image decode updates the framework's `Image` itself, not the scaffold.
-- **The 10× / 9× counts are instances, not repeated builds of one instance.** The for-loop creates ten `Offstage → TickerMode → ExcludeFocus → HeroMode` wrapper chains (`two_row_tab_scaffold.dart:395–410`), so DevTools' per-location aggregate is ten instances × one build in the legitimate tab-switch frame. After nine tabs have been built, `_page()` creates nine `NavigatorPopHandler → Navigator` chains (`:513–527`), hence nine navigators × one build. `Dormant` (`lib/widgets/dormant.dart:35–45`) has one cheap `ListenableBuilder` check per mounted page. These counts are correct and are not the defect.
-- **Shell double-build: not derivable from the app code.** `_ShellState` has no `setState`; the controller notifies once; no settings write occurs on a tab tap; and Shell reads only `MediaQuery.orientationOf(context)` (`lib/shell.dart:116`), not the broad `MediaQuery.of`. Its parent `_Environment` does read broad `MediaQuery.of` (`lib/app.dart:122`), but a descendant scaffold's copied `MediaQuery` does not invalidate that ancestor. Therefore the reported ~2 Shell builds / 17 `Icon` builds cannot be assigned to a code path from the available evidence. Required proof: a temporary debug-only trace at `Shell.build`, `_Environment.build`, `AppSettings.notifyListeners`, and root `MediaQuery` changes during one isolated tab tap, with frame numbers; do not invent a trigger.
+- **Trigger verified from code: the tab switch, not image load.** `GlassTabController.index` (`liquidum` v1.0.3, `lib/src/tab_scaffold.dart:300–304`) changes the index and calls `notifyListeners()` exactly once, only when the value changes. `TwoRowTabScaffold` registers `_changed` at `lib/widgets/two_row_tab_scaffold.dart:138`; `_changed` (`:178–185`) opens the measurement pulse and calls `setState` once. That one scaffold build evaluates the ten page wrappers (`:400–415`) and `_page()` for each already-built tab (`:520–537`). There is no `ImageStreamListener` or image `addListener` anywhere in `lib/`; `Photo` is a `StatelessWidget` (`lib/widgets/art.dart:66–117`) and image decode updates the framework's `Image` itself, not the scaffold.
+- **The 10× / 9× counts are instances, not repeated builds of one instance.** The for-loop creates ten `Offstage → TickerMode → ExcludeFocus → HeroMode` wrapper chains (`two_row_tab_scaffold.dart:395–410`), so DevTools' per-location aggregate is ten instances × one build in the legitimate tab-switch frame. After nine tabs have been built, `_page()` creates nine `NavigatorPopHandler → Navigator` chains (`:520–537`), hence nine navigators × one build. `Dormant` (`lib/widgets/dormant.dart:35–45`) has one cheap `ListenableBuilder` check per mounted page. These counts are correct and are not the defect.
+- **Shell double-build: not derivable from the app code.** `_ShellState` has no `setState`; the controller notifies once; no settings write occurs on a tab tap; and Shell reads only `MediaQuery.orientationOf(context)` (`lib/shell.dart:162–163`), not the broad `MediaQuery.of`. Its parent `_Environment` does read broad `MediaQuery.of` (`lib/app.dart:122`), but a descendant scaffold's copied `MediaQuery` does not invalidate that ancestor. Therefore the reported ~2 Shell builds / 17 `Icon` builds cannot be assigned to a code path from the available evidence. Required proof: a temporary debug-only trace at `Shell.build`, `_Environment.build`, `AppSettings.notifyListeners`, and root `MediaQuery` changes during one isolated tab tap, with frame numbers; do not invent a trigger.
 - **Raster mechanism.** A first tab showing mounts that page's `Glass` / `GlassButton` surfaces. In liquidum v1.0.3 each regular glass surface has its own heavy-frost blur, light shader pass and glass shader pass (`lib/src/glass_render.dart:628–724`); the two portrait `GlassTabBar`s likewise own their bar/lens/frost filter layers (`lib/src/tab_bar/tab_bar.dart:1246–1268`, `:2012–2146`). `GlassBackdrop` shares the coarse luminance snapshot at most once per drawn frame (`lib/src/glass_backdrop.dart:174–213`), but that sharing is for brightness sampling, not the per-surface filter passes. The new page's photo decode/upload co-occurs with the switch; it is not the rebuild trigger.
 - **Measured before (user's POCO X6 Pro, debug, USB DevTools, 120 Hz).** Worst confirmed tab-switch frame 47871: UI ~39.6 ms (Build 17.8 ms, Layout 5.9 ms, Paint 15.9 ms) + Raster 26.6 ms. Frame 38458: UI 41.5 ms (Build 21.1 ms, Layout 5.3 ms, Paint 13.8 ms) + Raster 30.1 ms. Section averages: worst 38 FPS; other sections 68–69 FPS. Rebuild aggregates: `Icon` 17× at `shell.dart:127`, `GlassTabBar` 2×, scaffold wrappers 10× / navigators 9× / Dormant 9×.
 - **Workspace/branch correction.** This Arena checkout began at the initial `main` commit and did not contain the Round 9 app. The Round 9 state was merged into the current session branch `arena/1f95c638-mini-glass-flutter` before this diagnosis; no work was done on the stale branch named inside the uploaded prompt.
@@ -519,6 +519,40 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 - **Reviewed, no change: `NowPlaying` Next sets `_playing = true` even when already true** (`lib/widgets/now_playing.dart:78–83`). At most one cheap local rebuild; no measured jank, so no speculative fix.
 - **Reviewed, no change: `TwoRowTabScaffold` retains navigator caches if its page count shrinks** (`lib/widgets/two_row_tab_scaffold.dart:229–238`). The app's ten-page count is fixed, so this is not reachable in the product; changing it would add lifecycle complexity without a measured benefit.
 
+### Phase 6 — verification and handoff
+
+- [x] `git diff --check` is clean; every Round 10 change is committed and pushed to `arena/1f95c638-mini-glass-flutter`.
+- [x] No workflow, binary asset or decode script was changed; no existing test was weakened or deleted.
+- [ ] `flutter analyze` 0 errors — not run in this workspace (no Flutter SDK).
+- [ ] Full test suite green — not run in this workspace; the two new regression tests are in `test/tab_switch_frame_test.dart` and `test/tab_scope_test.dart`.
+- [ ] CI green + debug/release APKs — not claimed. The workflow is `workflow_dispatch` only and was not triggered by the agent.
+- [ ] Phone/profile after-measurement — pending the user's POCO X6 Pro trace.
+
+#### Before / after (UI and raster kept separate)
+
+| Metric | Before (user's phone) | After |
+|---|---:|---:|
+| Worst confirmed UI Build | 17.8 ms | Not measured |
+| Worst confirmed UI total | ~39.6–41.5 ms | Not measured |
+| Worst confirmed Raster | 26.6–30.1 ms | Not measured |
+| Tab-strip `Icon` builds | 17× | 0× target asserted by the new widget test |
+| `Shell` builds in the switch frame | ~2× | ≤1× target asserted by the new widget test (0 on a pure switch; 1 with the coincident invalidation) |
+| `Navigator` builds | 9× | 1× target asserted by the new widget test (new tab only) |
+| Scaffold wrapper instances | 10× | 10× unchanged |
+| Built tab Navigator instances | 9× | 9× unchanged |
+| `Dormant` checks | 9× | 9× unchanged |
+
+The "after" rebuild numbers above are **test assertions / code targets**, not a phone timing result. No FPS, UI-time or raster-time improvement is claimed until the user repeats the same USB DevTools scenario.
+
+#### Round 10 commits
+
+- `4c72895` — verified diagnosis written before code.
+- `c4cbe26` — stable tab `Icon` instances.
+- `519bb72` — cached hidden tab `Navigator`s.
+- `e2ba710` — one surgical `RepaintBoundary` around the static photo.
+- `4d4d08c` — first-show frame regression test.
+- `6ee2a73` — `TabScope` dependency fix + controller-replacement regression test.
+
 ## Kit gaps and notes (liquidum 1.0.3)
 
 - **No optics parameters** (thickness, blur, light intensity, chromatic aberration, IOR, light angle): see 10.2.
@@ -531,4 +565,4 @@ Commits `903cf7d` (M1 attempt) → `8f30e26` (M1), `92a73f8` + `a0baa7c` (M2), `
 
 **Round 4:** R4-1 to R4-4 `[x]` (code and CI); the phone checks listed under each are for the user. **Round 5:** R5-1 to R5-12 `[x]` (code and CI; R5-2 and R5-12 checked, no change possible within the rules; their phone checks are for the user). **Progress:** 1 / 12 parts done (Parts 0–11; the original "/ 11" miscounted). Only Part 0 has every box `[x]`. Every other part has its code done and CI-green. They wait only for the on-phone "Verify" items, and Part 10 also waits on the 10.2 kit gap.
 **Part 1 (showcase rebuild):** P1-1 to P1-8 `[x]` (code and CI, run 47348156868); P1-V, the phone check, is open.
-**Last updated:** 2026-12-05 — Round 9 (measurement-fix) CI-verified through run 47526241781: entry window from `main()`, realtime averages + engaged cost, stated definitions with log-correctness checks, the persisted master toggle, Patrol setup + six component tests (analyze-verified; not run — no emulator). Tests: 21 files / **47 tests** green in the last full run. R8-V and R9-V (phone) are open; Phase 4 stays forbidden until those numbers arrive.
+**Last updated:** 2026-12-05 — Round 10 code is pushed through `6ee2a73` on `arena/1f95c638-mini-glass-flutter`: stable tab icons, cached hidden Navigators, one static-photo repaint boundary, two regression tests, and the `TabScope` lifecycle fix. Round 9 remains the last CI-verified state (run 47526241781, 47 tests green). Round 10 analyze/tests/APKs and the phone after-trace are pending because this workspace has no Flutter SDK or device; no performance win is claimed.

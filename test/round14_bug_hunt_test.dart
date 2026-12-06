@@ -11,7 +11,6 @@ import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/sections/tab_bar_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
-import 'package:mini_glass/shell.dart';
 import 'package:mini_glass/widgets/section_page.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 

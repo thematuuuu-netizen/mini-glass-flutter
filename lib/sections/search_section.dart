@@ -156,7 +156,8 @@ class SearchSection extends StatelessWidget {
                   ),
                 ),
             ];
-            return ListView(
+            final int itemCount = blocks.isEmpty ? 0 : blocks.length * 2 - 1;
+            return ListView.builder(
               key: const PageStorageKey<String>('search'),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(
@@ -165,15 +166,15 @@ class SearchSection extends StatelessWidget {
                 pad.right + side,
                 pad.bottom + t.space24,
               ),
-              children: <Widget>[
-                for (var i = 0; i < blocks.length; i++) ...<Widget>[
+              itemCount: itemCount,
+              itemBuilder: (BuildContext context, int index) {
+                if (index.isOdd) {
                   // The title sits 16pt over the first caption (the kit's
                   // search page); the groups are 32pt apart.
-                  if (i == 1) SizedBox(height: t.space16),
-                  if (i > 1) SizedBox(height: t.space32),
-                  blocks[i],
-                ],
-              ],
+                  return SizedBox(height: index == 1 ? t.space16 : t.space32);
+                }
+                return blocks[index ~/ 2];
+              },
             );
           },
         );

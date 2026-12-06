@@ -78,10 +78,15 @@ class SectionPage extends StatelessWidget {
                         ),
                         child: child,
                       );
-                return child is Block && child.plain
+                return (child is Block && child.plain) ||
+                        (child is Columns && child.plain)
                     ? PlainItem(child: padded)
                     : padded;
               }
+
+              final int itemCount = children.isEmpty
+                  ? 0
+                  : children.length * 2 - 1;
 
               return PageInsets(
                 start: pad.left + side,
@@ -97,8 +102,14 @@ class SectionPage extends StatelessWidget {
                     const Positioned.fill(
                       child: GlassBackdrop(child: SizedBox.expand()),
                     ),
-                    ListView(
+                    ListView.builder(
                       key: PageStorageKey<String>(title),
+                      // Zero cache extent serves two purposes: (1) tab
+                      // first-show only mounts visible viewport items, and
+                      // (2) items detach as soon as they leave the visible
+                      // viewport so shared `_frostSlot` layers are removed
+                      // from `share.frosts` immediately.
+                      cacheExtent: 0,
                       // Scrolling means the typing is done (skill 21,
                       // dismiss-keyboard-on-scroll).
                       keyboardDismissBehavior:
@@ -113,12 +124,17 @@ class SectionPage extends StatelessWidget {
                       // Glass is painted where it scrolls to (see
                       // ScrollRepaintBoundary).
                       addRepaintBoundaries: false,
-                      children: ScrollRepaintBoundary.wrap(<Widget>[
-                        for (var i = 0; i < children.length; i++) ...<Widget>[
-                          if (i > 0) SizedBox(height: t.space32),
-                          item(children[i]),
-                        ],
-                      ]),
+                      itemCount: itemCount,
+                      itemBuilder: (BuildContext context, int index) {
+                        if (index.isOdd) {
+                          return RepaintBoundary(
+                            child: SizedBox(height: t.space32),
+                          );
+                        }
+                        return ScrollRepaintBoundary.wrapOne(
+                          item(children[index ~/ 2]),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -477,8 +493,9 @@ class SwitchRow extends StatelessWidget {
 /// 600pt), one above the other when there isn't. Each child keeps its own
 /// height.
 class Columns extends StatelessWidget {
-  const Columns({super.key, required this.children});
+  const Columns({super.key, this.plain = false, required this.children});
 
+  final bool plain;
   final List<Widget> children;
 
   @override

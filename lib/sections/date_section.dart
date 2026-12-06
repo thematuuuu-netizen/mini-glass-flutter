@@ -60,10 +60,15 @@ class _DateSectionState extends State<DateSection> {
     return SectionPage(
       title: 'Date Picker',
       children: <Widget>[
+        // GlassDatePicker draws plain gray capsules at rest and mounts its
+        // glass wheels/calendar in the root Overlay only while open, so the
+        // closed rows carry no shader glass and move without scroll repaint.
         Columns(
+          plain: true,
           children: <Widget>[
             Block(
               caption: 'A trip',
+              plain: true,
               child: Group(
                 children: <Widget>[
                   GroupRow(
@@ -95,6 +100,7 @@ class _DateSectionState extends State<DateSection> {
             Block(
               caption: 'Reminder and release',
               footer: 'Release takes a day from this year to two years on.',
+              plain: true,
               child: Group(
                 children: <Widget>[
                   GroupRow(

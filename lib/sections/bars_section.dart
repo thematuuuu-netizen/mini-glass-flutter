@@ -347,30 +347,35 @@ class _AlbumPageState extends State<_AlbumPage> {
         builder: (BuildContext context) {
           final AppTokens t = context.tokens;
           final EdgeInsets pad = MediaQuery.paddingOf(context);
-          return ListView(
+          return ListView.builder(
             // The art runs under the navigation bar.
             padding: EdgeInsets.only(bottom: pad.bottom + t.space24),
-            children: <Widget>[
-              SizedBox(height: _artHeight, child: _Art(index: i, size: null)),
-              for (var n = 1; n <= 12; n++)
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: t.space16,
-                    vertical: t.space12,
-                  ),
-                  child: Text(
-                    '$n.  Track $n',
-                    style: TextStyle(
-                      fontSize: t.body,
-                      fontWeight: t.regular,
-                      color: t.colors.label.resolveFrom(context),
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
+            itemCount: 13,
+            itemBuilder: (BuildContext context, int index) {
+              if (index == 0) {
+                return SizedBox(
+                  height: _artHeight,
+                  child: _Art(index: i, size: null),
+                );
+              }
+              return Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: t.space16,
+                  vertical: t.space12,
+                ),
+                child: Text(
+                  '$index.  Track $index',
+                  style: TextStyle(
+                    fontSize: t.body,
+                    fontWeight: t.regular,
+                    color: t.colors.label.resolveFrom(context),
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
-            ],
+              );
+            },
           );
         },
       ),
@@ -459,89 +464,103 @@ class _PlacePageState extends State<_PlacePage> {
       child: Builder(
         builder: (BuildContext context) {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
-          return ListView(
+          return ListView.builder(
+            cacheExtent: 0,
             padding: EdgeInsets.only(bottom: pad.bottom + t.space24),
             // Glass is painted where it scrolls to (see
             // ScrollRepaintBoundary).
             addRepaintBoundaries: false,
-            children: ScrollRepaintBoundary.wrap(<Widget>[
-              // The kit's showcase's place page: the photo under the bar,
-              // glass chips along its bottom.
-              SizedBox(
-                height: _photoHeight,
-                child: Stack(
-                  children: <Widget>[
-                    const Positioned.fill(
-                      child: GlassBackdrop(
-                        child: Photo(
-                          'fjords',
-                          semanticLabel: 'Norwegian Fjords',
-                        ),
-                      ),
-                    ),
-                    PositionedDirectional(
-                      start: t.space16,
-                      end: t.space16,
-                      bottom: t.space16,
-                      child: Wrap(
-                        spacing: t.space8,
-                        runSpacing: t.space8,
-                        children: const <Widget>[
-                          _Chip(icon: CupertinoIcons.sun_max_fill, text: '14°'),
-                          _Chip(icon: CupertinoIcons.calendar, text: '6 days'),
-                          _Chip(
-                            icon: CupertinoIcons.airplane,
-                            text: 'from \$1290',
+            itemCount: 2,
+            itemBuilder: (BuildContext context, int index) {
+              if (index == 0) {
+                // The kit's showcase's place page: the photo under the bar,
+                // glass chips along its bottom.
+                return ScrollRepaintBoundary.wrapOne(
+                  SizedBox(
+                    height: _photoHeight,
+                    child: Stack(
+                      children: <Widget>[
+                        const Positioned.fill(
+                          child: GlassBackdrop(
+                            child: Photo(
+                              'fjords',
+                              semanticLabel: 'Norwegian Fjords',
+                            ),
                           ),
-                        ],
-                      ),
+                        ),
+                        PositionedDirectional(
+                          start: t.space16,
+                          end: t.space16,
+                          bottom: t.space16,
+                          child: Wrap(
+                            spacing: t.space8,
+                            runSpacing: t.space8,
+                            children: const <Widget>[
+                              _Chip(
+                                icon: CupertinoIcons.sun_max_fill,
+                                text: '14°',
+                              ),
+                              _Chip(
+                                icon: CupertinoIcons.calendar,
+                                text: '6 days',
+                              ),
+                              _Chip(
+                                icon: CupertinoIcons.airplane,
+                                text: 'from \$1290',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              PlainItem(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    pad.left + t.space16,
-                    t.space24,
-                    pad.right + t.space16,
-                    0,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Norwegian Fjords',
-                        style: TextStyle(
-                          fontSize: t.title,
-                          fontWeight: t.emphasis,
-                          color: t.colors.label.resolveFrom(context),
+                );
+              }
+              return ScrollRepaintBoundary.wrapOne(
+                PlainItem(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      pad.left + t.space16,
+                      t.space24,
+                      pad.right + t.space16,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Norwegian Fjords',
+                          style: TextStyle(
+                            fontSize: t.title,
+                            fontWeight: t.emphasis,
+                            color: t.colors.label.resolveFrom(context),
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Norway',
-                        style: TextStyle(
-                          fontSize: t.body,
-                          fontWeight: t.regular,
-                          color: t.colors.secondaryLabel.resolveFrom(context),
+                        Text(
+                          'Norway',
+                          style: TextStyle(
+                            fontSize: t.body,
+                            fontWeight: t.regular,
+                            color: t.colors.secondaryLabel.resolveFrom(context),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: t.space16),
-                      Text(
-                        'Sheer granite cliffs over deep blue water, a ferry '
-                        'ride from Stavanger. Hike to the edge at sunrise, '
-                        'before the boats arrive.',
-                        style: TextStyle(
-                          fontSize: t.body,
-                          fontWeight: t.regular,
-                          color: t.colors.label.resolveFrom(context),
+                        SizedBox(height: t.space16),
+                        Text(
+                          'Sheer granite cliffs over deep blue water, a ferry '
+                          'ride from Stavanger. Hike to the edge at sunrise, '
+                          'before the boats arrive.',
+                          style: TextStyle(
+                            fontSize: t.body,
+                            fontWeight: t.regular,
+                            color: t.colors.label.resolveFrom(context),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ]),
+              );
+            },
           );
         },
       ),

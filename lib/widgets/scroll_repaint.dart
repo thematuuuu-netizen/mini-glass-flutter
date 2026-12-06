@@ -18,17 +18,24 @@ import 'section_page.dart';
 class ScrollRepaintBoundary extends SingleChildRenderObjectWidget {
   const ScrollRepaintBoundary({super.key, super.child});
 
-  /// [children], each in a [ScrollRepaintBoundary]; but a plain [Block],
-  /// an empty [SizedBox] (a gap) or a [PlainItem], which hold no glass, each
-  /// in a plain [RepaintBoundary]: moved as the list scrolls, not repainted.
-  static List<Widget> wrap(List<Widget> children) => <Widget>[
-    for (final Widget child in children)
-      if ((child is Block && child.plain) ||
+  /// Wraps a single lazy-list [child]: a plain [Block], a plain [Columns],
+  /// an empty [SizedBox] (a gap) or a [PlainItem], which hold no glass or
+  /// lens shader, gets a static [RepaintBoundary] (moved on scroll, not
+  /// repainted); items with kit glass/lens shaders get a
+  /// [ScrollRepaintBoundary] because `_RenderGlass`, `_RenderGlassGroup` and
+  /// `RenderLiquidLens` pass `getTransformTo(null)` screen pixels to their
+  /// fragment shaders during `paint()`.
+  static Widget wrapOne(Widget child) =>
+      (child is Block && child.plain) ||
+          (child is Columns && child.plain) ||
           (child is SizedBox && child.child == null) ||
-          child is PlainItem)
-        RepaintBoundary(child: child)
-      else
-        ScrollRepaintBoundary(child: child),
+          child is PlainItem
+      ? RepaintBoundary(child: child)
+      : ScrollRepaintBoundary(child: child);
+
+  /// [children], each wrapped via [wrapOne].
+  static List<Widget> wrap(List<Widget> children) => <Widget>[
+    for (final Widget child in children) wrapOne(child),
   ];
 
   @override

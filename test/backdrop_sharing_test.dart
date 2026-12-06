@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +6,7 @@ import 'package:liquidum/liquidum.dart';
 import 'package:liquidum/src/frame_sampler.dart' show FrameSampler;
 // ignore: implementation_imports
 import 'package:liquidum/src/glass_backdrop.dart'
-    show GlassBackdropState, glassBackdropUnder;
+    show GlassBackdropState, GlassShare, glassBackdropUnder, glassShareFor;
 import 'package:mini_glass/app.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
@@ -17,45 +16,52 @@ import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
 
-/// Collects every unique [BackdropFilterLayer] painted inside [root] and its
-/// descendant render objects.
-Set<BackdropFilterLayer> _filtersUnder(RenderObject root) {
-  final Set<BackdropFilterLayer> found = Set<BackdropFilterLayer>.identity();
-
-  void walkLayer(Layer layer) {
-    if (layer is BackdropFilterLayer) {
-      found.add(layer);
-    }
-    if (layer is ContainerLayer) {
-      for (Layer? c = layer.firstChild; c != null; c = c.nextSibling) {
-        walkLayer(c);
-      }
-    }
-  }
-
-  void walkRender(RenderObject object) {
-    final ContainerLayer? layer = object.debugLayer;
-    if (layer != null) {
-      walkLayer(layer);
-    }
-    object.visitChildren(walkRender);
-  }
-
-  walkRender(root);
-  return found;
+bool _isGlassPassRenderer(RenderObject object) {
+  final String type = object.runtimeType.toString();
+  return type == '_RenderGlass' || type == '_RenderGlassGroup';
 }
 
-/// Counts how many [BackdropFilterLayer]s in [filters] reference each
-/// [BackdropKey].
-Map<BackdropKey, int> _keyCounts(Iterable<BackdropFilterLayer> filters) {
-  final Map<BackdropKey, int> counts = <BackdropKey, int>{};
-  for (final BackdropFilterLayer layer in filters) {
-    final BackdropKey? key = layer.backdropKey;
-    if (key != null) {
-      counts[key] = (counts[key] ?? 0) + 1;
+/// Collects top-level `_RenderGlass` and `_RenderGlassGroup` render boxes
+/// inside [root] whose bounds overlap [screen], stopping recursion at each
+/// match so grouped children (drawn by their `_RenderGlassGroup`) and nested
+/// glass-over-glass (drawn with their own read per UIKit) are not mixed with
+/// top-level surfaces.
+List<RenderBox> _topLevelGlassIn(
+  RenderObject root,
+  Rect screen, {
+  RenderObject? excludingSubtree,
+}) {
+  final List<RenderBox> result = <RenderBox>[];
+
+  void walk(RenderObject object) {
+    if (identical(object, excludingSubtree)) {
+      return;
     }
+    if (_isGlassPassRenderer(object) && object is RenderBox && object.hasSize) {
+      if (object.size.width > 0 && object.size.height > 0) {
+        final Rect rect = object.localToGlobal(Offset.zero) & object.size;
+        if (rect.overlaps(screen)) {
+          result.add(object);
+        }
+      }
+      return;
+    }
+    object.visitChildren(walk);
   }
-  return counts;
+
+  walk(root);
+  return result;
+}
+
+/// Steps 60 Hz frames until springs and measurement timers come to rest.
+Future<void> _settleToRest(WidgetTester tester) async {
+  for (var i = 0; i < 240; i++) {
+    await tester.pump(const Duration(microseconds: 16667));
+  }
+  await tester.pump(const Duration(seconds: 4));
+  for (var i = 0; i < 60 && SchedulerBinding.instance.hasScheduledFrame; i++) {
+    await tester.pump(const Duration(microseconds: 16667));
+  }
 }
 
 void main() {
@@ -65,99 +71,115 @@ void main() {
     'Glass, Controls, and Buttons pages share a page backdrop across visible '
     'glass surfaces',
     (WidgetTester tester) async {
+      const double dpr = 2.75;
+      const Size physical = Size(1220, 2712);
       tester.view
-        ..devicePixelRatio = 2.75
-        ..physicalSize = const Size(1220, 2712);
+        ..devicePixelRatio = dpr
+        ..physicalSize = physical;
       addTearDown(tester.view.reset);
+      final Rect screen = Offset.zero & (physical / dpr);
       await tester.runAsync(precacheShaders);
 
       final AppSettings settings = AppSettings();
       addTearDown(settings.dispose);
 
       await tester.pumpWidget(MiniGlassApp(settings: settings));
-      await tester.pump();
+      await tester.pump(const Duration(microseconds: 16667));
 
       final GlassTabController tabs = TabScope.of(
         tester.element(find.byType(GlassSection)),
       );
 
-      Set<BackdropFilterLayer> activePageFilters() =>
-          _filtersUnder(tester.renderObject(find.byType(PageInsets)));
-
-      // GlassSection: every in-page glass surface shares the page's frostKey
-      // and glassKey — zero private unkeyed BackdropFilterLayers.
-      final Set<BackdropFilterLayer> glassFilters = activePageFilters();
-      expect(glassFilters.length, greaterThanOrEqualTo(30));
-      expect(
-        glassFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-        reason: 'GlassSection must not leave private unkeyed glass captures',
+      // 1. GlassSection: every visible top-level glass/group surface shares
+      // the exact same GlassShare (one frostKey + one glassKey).
+      final List<RenderBox> glassBoxes = _topLevelGlassIn(
+        tester.renderObject(find.byType(PageInsets)),
+        screen,
       );
-      final List<int> glassShared = _keyCounts(glassFilters)
-          .values
-          .where((int n) => n >= 10)
-          .toList();
-      expect(
-        glassShared.length,
-        2,
-        reason: 'GlassSection glass shares one frostKey and one glassKey',
-      );
+      expect(glassBoxes.length, greaterThanOrEqualTo(10));
+      GlassShare? glassPageShare;
+      for (final RenderBox box in glassBoxes) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(
+          share,
+          isNotNull,
+          reason: 'Every visible GlassSection surface must share the page '
+              'backdrop instead of creating a private capture',
+        );
+        glassPageShare ??= share;
+        expect(share, same(glassPageShare));
+        expect(share!.frostKey, same(glassPageShare.frostKey));
+        expect(share.glassKey, same(glassPageShare.glassKey));
+      }
 
-      // ButtonsSection: page-level buttons share the page backdrop, and zero
-      // glass filters fall back to unkeyed private captures.
+      // 2. ButtonsSection: all page-level buttons (outside FeaturedPhoto)
+      // share the page's single GlassShare.
       tabs.index = Tabs.buttons;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final Set<BackdropFilterLayer> buttonFilters = activePageFilters();
-      expect(buttonFilters.length, greaterThanOrEqualTo(36));
-      expect(
-        buttonFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-        reason: 'ButtonsSection must not leave private unkeyed glass captures',
+      final RenderObject? featuredRender =
+          find.byType(FeaturedPhoto).evaluate().isEmpty
+              ? null
+              : tester.renderObject(find.byType(FeaturedPhoto));
+      final List<RenderBox> buttonBoxes = _topLevelGlassIn(
+        tester.renderObject(find.byType(PageInsets)),
+        screen,
+        excludingSubtree: featuredRender,
       );
-      final List<int> buttonShared = _keyCounts(buttonFilters)
-          .values
-          .where((int n) => n >= 10)
-          .toList();
-      expect(
-        buttonShared.length,
-        2,
-        reason: 'ButtonsSection buttons share one frostKey and one glassKey',
-      );
+      expect(buttonBoxes.length, greaterThanOrEqualTo(12));
+      GlassShare? buttonsPageShare;
+      for (final RenderBox box in buttonBoxes) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(
+          share,
+          isNotNull,
+          reason: 'Every visible ButtonsSection button must share the page '
+              'backdrop',
+        );
+        buttonsPageShare ??= share;
+        expect(share, same(buttonsPageShare));
+      }
 
-      // ControlsSection: visible Panel + interactive device tiles share the
-      // page backdrop, with zero unkeyed private captures.
+      // 3. ControlsSection: visible Panel + interactive device tiles share the
+      // page's single GlassShare.
       tabs.index = Tabs.controls;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final Set<BackdropFilterLayer> controlFilters = activePageFilters();
-      expect(controlFilters.length, greaterThanOrEqualTo(10));
-      expect(
-        controlFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-        reason: 'ControlsSection must not leave private unkeyed glass captures',
+      final List<RenderBox> controlBoxes = _topLevelGlassIn(
+        tester.renderObject(find.byType(PageInsets)),
+        screen,
       );
-      final List<int> controlShared = _keyCounts(controlFilters)
-          .values
-          .where((int n) => n >= 3)
-          .toList();
-      expect(
-        controlShared.length,
-        2,
-        reason: 'ControlsSection glass shares one frostKey and one glassKey',
-      );
+      expect(controlBoxes.length, greaterThanOrEqualTo(3));
+      GlassShare? controlsPageShare;
+      for (final RenderBox box in controlBoxes) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(
+          share,
+          isNotNull,
+          reason: 'Every visible ControlsSection glass surface must share the '
+              'page backdrop',
+        );
+        controlsPageShare ??= share;
+        expect(share, same(controlsPageShare));
+      }
 
-      await tester.pump(const Duration(seconds: 4));
+      await _settleToRest(tester);
     },
   );
 
   testWidgets(
     'FeaturedPhoto and PlacePage glass sample their own photo card backdrop',
     (WidgetTester tester) async {
+      const double dpr = 2.75;
+      const Size physical = Size(1220, 2712);
       tester.view
-        ..devicePixelRatio = 2.75
-        ..physicalSize = const Size(1220, 2712);
+        ..devicePixelRatio = dpr
+        ..physicalSize = physical;
       addTearDown(tester.view.reset);
+      final Rect screen = Offset.zero & (physical / dpr);
       await tester.runAsync(precacheShaders);
 
       final AppSettings settings = AppSettings();
@@ -175,7 +197,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.ensureVisible(find.byType(FeaturedPhoto));
-      await tester.pump();
+      await tester.pump(const Duration(microseconds: 16667));
+
+      final Finder pageBackdropFinder = find
+          .descendant(
+            of: find.byType(PageInsets),
+            matching: find.byType(GlassBackdrop),
+          )
+          .first;
+      final GlassBackdropState pageBackdrop =
+          tester.state<GlassBackdropState>(pageBackdropFinder);
 
       final Finder cardFinder = find.byType(FeaturedPhoto);
       final Finder cardBackdropFinder = find.descendant(
@@ -196,39 +227,48 @@ void main() {
 
       final GlassBackdropState cardBackdrop =
           tester.state<GlassBackdropState>(cardBackdropFinder);
+      expect(cardBackdrop, isNot(same(pageBackdrop)));
+
+      // Save button, bottom Glass panel, and nested Book button inside it all
+      // resolve their backdrop luminance to the photo card, not the wallpaper.
       final Iterable<Element> cardGlass = find
           .descendant(of: cardFinder, matching: find.byType(Glass))
           .evaluate();
-      expect(cardGlass.length, 2);
+      expect(cardGlass.length, 3);
       for (final Element e in cardGlass) {
         final RenderBox box = e.renderObject! as RenderBox;
         final Rect rect = box.localToGlobal(Offset.zero) & box.size;
         expect(
           glassBackdropUnder(rect),
           same(cardBackdrop),
-          reason: 'FeaturedPhoto buttons must sample the photo card, not page',
+          reason: 'FeaturedPhoto glass must sample the photo card, not page',
         );
       }
 
-      final Set<BackdropFilterLayer> cardFilters = _filtersUnder(
+      // The 2 top-level surfaces over FeaturedPhoto share cardShare (distinct
+      // from page's GlassShare).
+      final List<RenderBox> cardTopGlass = _topLevelGlassIn(
         tester.renderObject(cardFinder),
+        screen,
       );
-      expect(cardFilters.length, 6);
-      expect(
-        cardFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-      );
-      final Map<BackdropKey, int> cardKeys = _keyCounts(cardFilters);
-      expect(cardKeys.length, 2);
-      expect(cardKeys.values.toSet(), <int>{2, 4});
+      expect(cardTopGlass.length, 2);
+      GlassShare? cardShare;
+      for (final RenderBox box in cardTopGlass) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(share, isNotNull);
+        cardShare ??= share;
+        expect(share, same(cardShare));
+      }
 
       // BarsSection -> push _PlacePage ("A place").
       tabs.index = Tabs.bars;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('A place'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+      }
 
       final Finder placeList = find.byType(ListView).last;
       final Finder heroBackdropFinder = find.descendant(
@@ -242,38 +282,36 @@ void main() {
       );
       final GlassBackdropState heroBackdrop =
           tester.state<GlassBackdropState>(heroBackdropFinder);
-      final Iterable<Element> heroGlass = find
-          .descendant(of: placeList, matching: find.byType(Glass))
-          .evaluate();
-      expect(heroGlass.length, 3);
-      for (final Element e in heroGlass) {
-        final RenderBox box = e.renderObject! as RenderBox;
+      final List<RenderBox> heroTopGlass = _topLevelGlassIn(
+        tester.renderObject(placeList),
+        screen,
+      );
+      expect(heroTopGlass.length, 3);
+      GlassShare? heroShare;
+      for (final RenderBox box in heroTopGlass) {
         final Rect rect = box.localToGlobal(Offset.zero) & box.size;
         expect(glassBackdropUnder(rect), same(heroBackdrop));
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(share, isNotNull);
+        heroShare ??= share;
+        expect(share, same(heroShare));
       }
 
-      final Set<BackdropFilterLayer> heroFilters = _filtersUnder(
-        tester.renderObject(placeList),
-      );
-      expect(heroFilters.length, 9);
-      expect(
-        heroFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-      );
-      expect(_keyCounts(heroFilters).values.toSet(), <int>{3, 6});
-
-      await tester.pump(const Duration(seconds: 4));
+      await _settleToRest(tester);
     },
   );
 
   testWidgets(
     'Glass, Controls, and Buttons build rows lazily and detach scrolled-off '
-    'frost layers',
+    'glass items',
     (WidgetTester tester) async {
+      const double dpr = 2.75;
+      const Size physical = Size(1220, 2712);
       tester.view
-        ..devicePixelRatio = 2.75
-        ..physicalSize = const Size(1220, 2712);
+        ..devicePixelRatio = dpr
+        ..physicalSize = physical;
       addTearDown(tester.view.reset);
+      final Rect screen = Offset.zero & (physical / dpr);
       await tester.runAsync(precacheShaders);
 
       final AppSettings settings = AppSettings();
@@ -301,40 +339,36 @@ void main() {
         }
       }
 
-      // 1. GlassSection: bottom block is not mounted at frame 1.
+      // 1. GlassSection: bottom block ("TUNED IN SETTINGS") is not mounted at
+      // frame 1.
       expect(
-        find.text('Tuned in Settings', skipOffstage: false),
+        find.text('TUNED IN SETTINGS', skipOffstage: false),
         findsNothing,
         reason: 'Off-screen GlassSection rows must not mount at frame 1',
       );
+      final int initialMountedGlass =
+          find.byType(Glass, skipOffstage: false).evaluate().length;
       await scrollPageToEnd();
-      expect(find.text('Tuned in Settings'), findsOneWidget);
+      await tester.pump(const Duration(microseconds: 16667));
+      expect(find.text('TUNED IN SETTINGS'), findsOneWidget);
       expect(
-        find.text('Materials', skipOffstage: false),
+        find.text('MATERIALS', skipOffstage: false),
         findsNothing,
         reason: 'Scrolled-off top block detaches with zero cache extent',
       );
-
-      // Shared frost layers in the page GlassBackdrop match only the currently
-      // attached glass surfaces (no stale frost slots from scrolled-off rows).
-      final Finder pageBackdrop = find
-          .descendant(
-            of: find.byType(PageInsets),
-            matching: find.byType(GlassBackdrop),
-          )
-          .first;
-      final Set<BackdropFilterLayer> frostFilters = _filtersUnder(
-        tester.renderObject(pageBackdrop),
-      );
-      final Set<BackdropFilterLayer> allPageFilters = _filtersUnder(
-        tester.renderObject(find.byType(PageInsets)),
-      );
-      final int glassPassCount = allPageFilters.length - frostFilters.length;
       expect(
-        frostFilters.length,
-        lessThanOrEqualTo(glassPassCount * 2),
-        reason: 'Detached rows must remove their frost slots from share.frosts',
+        find.byType(Glass, skipOffstage: false).evaluate().length,
+        lessThan(initialMountedGlass),
+        reason: 'Detached top blocks unmount their Glass widgets immediately',
       );
+      // Visible bottom glass surfaces still share the page backdrop.
+      for (final RenderBox box in _topLevelGlassIn(
+        tester.renderObject(find.byType(PageInsets)),
+        screen,
+      )) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        expect(glassShareFor(box, rect), isNotNull);
+      }
 
       // 2. ButtonsSection: bottom block ("Taps: 0") is not mounted at frame 1.
       tabs.index = Tabs.buttons;
@@ -347,19 +381,19 @@ void main() {
       await scrollPageToEnd();
       expect(find.text('Taps: 0'), findsOneWidget);
 
-      // 3. ControlsSection: bottom block ("Steps and disabled") is not mounted
+      // 3. ControlsSection: bottom block ("STEPS AND DISABLED") is not mounted
       // at frame 1.
       tabs.index = Tabs.controls;
       await tester.pump();
       expect(
-        find.text('Steps and disabled', skipOffstage: false),
+        find.text('STEPS AND DISABLED', skipOffstage: false),
         findsNothing,
         reason: 'Off-screen ControlsSection rows must not mount at frame 1',
       );
       await scrollPageToEnd();
-      expect(find.text('Steps and disabled'), findsOneWidget);
+      expect(find.text('STEPS AND DISABLED'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 4));
+      await _settleToRest(tester);
     },
   );
 
@@ -367,10 +401,13 @@ void main() {
     'switching tabs leaves no hidden tab sampling, ticking, or holding '
     'backdrop layers',
     (WidgetTester tester) async {
+      const double dpr = 2.75;
+      const Size physical = Size(1220, 2712);
       tester.view
-        ..devicePixelRatio = 2.75
-        ..physicalSize = const Size(1220, 2712);
+        ..devicePixelRatio = dpr
+        ..physicalSize = physical;
       addTearDown(tester.view.reset);
+      final Rect screen = Offset.zero & (physical / dpr);
       await tester.runAsync(precacheShaders);
 
       final AppSettings settings = AppSettings();
@@ -399,10 +436,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
 
-      // Let all pulse/settle animations finish.
-      await tester.pump(const Duration(seconds: 4));
+      await _settleToRest(tester);
 
-      // Only the active tab's SectionPage is mounted.
+      // Only the active tab's SectionPage is mounted; hidden tabs hold zero
+      // widgets and zero compositor layers.
       expect(
         find.byType(SectionPage, skipOffstage: false),
         findsOneWidget,
@@ -414,21 +451,28 @@ void main() {
       FrameSampler.debugOnSample = (_) => samplesAtRest++;
       addTearDown(() => FrameSampler.debugOnSample = null);
 
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
         expect(SchedulerBinding.instance.hasScheduledFrame, isFalse);
       }
       FrameSampler.debugOnSample = null;
       expect(samplesAtRest, 0);
 
-      // Active page still shares its backdrop cleanly with zero unkeyed layers.
-      final Set<BackdropFilterLayer> pageFilters = _filtersUnder(
+      // Active GlassSection still shares a single GlassShare across all
+      // visible top-level surfaces.
+      final List<RenderBox> activeBoxes = _topLevelGlassIn(
         tester.renderObject(find.byType(PageInsets)),
+        screen,
       );
-      expect(
-        pageFilters.where((BackdropFilterLayer l) => l.backdropKey == null),
-        isEmpty,
-      );
+      expect(activeBoxes, isNotEmpty);
+      GlassShare? activeShare;
+      for (final RenderBox box in activeBoxes) {
+        final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+        final GlassShare? share = glassShareFor(box, rect);
+        expect(share, isNotNull);
+        activeShare ??= share;
+        expect(share, same(activeShare));
+      }
     },
   );
 
@@ -468,7 +512,7 @@ void main() {
       // Frame 1 hits the warm cache synchronously with zero new pending decode.
       expect(cache.currentSize, 1);
       expect(cache.pendingImageCount, 0);
-      await tester.pump(const Duration(seconds: 4));
+      await _settleToRest(tester);
     },
   );
 }

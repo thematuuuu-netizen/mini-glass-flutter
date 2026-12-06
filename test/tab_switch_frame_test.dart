@@ -136,7 +136,11 @@ void main() {
       reason: 'only the newly shown tab may build its Navigator; '
           'the eight hidden Navigators must be reused',
     );
-    expect(popHandlerBuilds, 9);
+    // Round 14, Phase 3: unchanged offstage tab slots are cached on
+    // TwoRowTabScaffold, so only the outgoing tab (7) and newly shown tab (8)
+    // rebuild their NavigatorPopHandler (down from 9, while all 9 mounted
+    // instances remain present below).
+    expect(popHandlerBuilds, 2);
 
     // The instance counts remain the correct ten wrappers / nine built
     // Navigators; the fix lowers build cost, not the number of tabs.

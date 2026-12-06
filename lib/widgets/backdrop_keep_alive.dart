@@ -3,6 +3,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:liquidum/liquidum.dart';
 
+import 'tab_scope.dart';
+
 /// Prevents `liquidum`'s `"Cannot get renderObject of inactive element"` paint
 /// exception without patching the kit package.
 ///
@@ -17,12 +19,12 @@ import 'package:liquidum/liquidum.dart';
 /// -> `_boundary.currentContext?.findRenderObject()`, which throws on the
 /// inactive element.
 ///
-/// [BackdropParkingScope] retakes any deactivated [SafeGlassBackdrop],
-/// [SafeGlassPage], or [SafeGlassTabScaffold] `GlobalKey` during the same
-/// frame's `flushLayout()` pass (before `flushPaint()`) inside an offstage,
-/// ticker-disabled, far-translated (`-1e6, -1e6`) slot so its `_boundary`
-/// element stays active (zero throws, zero overlap with on-screen glass), and
-/// disposes retired slots on the first quiet idle frame once animations rest.
+/// [_DetachableSlotElement] detaches its keyed backdrop child (`_parent ==
+/// null`) on `deactivate`, and [BackdropParkingScope] retakes retired keys in a
+/// deep `0x0` layout boundary (`depth >= 60`, after `GlassPage` and
+/// `RenderSliverList`) before `flushPaint()`, parked offstage with tickers
+/// disabled at `(-1e6, -1e6)`, then disposes them on the first quiet idle
+/// frame once animations and scroll come to rest.
 class BackdropParkingScope extends StatefulWidget {
   const BackdropParkingScope({super.key, required this.child});
 
@@ -36,13 +38,15 @@ class BackdropParkingScope extends StatefulWidget {
   State<BackdropParkingScope> createState() => _BackdropParkingScopeState();
 }
 
-class _BackdropParkingScopeState extends State<BackdropParkingScope> {
+class _BackdropParkingScopeState extends State<BackdropParkingScope>
+    with WidgetsBindingObserver {
   final _BackdropParkingRegistry _registry = _BackdropParkingRegistry();
 
   @override
   void initState() {
     super.initState();
     _registry.scopeActive = true;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
@@ -59,14 +63,20 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _registry.dispose();
     super.dispose();
   }
 
-  void _onPointer(PointerEvent _) => _registry.noteActivity();
+  @override
+  void didChangeMetrics() {
+    _registry.armBeforeFrame();
+  }
+
+  void _onPointer(PointerEvent _) => _registry.armBeforeFrame();
 
   bool _onScroll(ScrollNotification _) {
-    _registry.noteActivity();
+    _registry.armBeforeFrame();
     return false;
   }
 
@@ -93,44 +103,113 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope> {
           width: 0,
           height: 0,
           child: RepaintBoundary(
-            child: _ConstraintToggleHost(
-              registry: _registry,
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints _) {
-                  final List<_RetiredSlot> slots = _registry.takeSnapshotForLayout();
-                  if (slots.isEmpty) {
-                    return const SizedBox.shrink();
-                  }
-                  return Offstage(
-                    offstage: true,
-                    child: TickerMode(
-                      enabled: false,
-                      child: _FarParkTransform(
-                        child: UnconstrainedBox(
-                          child: SizedBox(
-                            width: 800,
-                            height: 800,
-                            child: Stack(
-                              children: <Widget>[
-                                for (final _RetiredSlot slot in slots)
-                                  KeyedSubtree(
-                                    key: ValueKey<GlobalKey>(slot.key),
-                                    child: slot.builder(slot.key),
-                                  ),
-                              ],
-                            ),
+            // Deep 0x0 render chain mounted once at launch so
+            // `_RenderConstraintToggle` (`isRelayoutBoundary == true` under
+            // tight `Size.zero` constraints) has render depth >= 60 — strictly
+            // deeper than every `GlassPage` `LayoutBuilder` and every
+            // `RenderSliverList` in `PipelineOwner.flushLayout()`.
+            child: _DeepRenderChain(
+              depth: 52,
+              child: _ConstraintToggleHost(
+                registry: _registry,
+                child: Offstage(
+                  offstage: true,
+                  child: TickerMode(
+                    enabled: false,
+                    child: _FarParkTransform(
+                      // `StackFit.passthrough` forwards the alternating tight
+                      // `0x0` <-> `1x0` constraints directly to both
+                      // `LayoutBuilder`s so both rebuild whenever armed:
+                      // Pass 1 retakes retired `GlassPage` / scaffold subtrees
+                      // and lays them out with `SizedBox.shrink()`, detaching
+                      // any inner `SafeGlassBackdrop`; Pass 2 immediately
+                      // retakes all retired `SafeGlassBackdrop`s in the same
+                      // layout pass.
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: <Widget>[
+                          LayoutBuilder(
+                            builder:
+                                (BuildContext context, BoxConstraints _) {
+                                  final List<_RetiredSlot> first = _registry
+                                      .takeFirstPassForLayout();
+                                  if (first.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return UnconstrainedBox(
+                                    child: SizedBox(
+                                      width: 800,
+                                      height: 800,
+                                      child: Stack(
+                                        children: <Widget>[
+                                          for (final _RetiredSlot slot in first)
+                                            KeyedSubtree(
+                                              key: ValueKey<GlobalKey>(
+                                                slot.key,
+                                              ),
+                                              child: slot.builder(slot.key),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                           ),
-                        ),
+                          LayoutBuilder(
+                            builder:
+                                (BuildContext context, BoxConstraints _) {
+                                  final List<_RetiredSlot> second = _registry
+                                      .takeSecondPassForLayout();
+                                  if (second.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return UnconstrainedBox(
+                                    child: SizedBox(
+                                      width: 800,
+                                      height: 800,
+                                      child: Stack(
+                                        children: <Widget>[
+                                          for (final _RetiredSlot slot
+                                              in second)
+                                            KeyedSubtree(
+                                              key: ValueKey<GlobalKey>(
+                                                slot.key,
+                                              ),
+                                              child: slot.builder(slot.key),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _DeepRenderChain extends StatelessWidget {
+  const _DeepRenderChain({required this.depth, required this.child});
+
+  final int depth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget current = child;
+    for (var i = 0; i < depth; i++) {
+      current = SizedBox.shrink(child: current);
+    }
+    return current;
   }
 }
 
@@ -150,21 +229,53 @@ class _BackdropParkingRegistry {
   bool _drainRequested = false;
   bool _activitySinceDrainRequest = false;
 
-  final Map<GlobalKey, _RetiredSlot> _retired = <GlobalKey, _RetiredSlot>{};
+  final Map<GlobalKey, _RetiredSlot> _firstPass = <GlobalKey, _RetiredSlot>{};
+  final Map<GlobalKey, _RetiredSlot> _secondPass = <GlobalKey, _RetiredSlot>{};
   _RenderConstraintToggle? _renderToggle;
+
+  bool get hasRetired => _firstPass.isNotEmpty || _secondPass.isNotEmpty;
+
+  bool get canAcceptRetirement =>
+      scopeActive &&
+      !_disposed &&
+      (_renderToggle?.isArmedForCurrentFrame ?? false);
 
   void noteActivity() {
     _activitySinceDrainRequest = true;
   }
 
-  void retire(GlobalKey key, _ParkedSlotBuilder builder) {
-    if (!scopeActive || _disposed) {
+  /// Marks the isolated 0x0 parking boundary dirty for the upcoming frame.
+  ///
+  /// Strictly no-ops during `SchedulerPhase.persistentCallbacks` (`drawFrame`)
+  /// so no `RenderObject` outside an active `LayoutBuilder` or `SliverList` is
+  /// ever mutated during `flushLayout()`.
+  void armBeforeFrame() {
+    if (_disposed || !scopeActive) {
       return;
     }
     _activitySinceDrainRequest = true;
     _drainRequested = false;
-    _retired[key] = _RetiredSlot(key, builder);
-    _renderToggle?.bump();
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _renderToggle?.bumpOutsidePersistentCallbacks();
+    }
+  }
+
+  void retire(
+    GlobalKey key,
+    _ParkedSlotBuilder builder, {
+    required bool secondPass,
+  }) {
+    if (!canAcceptRetirement) {
+      return;
+    }
+    _activitySinceDrainRequest = true;
+    _drainRequested = false;
+    if (secondPass) {
+      _secondPass[key] = _RetiredSlot(key, builder);
+    } else {
+      _firstPass[key] = _RetiredSlot(key, builder);
+    }
     _schedulePostFrame();
   }
 
@@ -173,25 +284,38 @@ class _BackdropParkingRegistry {
       return;
     }
     _activitySinceDrainRequest = true;
-    if (_retired.remove(key) != null) {
-      _renderToggle?.bump();
+    final bool removedFirst = _firstPass.remove(key) != null;
+    final bool removedSecond = _secondPass.remove(key) != null;
+    if ((removedFirst || removedSecond) &&
+        SchedulerBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks) {
+      _renderToggle?.bumpOutsidePersistentCallbacks();
     }
   }
 
-  List<_RetiredSlot> takeSnapshotForLayout() {
-    if (_disposed || _retired.isEmpty) {
+  List<_RetiredSlot> takeFirstPassForLayout() {
+    if (_disposed || !hasRetired) {
       _drainRequested = false;
       return const <_RetiredSlot>[];
     }
     if (_drainRequested) {
-      _drainRequested = false;
       if (!_activitySinceDrainRequest) {
-        _retired.clear();
+        _drainRequested = false;
+        _firstPass.clear();
+        _secondPass.clear();
         return const <_RetiredSlot>[];
       }
+      _drainRequested = false;
       _schedulePostFrame();
     }
-    return _retired.values.toList(growable: false);
+    return _firstPass.values.toList(growable: false);
+  }
+
+  List<_RetiredSlot> takeSecondPassForLayout() {
+    if (_disposed || _secondPass.isEmpty) {
+      return const <_RetiredSlot>[];
+    }
+    return _secondPass.values.toList(growable: false);
   }
 
   void _schedulePostFrame() {
@@ -204,25 +328,27 @@ class _BackdropParkingRegistry {
 
   void _onPostFrame(Duration _) {
     _postFrameScheduled = false;
-    if (_disposed || !scopeActive || _retired.isEmpty) {
+    if (_disposed || !scopeActive || !hasRetired) {
       return;
     }
     if (SchedulerBinding.instance.hasScheduledFrame) {
       _schedulePostFrame();
       return;
     }
-    // Animations and scroll updates have come to rest: request one quiet
-    // layout on the isolated 0x0 parking boundary to drop retired slots so
-    // finalizeTree() disposes them while zero Glass surfaces are dirty.
+    // Animations and scroll updates have come to rest (`postFrameCallbacks`
+    // phase, outside `persistentCallbacks`): request one quiet layout on the
+    // isolated 0x0 parking boundary to dispose retired slots while zero Glass
+    // surfaces are dirty.
     _drainRequested = true;
     _activitySinceDrainRequest = false;
-    _renderToggle?.bump();
+    _renderToggle?.bumpOutsidePersistentCallbacks();
   }
 
   void dispose() {
     _disposed = true;
     scopeActive = false;
-    _retired.clear();
+    _firstPass.clear();
+    _secondPass.clear();
     _renderToggle = null;
   }
 }
@@ -250,11 +376,16 @@ class _RenderConstraintToggle extends RenderBox
   _RenderConstraintToggle(this._registry);
 
   _BackdropParkingRegistry _registry;
+  bool _flip = false;
+  bool _armedForFrame = false;
+
+  bool get isArmedForCurrentFrame => _armedForFrame;
+
   set registry(_BackdropParkingRegistry value) {
-    if (identical(value, _registry)) {
+    if (identical(_registry, value)) {
       return;
     }
-    if (attached && identical(_registry._renderToggle, this)) {
+    if (identical(_registry._renderToggle, this)) {
       _registry._renderToggle = null;
     }
     _registry = value;
@@ -263,13 +394,15 @@ class _RenderConstraintToggle extends RenderBox
     }
   }
 
-  int _generation = 0;
-
-  void bump() {
+  void bumpOutsidePersistentCallbacks() {
     if (!attached) {
       return;
     }
-    _generation++;
+    assert(
+      SchedulerBinding.instance.schedulerPhase !=
+          SchedulerPhase.persistentCallbacks,
+    );
+    _armedForFrame = true;
     markNeedsLayout();
   }
 
@@ -284,29 +417,36 @@ class _RenderConstraintToggle extends RenderBox
     if (identical(_registry._renderToggle, this)) {
       _registry._renderToggle = null;
     }
+    _armedForFrame = false;
     super.detach();
   }
 
   @override
   void performLayout() {
     size = constraints.smallest;
-    child?.layout(
-      BoxConstraints(
-        minWidth: 0,
-        maxWidth: _generation.isEven ? 0 : 1e-6,
-        minHeight: 0,
-        maxHeight: 0,
-      ),
-    );
+    final RenderBox? c = child;
+    if (c != null) {
+      _flip = !_flip;
+      // Alternating tight zero-area constraints (`0x0` <-> `1x0`) forces
+      // descendant `LayoutBuilder`s to rebuild via `invokeLayoutCallback`
+      // whenever this boundary was armed for the frame.
+      c.layout(
+        BoxConstraints.tight(Size(_flip ? 1 : 0, 0)),
+        parentUsesSize: false,
+      );
+    }
+    _armedForFrame = false;
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {}
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
 }
 
-/// Overrides [RenderOffstage.applyPaintTransform]'s zero matrix so a parked
-/// `GlassBackdropState._bounds` resolves at `(-1e6, -1e6)` instead of `(0, 0)`,
-/// guaranteeing `bounds.overlaps(rect) == false` for every on-screen glass.
+/// Translates parked offstage subtrees to `(-1000000, -1000000)` so
+/// `GlassBackdropState._bounds` never overlaps on-screen `[0..w, 0..h]` glass.
 class _FarParkTransform extends SingleChildRenderObjectWidget {
   const _FarParkTransform({super.child});
 
@@ -324,9 +464,179 @@ class _RenderFarParkTransform extends RenderProxyBox {
   }
 }
 
+/// Custom [Element] host with zero extra [RenderObject] (preserving
+/// `host.parent == RenderStack` required by `liquidum`'s `glassShareFor`).
+///
+/// When deactivated outside an already-retiring ancestor, it detaches its
+/// keyed child directly (`deactivateChild`, setting `child._parent = null`) so
+/// [BackdropParkingScope] can retake that [GlobalKey] in the same frame
+/// without triggering Flutter's `Duplicate GlobalKeys` ancestor check.
+class _DetachableSlot extends Widget {
+  const _DetachableSlot({
+    required this.secondPass,
+    required this.parkedBuilder,
+    required this.liveBuilder,
+  });
+
+  final bool secondPass;
+  final _ParkedSlotBuilder parkedBuilder;
+  final _ParkedSlotBuilder liveBuilder;
+
+  @override
+  Element createElement() => _DetachableSlotElement(this);
+}
+
+class _DetachableSlotElement extends Element {
+  _DetachableSlotElement(_DetachableSlot super.widget);
+
+  static int _retiringAncestors = 0;
+
+  final GlobalKey _slotKey = GlobalKey();
+  Element? _child;
+  bool _needsChildUpdate = true;
+
+  _BackdropParkingRegistry? _registry;
+  GlassTabController? _tabs;
+  Animation<double>? _routeAnimation;
+  Animation<double>? _routeSecondaryAnimation;
+
+  _DetachableSlot get _slotWidget => widget as _DetachableSlot;
+
+  @override
+  bool get debugDoingBuild => false;
+
+  @override
+  Element? get renderObjectAttachingChild => _child;
+
+  @override
+  void visitChildren(ElementVisitor visitor) {
+    final Element? child = _child;
+    if (child != null) {
+      visitor(child);
+    }
+  }
+
+  @override
+  void forgetChild(Element child) {
+    assert(child == _child);
+    _child = null;
+    super.forgetChild(child);
+  }
+
+  void _onPreFrameSignal() {
+    _registry?.armBeforeFrame();
+  }
+
+  void _bindSignals() {
+    _registry = BackdropParkingScope._maybeOf(this);
+
+    final GlassTabController? nextTabs =
+        dependOnInheritedWidgetOfExactType<TabScope>()?.controller;
+    if (!identical(nextTabs, _tabs)) {
+      _tabs?.removeListener(_onPreFrameSignal);
+      _tabs = nextTabs;
+      _tabs?.addListener(_onPreFrameSignal);
+    }
+
+    final ModalRoute<dynamic>? route = ModalRoute.of(this);
+    final Animation<double>? nextAnim = route?.animation;
+    if (!identical(nextAnim, _routeAnimation)) {
+      _routeAnimation?.removeListener(_onPreFrameSignal);
+      _routeAnimation = nextAnim;
+      _routeAnimation?.addListener(_onPreFrameSignal);
+    }
+    final Animation<double>? nextSecondary = route?.secondaryAnimation;
+    if (!identical(nextSecondary, _routeSecondaryAnimation)) {
+      _routeSecondaryAnimation?.removeListener(_onPreFrameSignal);
+      _routeSecondaryAnimation = nextSecondary;
+      _routeSecondaryAnimation?.addListener(_onPreFrameSignal);
+    }
+  }
+
+  void _unbindSignals() {
+    _tabs?.removeListener(_onPreFrameSignal);
+    _tabs = null;
+    _routeAnimation?.removeListener(_onPreFrameSignal);
+    _routeAnimation = null;
+    _routeSecondaryAnimation?.removeListener(_onPreFrameSignal);
+    _routeSecondaryAnimation = null;
+  }
+
+  @override
+  void mount(Element? parent, Object? newSlot) {
+    super.mount(parent, newSlot);
+    _bindSignals();
+    _needsChildUpdate = false;
+    _child = updateChild(null, _slotWidget.liveBuilder(_slotKey), slot);
+  }
+
+  @override
+  void update(_DetachableSlot newWidget) {
+    super.update(newWidget);
+    _needsChildUpdate = true;
+    rebuild(force: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindSignals();
+  }
+
+  @override
+  void performRebuild() {
+    if (_needsChildUpdate || _child == null) {
+      _needsChildUpdate = false;
+      _child = updateChild(_child, _slotWidget.liveBuilder(_slotKey), slot);
+    }
+    super.performRebuild();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _bindSignals();
+    _registry?.unretire(_slotKey);
+    _needsChildUpdate = false;
+    _child = updateChild(_child, _slotWidget.liveBuilder(_slotKey), slot);
+  }
+
+  @override
+  void deactivate() {
+    final _BackdropParkingRegistry? registry = _registry;
+    _unbindSignals();
+    final Element? child = _child;
+    if (_retiringAncestors == 0 &&
+        child != null &&
+        registry != null &&
+        registry.canAcceptRetirement) {
+      _retiringAncestors++;
+      try {
+        _child = null;
+        deactivateChild(child);
+      } finally {
+        _retiringAncestors--;
+      }
+      registry.retire(
+        _slotKey,
+        _slotWidget.parkedBuilder,
+        secondPass: _slotWidget.secondPass,
+      );
+    }
+    super.deactivate();
+  }
+
+  @override
+  void unmount() {
+    _unbindSignals();
+    _registry = null;
+    super.unmount();
+  }
+}
+
 /// Drop-in wrapper around [GlassBackdrop] whose internal `_boundary` element
 /// never remains in `_inactiveElements` during `flushPaint()`.
-class SafeGlassBackdrop extends StatefulWidget {
+class SafeGlassBackdrop extends StatelessWidget {
   const SafeGlassBackdrop({super.key, required this.child});
 
   final Widget child;
@@ -335,42 +645,17 @@ class SafeGlassBackdrop extends StatefulWidget {
       GlassBackdrop(key: key, child: const SizedBox.shrink());
 
   @override
-  State<SafeGlassBackdrop> createState() => _SafeGlassBackdropState();
-}
-
-class _SafeGlassBackdropState extends State<SafeGlassBackdrop> {
-  final GlobalKey _backdropKey = GlobalKey();
-  _BackdropParkingRegistry? _registry;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.noteActivity();
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.unretire(_backdropKey);
-  }
-
-  @override
-  void deactivate() {
-    _registry?.retire(_backdropKey, SafeGlassBackdrop._buildParked);
-    super.deactivate();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      GlassBackdrop(key: _backdropKey, child: widget.child);
+  Widget build(BuildContext context) => _DetachableSlot(
+    secondPass: true,
+    parkedBuilder: _buildParked,
+    liveBuilder: (GlobalKey key) => GlassBackdrop(key: key, child: child),
+  );
 }
 
 /// Drop-in wrapper around [GlassPage] whose internal [GlassBackdrop]
 /// (`liquidum/lib/src/bars/page.dart:941`) never remains in
 /// `_inactiveElements` during `flushPaint()`.
-class SafeGlassPage extends StatefulWidget {
+class SafeGlassPage extends StatelessWidget {
   const SafeGlassPage({
     super.key,
     this.title,
@@ -404,55 +689,31 @@ class SafeGlassPage extends StatefulWidget {
       GlassPage(key: key, child: const SizedBox.shrink());
 
   @override
-  State<SafeGlassPage> createState() => _SafeGlassPageState();
-}
-
-class _SafeGlassPageState extends State<SafeGlassPage> {
-  final GlobalKey _pageKey = GlobalKey();
-  _BackdropParkingRegistry? _registry;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.noteActivity();
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.unretire(_pageKey);
-  }
-
-  @override
-  void deactivate() {
-    _registry?.retire(_pageKey, SafeGlassPage._buildParked);
-    super.deactivate();
-  }
-
-  @override
-  Widget build(BuildContext context) => GlassPage(
-    key: _pageKey,
-    title: widget.title,
-    largeTitle: widget.largeTitle,
-    onBack: widget.onBack,
-    leading: widget.leading,
-    actions: widget.actions,
-    toolbar: widget.toolbar,
-    searchController: widget.searchController,
-    searchPlaceholder: widget.searchPlaceholder,
-    onSearchChanged: widget.onSearchChanged,
-    onSearchSubmitted: widget.onSearchSubmitted,
-    backgroundColor: widget.backgroundColor,
-    child: widget.child,
+  Widget build(BuildContext context) => _DetachableSlot(
+    secondPass: false,
+    parkedBuilder: _buildParked,
+    liveBuilder: (GlobalKey key) => GlassPage(
+      key: key,
+      title: title,
+      largeTitle: largeTitle,
+      onBack: onBack,
+      leading: leading,
+      actions: actions,
+      toolbar: toolbar,
+      searchController: searchController,
+      searchPlaceholder: searchPlaceholder,
+      onSearchChanged: onSearchChanged,
+      onSearchSubmitted: onSearchSubmitted,
+      backgroundColor: backgroundColor,
+      child: child,
+    ),
   );
 }
 
 /// Drop-in wrapper around [GlassTabScaffold] (landscape orientation) whose
 /// internal [GlassBackdrop] (`liquidum/lib/src/tab_scaffold.dart:481`) never
 /// remains in `_inactiveElements` during `flushPaint()` on rotation.
-class SafeGlassTabScaffold extends StatefulWidget {
+class SafeGlassTabScaffold extends StatelessWidget {
   const SafeGlassTabScaffold({
     super.key,
     required this.tabs,
@@ -514,57 +775,33 @@ class SafeGlassTabScaffold extends StatefulWidget {
   );
 
   @override
-  State<SafeGlassTabScaffold> createState() => _SafeGlassTabScaffoldState();
-}
-
-class _SafeGlassTabScaffoldState extends State<SafeGlassTabScaffold> {
-  final GlobalKey _scaffoldKey = GlobalKey();
-  _BackdropParkingRegistry? _registry;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.noteActivity();
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _registry = BackdropParkingScope._maybeOf(context);
-    _registry?.unretire(_scaffoldKey);
-  }
-
-  @override
-  void deactivate() {
-    _registry?.retire(_scaffoldKey, SafeGlassTabScaffold._buildParked);
-    super.deactivate();
-  }
-
-  @override
-  Widget build(BuildContext context) => GlassTabScaffold(
-    key: _scaffoldKey,
-    tabs: widget.tabs,
-    selectedColor: widget.selectedColor,
-    unselectedColor: widget.unselectedColor,
-    badgeColor: widget.badgeColor,
-    brightness: widget.brightness,
-    adaptive: widget.adaptive,
-    labelStyle: widget.labelStyle,
-    glassColor: widget.glassColor,
-    indicatorColor: widget.indicatorColor,
-    lensColor: widget.lensColor,
-    glass: widget.glass,
-    indicator: widget.indicator,
-    lens: widget.lens,
-    backgroundColor: widget.backgroundColor,
-    barMargin: widget.barMargin,
-    barPadding: widget.barPadding,
-    accessory: widget.accessory,
-    minimizeOnScroll: widget.minimizeOnScroll,
-    reduceTransparency: widget.reduceTransparency,
-    initialIndex: widget.initialIndex,
-    onTabChanged: widget.onTabChanged,
-    controller: widget.controller,
+  Widget build(BuildContext context) => _DetachableSlot(
+    secondPass: false,
+    parkedBuilder: _buildParked,
+    liveBuilder: (GlobalKey key) => GlassTabScaffold(
+      key: key,
+      tabs: tabs,
+      selectedColor: selectedColor,
+      unselectedColor: unselectedColor,
+      badgeColor: badgeColor,
+      brightness: brightness,
+      adaptive: adaptive,
+      labelStyle: labelStyle,
+      glassColor: glassColor,
+      indicatorColor: indicatorColor,
+      lensColor: lensColor,
+      glass: glass,
+      indicator: indicator,
+      lens: lens,
+      backgroundColor: backgroundColor,
+      barMargin: barMargin,
+      barPadding: barPadding,
+      accessory: accessory,
+      minimizeOnScroll: minimizeOnScroll,
+      reduceTransparency: reduceTransparency,
+      initialIndex: initialIndex,
+      onTabChanged: onTabChanged,
+      controller: controller,
+    ),
   );
 }

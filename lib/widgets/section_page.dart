@@ -51,7 +51,7 @@ class SectionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     RebuildCounter.record(SectionPage);
     final AppSettings s = AppScope.of(context);
-    return SafeGlassPage(
+    final Widget page = SafeGlassPage(
       title: title,
       largeTitle: true,
       onBack: onBack,
@@ -150,6 +150,30 @@ class SectionPage extends StatelessWidget {
           );
         },
       ),
+    );
+    // `GlassPage.build` (`liquidum/lib/src/bars/page.dart:892`) calls unscoped
+    // `MediaQuery.of(context)` even when `toolbar.isEmpty && !_hasSearch`
+    // (where `viewInsets` is unused). Zeroing `viewInsets` above `GlassPage`
+    // keeps `MediaQueryData` identical across Android `adjustResize` keyboard
+    // frames so `MediaQuery.updateShouldNotify` is false and neither
+    // `GlassPage` nor the section's list rebuilds while typing in an Alert.
+    return toolbar.isEmpty ? _ZeroViewInsetsMediaQuery(child: page) : page;
+  }
+}
+
+class _ZeroViewInsetsMediaQuery extends StatelessWidget {
+  const _ZeroViewInsetsMediaQuery({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.viewInsets == EdgeInsets.zero
+          ? media
+          : media.copyWith(viewInsets: EdgeInsets.zero),
+      child: child,
     );
   }
 }

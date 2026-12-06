@@ -174,32 +174,64 @@ class _Environment extends StatelessWidget {
   Widget build(BuildContext context) {
     RebuildCounter.record(_Environment);
     final AppSettings s = AppScope.of(context);
+    final Widget body = Directionality(
+      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
+      // Round 8, Phase B: no gradient clock and no Activity wrapper —
+      // the background is a static photo, so nothing animates at rest
+      // and the kit's own frame-driven rules are the whole story. The
+      // one thing kept from that wrapper is the scroll measurement
+      // window (Fix Prompt 9, A11): any real scroll opens the counter's
+      // `scroll` run, wherever the notification comes from.
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (ScrollNotification n) {
+          if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) != 0) {
+            RebuildCounter.flow('scroll');
+          }
+          return false;
+        },
+        child: child,
+      ),
+    );
+    // Keep `_Environment` unsubscribed from `MediaQuery` and pass `body`
+    // pre-built into `_SettingsMediaQuery`, preserving constant widget-tree
+    // depth when Settings toggles while ensuring keyboard `viewInsets` frames
+    // never rebuild `_Environment`, `Shell`, `TwoRowTabScaffold`, or tabs.
+    return _SettingsMediaQuery(
+      appearance: s.appearance,
+      reduceMotion: s.reduceMotion,
+      increaseContrast: s.increaseContrast,
+      boldText: s.boldText,
+      child: body,
+    );
+  }
+}
+
+class _SettingsMediaQuery extends StatelessWidget {
+  const _SettingsMediaQuery({
+    required this.appearance,
+    required this.reduceMotion,
+    required this.increaseContrast,
+    required this.boldText,
+    required this.child,
+  });
+
+  final Brightness? appearance;
+  final bool reduceMotion;
+  final bool increaseContrast;
+  final bool boldText;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     final MediaQueryData media = MediaQuery.of(context);
     return MediaQuery(
       data: media.copyWith(
-        platformBrightness: s.appearance ?? media.platformBrightness,
-        disableAnimations: s.reduceMotion || media.disableAnimations,
-        highContrast: s.increaseContrast || media.highContrast,
-        boldText: s.boldText || media.boldText,
+        platformBrightness: appearance ?? media.platformBrightness,
+        disableAnimations: reduceMotion || media.disableAnimations,
+        highContrast: increaseContrast || media.highContrast,
+        boldText: boldText || media.boldText,
       ),
-      child: Directionality(
-        textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-        // Round 8, Phase B: no gradient clock and no Activity wrapper —
-        // the background is a static photo, so nothing animates at rest
-        // and the kit's own frame-driven rules are the whole story. The
-        // one thing kept from that wrapper is the scroll measurement
-        // window (Fix Prompt 9, A11): any real scroll opens the counter's
-        // `scroll` run, wherever the notification comes from.
-        child: NotificationListener<ScrollNotification>(
-          onNotification: (ScrollNotification n) {
-            if (n is ScrollUpdateNotification && (n.scrollDelta ?? 0) != 0) {
-              RebuildCounter.flow('scroll');
-            }
-            return false;
-          },
-          child: child,
-        ),
-      ),
+      child: child,
     );
   }
 }

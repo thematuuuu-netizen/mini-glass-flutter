@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:liquidum/liquidum.dart';
 
 import '../debug/rebuild_counter.dart';
@@ -119,6 +120,12 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
   // itself so a scaffold rebuild only updates the active/inactive pop handler
   // around it; Flutter can then skip every hidden Navigator by identity.
   final List<Widget?> _navigatorPages = <Widget?>[];
+  // Cache each tab slot's Offstage > TickerMode > ExcludeFocus > HeroMode
+  // subtree so a tab switch only rebuilds the outgoing and incoming slots
+  // (2x instead of 10x), and non-tab rebuilds rebuild 0 slots.
+  final List<Widget?> _slotWidgets = <Widget?>[];
+  final List<bool?> _slotActive = <bool?>[];
+  final List<bool> _slotBuilt = <bool>[];
   final FocusNode _searchFocus = FocusNode();
   // Tabs whose navigator has been built, and is kept.
   final Set<int> _built = <int>{};
@@ -235,9 +242,16 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
       _navigators.add(GlobalKey<NavigatorState>());
       _heroes.add(HeroController());
       _navigatorPages.add(null);
+      _slotWidgets.add(null);
+      _slotActive.add(null);
+      _slotBuilt.add(false);
     }
-    final MediaQueryData media = MediaQuery.of(context);
-    final EdgeInsets inset = media.viewPadding;
+    // Subscribe ONLY to `viewPadding` (system safe area), never to unscoped
+    // `MediaQuery.of(context)`. Keyboard `viewInsets` only matters for lifting
+    // the bars when the search field itself is focused (`_searchFocus`), so
+    // opening the keyboard in an Alert or page never rebuilds the scaffold,
+    // the 10 tab slots, or either `GlassTabBar` (`didUpdateWidget -> _wake`).
+    final EdgeInsets inset = MediaQuery.viewPaddingOf(context);
     final TextDirection direction = Directionality.of(context);
     final bool rtl = direction == TextDirection.rtl;
     // The kit scaffold's margin: 21pt from the sides and the bottom (13pt
@@ -260,10 +274,6 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
     );
     const double gap = GlassTabBar.accessoryGap;
     final double barSpace = margin.bottom + bottomHeight + gap + topHeight;
-    final double keyboard = media.viewInsets.bottom;
-    final double barBottom = _searchFocus.hasFocus && keyboard > 0
-        ? keyboard + 8
-        : margin.bottom;
     final int index = _index;
     _built.add(index);
     final bool searching = index == _search;
@@ -368,6 +378,39 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
           if (d >= widget.topRow) d - widget.topRow,
     ];
 
+    final Widget topRowWidget = row(
+      count: top.length,
+      search: false,
+      dots: topDots,
+      child: bar(
+        items: top,
+        selected: inTop ? index : _topRest,
+        active: inTop,
+        offset: 0,
+        accessory: widget.accessory,
+      ),
+    );
+    final Widget bottomRowWidget = row(
+      count: bottom.length,
+      search: true,
+      dots: bottomDots,
+      child: bar(
+        items: bottom,
+        // The search tab is the bar's last index (`GlassTabBar.search`).
+        selected: searching
+            ? bottom.length
+            : inTop
+            ? _bottomRest
+            : index - widget.topRow,
+        active: !inTop,
+        offset: widget.topRow,
+        search: GlassTabItem(
+          icon: const Icon(CupertinoIcons.search),
+          label: 'Search',
+        ),
+      ),
+    );
+
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -379,15 +422,8 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
                     CupertinoTheme.of(context).scaffoldBackgroundColor,
                     context,
                   ),
-              child: MediaQuery(
-                data: media.copyWith(
-                  padding: media.padding.copyWith(
-                    bottom: math.max(media.padding.bottom, barSpace),
-                  ),
-                  viewPadding: inset.copyWith(
-                    bottom: math.max(inset.bottom, barSpace),
-                  ),
-                ),
+              child: _BarSpaceMediaQuery(
+                barSpace: barSpace,
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: _onScroll,
                   child: _Pages(
@@ -399,21 +435,7 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
                         // navigator, offstage; its page itself is culled
                         // by `Dormant` (R3-10).
                         for (var i = 0; i < widget.pages.length; i++)
-                          Offstage(
-                            offstage: i != index,
-                            child: TickerMode(
-                              enabled: i == index,
-                              child: ExcludeFocus(
-                                excluding: i != index,
-                                child: HeroMode(
-                                  enabled: i == index,
-                                  child: _built.contains(i)
-                                      ? _page(i, i == index)
-                                      : const SizedBox(),
-                                ),
-                              ),
-                            ),
-                          ),
+                          _slot(i, index),
                       ],
                     ),
                   ),
@@ -422,47 +444,21 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
             ),
           ),
         ),
-        Positioned(
+        _TabBarPositioned(
           left: margin.left,
           right: margin.right,
-          bottom: barBottom + bottomHeight + gap,
-          child: row(
-            count: top.length,
-            search: false,
-            dots: topDots,
-            child: bar(
-              items: top,
-              selected: inTop ? index : _topRest,
-              active: inTop,
-              offset: 0,
-              accessory: widget.accessory,
-            ),
-          ),
+          marginBottom: margin.bottom,
+          extraBottom: bottomHeight + gap,
+          liftWithKeyboard: _searchFocus.hasFocus,
+          child: topRowWidget,
         ),
-        Positioned(
+        _TabBarPositioned(
           left: margin.left,
           right: margin.right,
-          bottom: barBottom,
-          child: row(
-            count: bottom.length,
-            search: true,
-            dots: bottomDots,
-            child: bar(
-              items: bottom,
-              // The search tab is the bar's last index (`GlassTabBar.search`).
-              selected: searching
-                  ? bottom.length
-                  : inTop
-                  ? _bottomRest
-                  : index - widget.topRow,
-              active: !inTop,
-              offset: widget.topRow,
-              search: GlassTabItem(
-                icon: const Icon(CupertinoIcons.search),
-                label: 'Search',
-              ),
-            ),
-          ),
+          marginBottom: margin.bottom,
+          extraBottom: 0,
+          liftWithKeyboard: _searchFocus.hasFocus,
+          child: bottomRowWidget,
         ),
       ],
     );
@@ -515,6 +511,30 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
         : x + _icon / 2 - _badgeOverlap;
   }
 
+  Widget _slot(int i, int activeIndex) {
+    final bool active = i == activeIndex;
+    final bool built = _built.contains(i);
+    final Widget? cached = _slotWidgets[i];
+    if (cached != null && _slotActive[i] == active && _slotBuilt[i] == built) {
+      return cached;
+    }
+    _slotActive[i] = active;
+    _slotBuilt[i] = built;
+    return _slotWidgets[i] = Offstage(
+      offstage: !active,
+      child: TickerMode(
+        enabled: active,
+        child: ExcludeFocus(
+          excluding: !active,
+          child: HeroMode(
+            enabled: active,
+            child: built ? _page(i, active) : const SizedBox(),
+          ),
+        ),
+      ),
+    );
+  }
+
   // A tab's navigator, whose first route is the tab's page (as the kit's).
   // Only the pop handler follows the active tab; the Navigator widget is
   // stable for the lifetime of the tab.
@@ -535,6 +555,63 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
         settings: settings,
         pageBuilder: (BuildContext context, _, _) => _Root(index: i),
       ),
+    );
+  }
+}
+
+class _BarSpaceMediaQuery extends StatelessWidget {
+  const _BarSpaceMediaQuery({required this.barSpace, required this.child});
+
+  final double barSpace;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(
+          bottom: math.max(media.padding.bottom, barSpace),
+        ),
+        viewPadding: media.viewPadding.copyWith(
+          bottom: math.max(media.viewPadding.bottom, barSpace),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _TabBarPositioned extends StatelessWidget {
+  const _TabBarPositioned({
+    required this.left,
+    required this.right,
+    required this.marginBottom,
+    required this.extraBottom,
+    required this.liftWithKeyboard,
+    required this.child,
+  });
+
+  final double left;
+  final double right;
+  final double marginBottom;
+  final double extraBottom;
+  final bool liftWithKeyboard;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double keyboard = liftWithKeyboard
+        ? MediaQuery.viewInsetsOf(context).bottom
+        : 0;
+    final double barBottom = liftWithKeyboard && keyboard > 0
+        ? keyboard + 8
+        : marginBottom;
+    return Positioned(
+      left: left,
+      right: right,
+      bottom: barBottom + extraBottom,
+      child: child,
     );
   }
 }
@@ -561,7 +638,8 @@ class _Pages extends InheritedWidget {
   final List<Widget> pages;
 
   @override
-  bool updateShouldNotify(_Pages oldWidget) => oldWidget.pages != pages;
+  bool updateShouldNotify(_Pages oldWidget) =>
+      !listEquals(oldWidget.pages, pages);
 }
 
 /// The kit's tab bar values this host needs, from `GlassTabBarPhysics`

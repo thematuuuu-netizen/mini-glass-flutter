@@ -107,10 +107,11 @@ void main() {
           reason: 'Every visible GlassSection surface must share the page '
               'backdrop instead of creating a private capture',
         );
-        glassPageShare ??= share;
-        expect(share, same(glassPageShare));
-        expect(share!.frostKey, same(glassPageShare.frostKey));
-        expect(share.glassKey, same(glassPageShare.glassKey));
+        final GlassShare resolved = share!;
+        final GlassShare expected = glassPageShare ??= resolved;
+        expect(resolved, same(expected));
+        expect(resolved.frostKey, same(expected.frostKey));
+        expect(resolved.glassKey, same(expected.glassKey));
       }
 
       // 2. ButtonsSection: all page-level buttons (outside FeaturedPhoto)

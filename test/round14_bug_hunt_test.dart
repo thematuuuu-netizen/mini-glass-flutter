@@ -9,6 +9,7 @@ import 'package:mini_glass/debug/history_panel.dart';
 import 'package:mini_glass/debug/rebuild_counter.dart';
 import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/sections/tab_bar_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 import 'package:mini_glass/widgets/section_page.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
@@ -198,6 +199,58 @@ void main() {
         ).first,
       );
       expect(find.text('Taps: 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Bug-hunt 4: selecting a demo tab in TabBarSection rebuilds only that '
+    'GlassTabBar without rebuilding TabBarSection or sibling demo bars',
+    (WidgetTester tester) async {
+      tester.view
+        ..devicePixelRatio = 2.75
+        ..physicalSize = const Size(1220, 2712);
+      addTearDown(tester.view.reset);
+
+      final AppSettings settings = AppSettings()..measurements = false;
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(MiniGlassApp(settings: settings));
+      await tester.pump();
+      final GlassTabController tabs = TabScope.of(
+        tester.element(find.byType(GlassSection)),
+      );
+      tabs.index = Tabs.tabBar;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final Finder demoBars = find.descendant(
+        of: find.byType(TabBarSection),
+        matching: find.byType(GlassTabBar),
+      );
+      expect(demoBars, findsWidgets);
+      final GlassTabBar firstDemoBar = tester.widget<GlassTabBar>(
+        demoBars.first,
+      );
+      expect(firstDemoBar.selectedIndex, 0);
+
+      final List<Element> rebuilt = <Element>[];
+      final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element e, bool _) {
+        rebuilt.add(e);
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+      firstDemoBar.onSelected!(2);
+      await tester.pump();
+      debugOnRebuildDirtyWidget = previous;
+
+      expect(rebuilt.where((Element e) => e.widget is TabBarSection), isEmpty);
+      expect(rebuilt.where((Element e) => e.widget is SectionPage), isEmpty);
+      expect(
+        rebuilt.where((Element e) => e.widget is GlassTabBar).length,
+        1,
+      );
+      expect(tester.widget<GlassTabBar>(demoBars.first).selectedIndex, 2);
     },
   );
 }

@@ -37,15 +37,21 @@ class TabBarSection extends StatefulWidget {
 }
 
 class _TabBarSectionState extends State<TabBarSection> {
-  int _plain = 0;
-  int _colors = 1;
-  int _brand = 0;
-  int _extras = 0;
-  bool _minimized = false;
+  final ValueNotifier<int> _plain = ValueNotifier<int>(0);
+  final ValueNotifier<int> _colors = ValueNotifier<int>(1);
+  final ValueNotifier<int> _brand = ValueNotifier<int>(0);
+  final ValueNotifier<(int, bool)> _extras = ValueNotifier<(int, bool)>((
+    0,
+    false,
+  ));
   final TextEditingController _query = TextEditingController();
 
   @override
   void dispose() {
+    _plain.dispose();
+    _colors.dispose();
+    _brand.dispose();
+    _extras.dispose();
     _query.dispose();
     super.dispose();
   }
@@ -92,7 +98,6 @@ class _TabBarSectionState extends State<TabBarSection> {
   Widget build(BuildContext context) {
     RebuildCounter.record(TabBarSection);
     final AppTokens t = context.tokens;
-    final AppSettings s = AppScope.of(context);
     final AppColors c = t.colors;
     return SectionPage(
       title: 'Tab Bar',
@@ -104,10 +109,13 @@ class _TabBarSectionState extends State<TabBarSection> {
                 'them.',
             framed: false,
             child: Center(
-              child: GlassTabBar(
-                items: _three,
-                selectedIndex: _plain,
-                onSelected: (int i) => setState(() => _plain = i),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _plain,
+                builder: (BuildContext context, int plain, _) => GlassTabBar(
+                  items: _three,
+                  selectedIndex: plain,
+                  onSelected: (int i) => _plain.value = i,
+                ),
               ),
             ),
           ),
@@ -117,13 +125,16 @@ class _TabBarSectionState extends State<TabBarSection> {
             footer: 'The indicator\u2019s colour at rest, the lens\u2019s '
                 'while it moves.',
             framed: false,
-            child: GlassTabBar(
-              items: _four,
-              selectedIndex: _colors,
-              onSelected: (int i) => setState(() => _colors = i),
-              selectedColor: CupertinoColors.systemIndigo,
-              indicatorColor: c.demoIndicator,
-              lensColor: c.demoLens,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _colors,
+              builder: (BuildContext context, int colors, _) => GlassTabBar(
+                items: _four,
+                selectedIndex: colors,
+                onSelected: (int i) => _colors.value = i,
+                selectedColor: CupertinoColors.systemIndigo,
+                indicatorColor: c.demoIndicator,
+                lensColor: c.demoLens,
+              ),
             ),
           ),
         ),
@@ -135,29 +146,32 @@ class _TabBarSectionState extends State<TabBarSection> {
                 'selection.',
             framed: false,
             child: Center(
-              child: GlassTabBar(
-                items: _three,
-                selectedIndex: _brand,
-                onSelected: (int i) => setState(() => _brand = i),
-                brightness: Brightness.dark,
-                adaptive: false,
-                padding: EdgeInsets.all(t.space8),
-                glass: GlassDecoration(
-                  color: c.demoTile,
-                  fill: GlassFill.paint,
-                  shadows: <BoxShadow>[
-                    BoxShadow(
-                      color: c.demoShadow,
-                      offset: Offset(0, t.space4),
-                      blurRadius: t.space16,
-                    ),
-                  ],
-                ),
-                indicator: GlassDecoration(
-                  gradient: LinearGradient(
-                    colors: <Color>[c.indigo, c.purple],
+              child: ValueListenableBuilder<int>(
+                valueListenable: _brand,
+                builder: (BuildContext context, int brand, _) => GlassTabBar(
+                  items: _three,
+                  selectedIndex: brand,
+                  onSelected: (int i) => _brand.value = i,
+                  brightness: Brightness.dark,
+                  adaptive: false,
+                  padding: EdgeInsets.all(t.space8),
+                  glass: GlassDecoration(
+                    color: c.demoTile,
+                    fill: GlassFill.paint,
+                    shadows: <BoxShadow>[
+                      BoxShadow(
+                        color: c.demoShadow,
+                        offset: Offset(0, t.space4),
+                        blurRadius: t.space16,
+                      ),
+                    ],
                   ),
-                  fill: GlassFill.paint,
+                  indicator: GlassDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[c.indigo, c.purple],
+                    ),
+                    fill: GlassFill.paint,
+                  ),
                 ),
               ),
             ),
@@ -167,43 +181,49 @@ class _TabBarSectionState extends State<TabBarSection> {
             footer: 'Minimized, the bar shrinks to its selected tab: tap '
                 'it to expand.',
             framed: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                GlassTabBar(
-                  items: _three,
-                  selectedIndex: _extras,
-                  onSelected: (int i) => setState(() {
-                    _extras = i;
-                    _minimized = false;
-                  }),
-                  search: const GlassTabItem(
-                    icon: Icon(CupertinoIcons.search),
-                    label: 'Search',
-                  ),
-                  searchController: _query,
-                  accessory: const NowPlaying(),
-                  minimized: _minimized,
-                  onExpand: () => setState(() => _minimized = false),
-                ),
-                SizedBox(height: t.space16),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: GlassButton(
-                    label: _minimized ? 'Expand' : 'Minimize',
-                    icon: CupertinoIcons.arrow_down_right_arrow_up_left,
-                    onPressed: () =>
-                        setState(() => _minimized = !_minimized),
-                  ),
-                ),
-              ],
+            child: ValueListenableBuilder<(int, bool)>(
+              valueListenable: _extras,
+              builder:
+                  (BuildContext context, (int, bool) state, Widget? _) {
+                    final (int extras, bool minimized) = state;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        GlassTabBar(
+                          items: _three,
+                          selectedIndex: extras,
+                          onSelected: (int i) => _extras.value = (i, false),
+                          search: const GlassTabItem(
+                            icon: Icon(CupertinoIcons.search),
+                            label: 'Search',
+                          ),
+                          searchController: _query,
+                          accessory: const NowPlaying(),
+                          minimized: minimized,
+                          onExpand: () => _extras.value = (extras, false),
+                        ),
+                        SizedBox(height: t.space16),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: GlassButton(
+                            label: minimized ? 'Expand' : 'Minimize',
+                            icon:
+                                CupertinoIcons.arrow_down_right_arrow_up_left,
+                            onPressed: () =>
+                                _extras.value = (extras, !minimized),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
             ),
           ),
         ),
         // Settings rows: a plain grouped list, as the kit's showcase's
         // (example/lib/showcase/plan.dart, `_Group`).
-        SectionSlot.single(
-          (BuildContext context) => Block(
+        SectionSlot.single((BuildContext context) {
+          final AppSettings s = AppScope.of(context);
+          return Block(
             caption: 'The app\u2019s bar',
             child: Group(
               children: <Widget>[
@@ -243,8 +263,8 @@ class _TabBarSectionState extends State<TabBarSection> {
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        }),
         // Rows to scroll under the bar (the kit's features.dart): plain,
         // moved as the list scrolls, not repainted.
         SectionSlot.single(

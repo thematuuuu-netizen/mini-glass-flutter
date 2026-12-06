@@ -38,6 +38,10 @@ Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
             .first,
       )
       .position;
+  if (target.evaluate().isEmpty && pos.pixels > 0) {
+    pos.jumpTo(0);
+    await tester.pump();
+  }
   for (var step = 0; step < 12 && target.evaluate().isEmpty; step++) {
     pos.jumpTo((pos.pixels + 240).clamp(0.0, pos.maxScrollExtent));
     await tester.pump();
@@ -60,58 +64,59 @@ void main() {
 
       final List<FlutterErrorDetails> errors = <FlutterErrorDetails>[];
       final FlutterExceptionHandler? previous = FlutterError.onError;
-      FlutterError.onError = errors.add;
-      addTearDown(() => FlutterError.onError = previous);
-
       final AppSettings settings = AppSettings()..measurements = false;
       addTearDown(settings.dispose);
 
-      await tester.pumpWidget(MiniGlassApp(settings: settings));
-      await tester.pump();
-      final GlassTabController tabs = TabScope.of(
-        tester.element(find.byType(GlassSection)),
-      );
-      tabs.index = Tabs.sheets;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      FlutterError.onError = errors.add;
+      try {
+        await tester.pumpWidget(MiniGlassApp(settings: settings));
+        await tester.pump();
+        final GlassTabController tabs = TabScope.of(
+          tester.element(find.byType(GlassSection)),
+        );
+        tabs.index = Tabs.sheets;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
-      // 1) Single text-field alert (_renameAlert): focus, type, tap Save, and
-      // step frame-by-frame across the 300ms reverse transition.
-      final Finder textFieldButton = _glassButton('Text field');
-      await _scrollSectionTo(tester, textFieldButton);
-      await tester.tap(textFieldButton);
-      for (var i = 0; i < 25; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await tester.enterText(_alertField('Name'), 'Northern Sky');
-      await tester.pump();
-      await tester.tap(find.text('Save'));
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await _scrollSectionTo(tester, find.textContaining('Northern Sky'));
-      expect(find.textContaining('Northern Sky'), findsOneWidget);
+        // 1) Single text-field alert (_renameAlert): focus, type, tap Save, and
+        // step frame-by-frame across the 300ms reverse transition.
+        final Finder textFieldButton = _glassButton('Text field');
+        await _scrollSectionTo(tester, textFieldButton);
+        await tester.tap(textFieldButton);
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.enterText(_alertField('Name'), 'Northern Sky');
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await _scrollSectionTo(tester, find.textContaining('Northern Sky'));
+        expect(find.textContaining('Northern Sky'), findsOneWidget);
 
-      // 2) Two-fields alert (_signInAlert): focus both fields, tap Sign In, and
-      // step frame-by-frame across the 300ms reverse transition.
-      final Finder twoFieldsButton = _glassButton('Two fields');
-      await _scrollSectionTo(tester, twoFieldsButton);
-      await tester.tap(twoFieldsButton);
-      for (var i = 0; i < 25; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
+        // 2) Two-fields alert (_signInAlert): focus both fields, tap Sign In,
+        // and step frame-by-frame across the 300ms reverse transition.
+        final Finder twoFieldsButton = _glassButton('Two fields');
+        await _scrollSectionTo(tester, twoFieldsButton);
+        await tester.tap(twoFieldsButton);
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final Finder emailField = _alertField('Email');
+        final Finder passwordField = _alertField('Password');
+        expect(emailField, findsOneWidget);
+        expect(passwordField, findsOneWidget);
+        await tester.enterText(emailField, 'pilot@aurora.dev');
+        await tester.enterText(passwordField, 'secret-pass');
+        await tester.pump();
+        await tester.tap(find.text('Sign In'));
+        for (var i = 0; i < 45; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      } finally {
+        FlutterError.onError = previous;
       }
-      final Finder emailField = _alertField('Email');
-      final Finder passwordField = _alertField('Password');
-      expect(emailField, findsOneWidget);
-      expect(passwordField, findsOneWidget);
-      await tester.enterText(emailField, 'pilot@aurora.dev');
-      await tester.enterText(passwordField, 'secret-pass');
-      await tester.pump();
-      await tester.tap(find.text('Sign In'));
-      for (var i = 0; i < 45; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      FlutterError.onError = previous;
 
       expect(
         errors,
@@ -204,10 +209,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      final List<Element> rebuilt = <Element>[];
+      final List<Type> rebuilt = <Type>[];
       final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
       debugOnRebuildDirtyWidget = (Element e, bool _) {
-        rebuilt.add(e);
+        rebuilt.add(e.widget.runtimeType);
       };
       addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
@@ -225,8 +230,8 @@ void main() {
       }
       debugOnRebuildDirtyWidget = previous;
 
-      expect(rebuilt.where((Element e) => e.widget is ButtonsSection), isEmpty);
-      expect(rebuilt.where((Element e) => e.widget is SectionPage), isEmpty);
+      expect(rebuilt.where((Type t) => t == ButtonsSection), isEmpty);
+      expect(rebuilt.where((Type t) => t == SectionPage), isEmpty);
 
       // Scroll down to verify the leaf counter updated to "Taps: 1".
       await _scrollSectionTo(tester, find.text('Taps: 1'));
@@ -268,10 +273,10 @@ void main() {
       );
       expect(firstDemoBar.selectedIndex, 0);
 
-      final List<Element> rebuilt = <Element>[];
+      final List<Type> rebuilt = <Type>[];
       final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
       debugOnRebuildDirtyWidget = (Element e, bool _) {
-        rebuilt.add(e);
+        rebuilt.add(e.widget.runtimeType);
       };
       addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
@@ -279,12 +284,9 @@ void main() {
       await tester.pump();
       debugOnRebuildDirtyWidget = previous;
 
-      expect(rebuilt.where((Element e) => e.widget is TabBarSection), isEmpty);
-      expect(rebuilt.where((Element e) => e.widget is SectionPage), isEmpty);
-      expect(
-        rebuilt.where((Element e) => e.widget is GlassTabBar).length,
-        1,
-      );
+      expect(rebuilt.where((Type t) => t == TabBarSection), isEmpty);
+      expect(rebuilt.where((Type t) => t == SectionPage), isEmpty);
+      expect(rebuilt.where((Type t) => t == GlassTabBar).length, 1);
       expect(tester.widget<GlassTabBar>(demoBars.first).selectedIndex, 2);
       for (var i = 0; i < 45; i++) {
         await tester.pump(const Duration(milliseconds: 16));

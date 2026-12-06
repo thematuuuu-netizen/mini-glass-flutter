@@ -73,6 +73,10 @@ Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
             .first,
       )
       .position;
+  if (target.evaluate().isEmpty && pos.pixels > 0) {
+    pos.jumpTo(0);
+    await tester.pump();
+  }
   for (var step = 0; step < 12 && target.evaluate().isEmpty; step++) {
     pos.jumpTo((pos.pixels + 240).clamp(0.0, pos.maxScrollExtent));
     await tester.pump();
@@ -96,9 +100,6 @@ void main() {
 
       final List<FlutterErrorDetails> errors = <FlutterErrorDetails>[];
       final FlutterExceptionHandler? previousOnError = FlutterError.onError;
-      FlutterError.onError = errors.add;
-      addTearDown(() => FlutterError.onError = previousOnError);
-
       final ValueNotifier<int> paintTick = ValueNotifier<int>(0);
       addTearDown(paintTick.dispose);
       final AppSettings settings = AppSettings()..measurements = false;
@@ -108,91 +109,95 @@ void main() {
           Offset.zero &
           (tester.view.physicalSize / tester.view.devicePixelRatio);
 
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              MiniGlassApp(settings: settings),
-              IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _PaintBackdropLookupProbe(
-                      screenOf: currentScreen,
-                      repaint: paintTick,
+      FlutterError.onError = errors.add;
+      try {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                MiniGlassApp(settings: settings),
+                IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _PaintBackdropLookupProbe(
+                        screenOf: currentScreen,
+                        repaint: paintTick,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      final GlassTabController tabs = TabScope.of(
-        tester.element(find.byType(GlassSection)),
-      );
+        final GlassTabController tabs = TabScope.of(
+          tester.element(find.byType(GlassSection)),
+        );
 
-      // 1. Switch across tabs (Dormant unmounts each outgoing SectionPage +
-      // GlassPage while the paint-phase probe calls glassBackdropUnder).
-      for (final int nextTab in <int>[
-        Tabs.buttons,
-        Tabs.controls,
-        Tabs.tabBar,
-        Tabs.glass,
-        Tabs.sheets,
-        Tabs.bars,
-      ]) {
-        tabs.index = nextTab;
+        // 1. Switch across tabs (Dormant unmounts each outgoing SectionPage +
+        // GlassPage while the paint-phase probe calls glassBackdropUnder).
+        for (final int nextTab in <int>[
+          Tabs.buttons,
+          Tabs.controls,
+          Tabs.tabBar,
+          Tabs.glass,
+          Tabs.sheets,
+          Tabs.bars,
+        ]) {
+          tabs.index = nextTab;
+          paintTick.value++;
+          await tester.pump();
+          paintTick.value++;
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        // 2. Push and pop Bars -> "A place" (_PlacePage owns both a GlassPage
+        // backdrop and a card GlassBackdrop).
+        await tester.tap(find.text('A place'));
+        for (var i = 0; i < 35; i++) {
+          paintTick.value++;
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final NavigatorState rootNav = tester.state<NavigatorState>(
+          find.byType(Navigator).first,
+        );
+        rootNav.pop();
+        for (var i = 0; i < 35; i++) {
+          paintTick.value++;
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+
+        // 3. Landscape scroll on ButtonsSection: scroll FeaturedPhoto into view
+        // and past the top edge (SliverList zero-cache-extent detach during
+        // flushLayout before flushPaint).
+        tester.view.physicalSize = const Size(2712, 1220);
         paintTick.value++;
         await tester.pump();
+        final GlassTabController landscapeTabs = tester
+            .widget<TabScope>(find.byType(TabScope))
+            .controller;
+        landscapeTabs.index = Tabs.buttons;
         paintTick.value++;
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-
-      // 2. Push and pop Bars -> "A place" (_PlacePage owns both a GlassPage
-      // backdrop and a card GlassBackdrop).
-      await tester.tap(find.text('A place'));
-      for (var i = 0; i < 35; i++) {
-        paintTick.value++;
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      final NavigatorState rootNav = tester.state<NavigatorState>(
-        find.byType(Navigator).first,
-      );
-      rootNav.pop();
-      for (var i = 0; i < 35; i++) {
-        paintTick.value++;
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-
-      // 3. Landscape scroll on ButtonsSection: scroll FeaturedPhoto into view
-      // and past the top edge (SliverList zero-cache-extent detach during
-      // flushLayout before flushPaint).
-      tester.view.physicalSize = const Size(2712, 1220);
-      paintTick.value++;
-      await tester.pump();
-      final GlassTabController landscapeTabs = tester
-          .widget<TabScope>(find.byType(TabScope))
-          .controller;
-      landscapeTabs.index = Tabs.buttons;
-      paintTick.value++;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      for (var i = 0; i < 6; i++) {
-        final Finder list = find.byType(ListView).hitTestable();
-        if (list.evaluate().isEmpty) {
-          break;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        for (var i = 0; i < 6; i++) {
+          final Finder list = find.byType(ListView).hitTestable();
+          if (list.evaluate().isEmpty) {
+            break;
+          }
+          await tester.drag(list.first, const Offset(0, -350));
+          paintTick.value++;
+          await tester.pump(const Duration(milliseconds: 16));
         }
-        await tester.drag(list.first, const Offset(0, -350));
-        paintTick.value++;
-        await tester.pump(const Duration(milliseconds: 16));
-      }
 
-      await _settleToRest(tester);
-      FlutterError.onError = previousOnError;
+        await _settleToRest(tester);
+      } finally {
+        FlutterError.onError = previousOnError;
+      }
 
       expect(
         errors,
@@ -376,10 +381,10 @@ void main() {
       final Finder alertField = _alertField('Name');
       expect(alertField, findsOneWidget);
 
-      final List<Element> typingRebuilds = <Element>[];
+      final List<Type> typingRebuilds = <Type>[];
       final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
       debugOnRebuildDirtyWidget = (Element e, bool _) {
-        typingRebuilds.add(e);
+        typingRebuilds.add(e.widget.runtimeType);
       };
       addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
@@ -393,19 +398,10 @@ void main() {
 
       await _scrollSectionTo(tester, find.textContaining('Aurora Mix'));
       expect(find.textContaining('Aurora Mix'), findsOneWidget);
-      expect(
-        typingRebuilds.where((Element e) => e.widget is SheetsSection),
-        isEmpty,
-      );
-      expect(
-        typingRebuilds.where((Element e) => e.widget is SectionPage),
-        isEmpty,
-      );
-      expect(typingRebuilds.where((Element e) => e.widget is Shell), isEmpty);
-      expect(
-        typingRebuilds.where((Element e) => e.widget is TwoRowTabScaffold),
-        isEmpty,
-      );
+      expect(typingRebuilds.where((Type t) => t == SheetsSection), isEmpty);
+      expect(typingRebuilds.where((Type t) => t == SectionPage), isEmpty);
+      expect(typingRebuilds.where((Type t) => t == Shell), isEmpty);
+      expect(typingRebuilds.where((Type t) => t == TwoRowTabScaffold), isEmpty);
 
       // Part B: Controls Brightness slider sub-pixel filter + leaf rebuilds.
       tabs.index = Tabs.controls;
@@ -437,18 +433,15 @@ void main() {
       expect(slider.value, closeTo(0.7, 0.001));
       expect(find.text('70% · warm'), findsOneWidget);
 
-      final List<Element> dragRebuilds = <Element>[];
+      final List<Type> dragRebuilds = <Type>[];
       debugOnRebuildDirtyWidget = (Element e, bool _) {
-        dragRebuilds.add(e);
+        dragRebuilds.add(e.widget.runtimeType);
       };
 
       // 1) Sub-pixel touch jitter (< 0.0005) triggers 0 rebuilds.
       slider.onChanged!(0.7002);
       await tester.pump();
-      expect(
-        dragRebuilds.where((Element e) => e.widget is GlassSlider),
-        isEmpty,
-      );
+      expect(dragRebuilds.where((Type t) => t == GlassSlider), isEmpty);
 
       // 2) Move within same rounded integer percent (0.700 -> 0.703, still
       // 70%): rebuilds ONLY the 1 active GlassSlider, 0 PanelTitles, and 0
@@ -457,24 +450,12 @@ void main() {
       slider = tester.widget<GlassSlider>(brightnessSliderFinder);
       slider.onChanged!(0.703);
       await tester.pump();
+      expect(dragRebuilds.where((Type t) => t == GlassSlider).length, 1);
+      expect(dragRebuilds.where((Type t) => t == PanelTitle), isEmpty);
+      expect(dragRebuilds.where((Type t) => t == ControlsSection), isEmpty);
+      expect(dragRebuilds.where((Type t) => t == GlassSwitch), isEmpty);
       expect(
-        dragRebuilds.where((Element e) => e.widget is GlassSlider).length,
-        1,
-      );
-      expect(
-        dragRebuilds.where((Element e) => e.widget is PanelTitle),
-        isEmpty,
-      );
-      expect(
-        dragRebuilds.where((Element e) => e.widget is ControlsSection),
-        isEmpty,
-      );
-      expect(
-        dragRebuilds.where((Element e) => e.widget is GlassSwitch),
-        isEmpty,
-      );
-      expect(
-        dragRebuilds.where((Element e) => e.widget is GlassSegmentedControl),
+        dragRebuilds.where((Type t) => t == GlassSegmentedControl),
         isEmpty,
       );
 
@@ -496,15 +477,9 @@ void main() {
       await tester.pump();
       debugOnRebuildDirtyWidget = previous;
 
-      expect(
-        dragRebuilds.where((Element e) => e.widget is ControlsSection),
-        isEmpty,
-      );
-      expect(
-        dragRebuilds.where((Element e) => e.widget is SectionPage),
-        isEmpty,
-      );
-      expect(dragRebuilds.where((Element e) => e.widget is Panel), isEmpty);
+      expect(dragRebuilds.where((Type t) => t == ControlsSection), isEmpty);
+      expect(dragRebuilds.where((Type t) => t == SectionPage), isEmpty);
+      expect(dragRebuilds.where((Type t) => t == Panel), isEmpty);
       expect(find.text('70% · warm'), findsNothing);
 
       await _settleToRest(tester);

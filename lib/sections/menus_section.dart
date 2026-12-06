@@ -108,8 +108,8 @@ class _MenusSectionState extends State<MenusSection> {
           ],
         ),
       ],
-      children: <Widget>[
-        Columns(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Pull-down menus',
@@ -245,7 +245,7 @@ class _MenusSectionState extends State<MenusSection> {
         // sideways to the screen's edges. Photos only: the menu and the
         // lifted photo are drawn in the overlay, so the list moves this row
         // instead of repainting it.
-        Block(
+        (BuildContext context) => Block(
           caption: 'Context menus',
           footer: 'Hold a photo: it lifts over the dimmed screen and its '
               'menu opens beside it.',
@@ -357,7 +357,7 @@ class _MenusSectionState extends State<MenusSection> {
         // As the kit's showcase's notes: a plain grouped list
         // (example/lib/showcase/plan.dart, NOTES). Its edit menu is drawn
         // in the overlay, so the list moves it instead of repainting it.
-        Block(
+        (BuildContext context) => Block(
           caption: 'Edit menu',
           plain: true,
           child: Group(

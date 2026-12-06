@@ -11,7 +11,6 @@ import 'package:liquidum/src/glass_backdrop.dart'
 import 'package:mini_glass/app.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
-import 'package:mini_glass/shell.dart';
 import 'package:mini_glass/widgets/art.dart';
 import 'package:mini_glass/widgets/section_page.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
@@ -445,4 +444,31 @@ void main() {
     expect(resized.width, 720);
     expect(resized.allowUpscaling, isFalse);
   });
+
+  testWidgets(
+    'precacheBackground warms ImageCache once for both cold and cached calls',
+    (WidgetTester tester) async {
+      tester.view
+        ..devicePixelRatio = 2.75
+        ..physicalSize = const Size(1220, 2712);
+      addTearDown(tester.view.reset);
+
+      final ImageCache cache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+
+      // Cold decode (sync == false), then warm hit (sync == true).
+      await tester.runAsync(precacheBackground);
+      await tester.runAsync(precacheBackground);
+      expect(cache.currentSize, 1);
+
+      final AppSettings settings = AppSettings();
+      addTearDown(settings.dispose);
+      await tester.pumpWidget(MiniGlassApp(settings: settings));
+      // Frame 1 hits the warm cache synchronously with zero new pending decode.
+      expect(cache.currentSize, 1);
+      expect(cache.pendingImageCount, 0);
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
 }

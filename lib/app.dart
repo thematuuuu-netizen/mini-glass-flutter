@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' as ui show FragmentProgram, PlatformDispatcher;
+import 'dart:ui' as ui show FragmentProgram;
 
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
@@ -38,7 +38,7 @@ Future<void> precacheShaders() => Future.wait(<Future<Object?>>[
 /// the display's physical size when the source asset is oversized, using the
 /// same [ImageCache] key that [Photo] resolves on the first frame.
 Future<void> precacheBackground() {
-  final views = ui.PlatformDispatcher.instance.views;
+  final views = WidgetsBinding.instance.platformDispatcher.views;
   if (views.isEmpty) {
     return Future<void>.value();
   }
@@ -52,18 +52,22 @@ Future<void> precacheBackground() {
     ),
   );
   late final ImageStreamListener listener;
+  void finish() {
+    if (!done.isCompleted) {
+      done.complete();
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      stream.removeListener(listener);
+    });
+  }
+
   listener = ImageStreamListener(
     (ImageInfo info, bool sync) {
-      stream.removeListener(listener);
-      if (!done.isCompleted) {
-        done.complete();
-      }
+      info.dispose();
+      finish();
     },
     onError: (Object error, StackTrace? stack) {
-      stream.removeListener(listener);
-      if (!done.isCompleted) {
-        done.complete();
-      }
+      finish();
     },
   );
   stream.addListener(listener);

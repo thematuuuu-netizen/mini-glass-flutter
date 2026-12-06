@@ -16,6 +16,37 @@ import 'backdrop_keep_alive.dart';
 import 'pressable.dart';
 import 'scroll_repaint.dart';
 
+/// One responsive entry in a [SectionPage]: either a [single] block, or a
+/// [pair] of blocks that sit side by side when the page is wider than 600pt
+/// and flatten into two separate lazy sliver items (32pt apart) in portrait
+/// so off-fold blocks neither build nor rasterize on tab first-show and
+/// detach individually as they scroll off screen.
+sealed class SectionSlot {
+  const SectionSlot();
+
+  const factory SectionSlot.single(WidgetBuilder builder) = _SingleSlot;
+
+  const factory SectionSlot.pair(
+    WidgetBuilder first,
+    WidgetBuilder second, {
+    bool plain,
+  }) = _PairSlot;
+}
+
+class _SingleSlot extends SectionSlot {
+  const _SingleSlot(this.builder);
+
+  final WidgetBuilder builder;
+}
+
+class _PairSlot extends SectionSlot {
+  const _PairSlot(this.first, this.second, {this.plain = false});
+
+  final WidgetBuilder first;
+  final WidgetBuilder second;
+  final bool plain;
+}
+
 /// A section of the showcase: the kit's `GlassPage` with a large title (as
 /// every page of the kit's showcase), its glass bars over the app's
 /// background photo, and [children] (usually [Block]s) scrolling under
@@ -35,6 +66,7 @@ class SectionPage extends StatelessWidget {
     this.toolbar = const <GlassBarItem>[],
     this.children = const <Widget>[],
     this.itemBuilders,
+    this.slots,
   });
 
   final String title;
@@ -46,6 +78,10 @@ class SectionPage extends StatelessWidget {
   /// Optional per-block lazy builders; when supplied, off-fold blocks do not
   /// even construct their widget configurations on tab first-show.
   final List<WidgetBuilder>? itemBuilders;
+
+  /// Optional responsive [SectionSlot]s: pairs sit side by side past 600pt
+  /// and split into independent lazy sliver items in portrait.
+  final List<SectionSlot>? slots;
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +126,53 @@ class SectionPage extends StatelessWidget {
                     : padded;
               }
 
-              final List<WidgetBuilder>? builders = itemBuilders;
+              final bool wide = constraints.maxWidth > t.wide;
+              final List<SectionSlot>? sectionSlots = slots;
+              List<WidgetBuilder>? builders = itemBuilders;
+              if (sectionSlots != null) {
+                if (wide) {
+                  builders = <WidgetBuilder>[
+                    for (final SectionSlot slot in sectionSlots)
+                      switch (slot) {
+                        _SingleSlot(:final WidgetBuilder builder) => builder,
+                        _PairSlot(
+                          :final WidgetBuilder first,
+                          :final WidgetBuilder second,
+                          :final bool plain,
+                        ) =>
+                          (BuildContext context) {
+                            final Widget row = Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Expanded(child: first(context)),
+                                SizedBox(width: t.space16),
+                                Expanded(child: second(context)),
+                              ],
+                            );
+                            return plain ? PlainItem(child: row) : row;
+                          },
+                      },
+                  ];
+                } else {
+                  // Flatten pairs in order (`first`, then `second`) so each
+                  // block is its own lazy ListView item in portrait.
+                  final List<WidgetBuilder> flat = <WidgetBuilder>[];
+                  for (final SectionSlot slot in sectionSlots) {
+                    switch (slot) {
+                      case _SingleSlot(:final WidgetBuilder builder):
+                        flat.add(builder);
+                      case _PairSlot(
+                        :final WidgetBuilder first,
+                        :final WidgetBuilder second,
+                      ):
+                        flat
+                          ..add(first)
+                          ..add(second);
+                    }
+                  }
+                  builders = flat;
+                }
+              }
               final int blockCount = builders?.length ?? children.length;
               final int itemCount = blockCount == 0 ? 0 : blockCount * 2 - 1;
 

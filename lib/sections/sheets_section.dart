@@ -165,129 +165,127 @@ class _SheetsSectionState extends State<SheetsSection> {
     );
     return SectionPage(
       title: 'Sheets & Alerts',
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) => Block(
-          caption: 'Result',
-          plain: true,
-          child: Group(
-            children: <Widget>[
-              GroupRow(
-                leading: Icon(
-                  CupertinoIcons.info,
-                  size: t.iconRow,
-                  color: t.colors.secondaryLabel.resolveFrom(context),
+      slots: <SectionSlot>[
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Result',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(
+                  leading: Icon(
+                    CupertinoIcons.info,
+                    size: t.iconRow,
+                    color: t.colors.secondaryLabel.resolveFrom(context),
+                  ),
+                  label: _result,
                 ),
-                label: _result,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Sheets',
-              footer: 'Drag between the detents; drag down or tap outside '
-                  'to close.',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(
-                  label: 'Medium + large',
-                  icon: CupertinoIcons.rectangle_stack_fill,
-                  onPressed: () => _sheet(const <GlassSheetDetent>[
-                    GlassSheetDetent.medium,
-                    GlassSheetDetent.large,
-                  ], 'medium + large'),
-                ),
-                GlassButton(
-                  label: 'Large only',
-                  onPressed: () => _sheet(const <GlassSheetDetent>[
-                    GlassSheetDetent.large,
-                  ], 'large'),
-                ),
-                GlassButton(
-                  label: '240pt + large',
-                  onPressed: () => _sheet(const <GlassSheetDetent>[
-                    GlassSheetDetent.height(240),
-                    GlassSheetDetent.large,
-                  ], '240pt + large'),
-                ),
-              ]),
-            ),
-            Block(
-              caption: 'Alerts',
-              footer: 'An alert completes with the action chosen.',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(label: 'Two actions', onPressed: _deleteAlert),
-                GlassButton(label: 'Stacked', onPressed: _stackedAlert),
-                GlassButton(label: 'Text field', onPressed: _renameAlert),
-                GlassButton(label: 'Two fields', onPressed: _signInAlert),
-              ]),
-            ),
-          ],
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Sheets',
+            footer: 'Drag between the detents; drag down or tap outside '
+                'to close.',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(
+                label: 'Medium + large',
+                icon: CupertinoIcons.rectangle_stack_fill,
+                onPressed: () => _sheet(const <GlassSheetDetent>[
+                  GlassSheetDetent.medium,
+                  GlassSheetDetent.large,
+                ], 'medium + large'),
+              ),
+              GlassButton(
+                label: 'Large only',
+                onPressed: () => _sheet(const <GlassSheetDetent>[
+                  GlassSheetDetent.large,
+                ], 'large'),
+              ),
+              GlassButton(
+                label: '240pt + large',
+                onPressed: () => _sheet(const <GlassSheetDetent>[
+                  GlassSheetDetent.height(240),
+                  GlassSheetDetent.large,
+                ], '240pt + large'),
+              ),
+            ]),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Alerts',
+            footer: 'An alert completes with the action chosen.',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(label: 'Two actions', onPressed: _deleteAlert),
+              GlassButton(label: 'Stacked', onPressed: _stackedAlert),
+              GlassButton(label: 'Text field', onPressed: _renameAlert),
+              GlassButton(label: 'Two fields', onPressed: _signInAlert),
+            ]),
+          ),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Action sheets',
-              footer: 'Without a source it rises from the bottom; from a '
-                  'button it is a popover.',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(
-                  label: 'No source',
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Action sheets',
+            footer: 'Without a source it rises from the bottom; from a '
+                'button it is a popover.',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(
+                label: 'No source',
+                icon: CupertinoIcons.share,
+                onPressed: () => _actionSheet(),
+              ),
+              // From a source, an action sheet is a popover too.
+              Builder(
+                builder: (BuildContext source) => GlassButton(
+                  label: 'From this button',
                   icon: CupertinoIcons.share,
-                  onPressed: () => _actionSheet(),
+                  onPressed: () => _actionSheet(source: source),
                 ),
-                // From a source, an action sheet is a popover too.
-                Builder(
-                  builder: (BuildContext source) => GlassButton(
-                    label: 'From this button',
-                    icon: CupertinoIcons.share,
-                    onPressed: () => _actionSheet(source: source),
-                  ),
+              ),
+            ]),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Popovers',
+            footer: 'Beside what they point at, sized to their content '
+                'or to a size given.',
+            framed: false,
+            child: wrap(<Widget>[
+              Builder(
+                builder: (BuildContext source) => GlassButton(
+                  label: 'Forecast',
+                  icon: CupertinoIcons.cloud_sun_fill,
+                  onPressed: () async {
+                    await showGlassPopover<void>(
+                      context: source,
+                      builder: (BuildContext context) => const _Forecast(),
+                    );
+                    _report('Popover closed');
+                  },
                 ),
-              ]),
-            ),
-            Block(
-              caption: 'Popovers',
-              footer: 'Beside what they point at, sized to their content '
-                  'or to a size given.',
-              framed: false,
-              child: wrap(<Widget>[
-                Builder(
-                  builder: (BuildContext source) => GlassButton(
-                    label: 'Forecast',
-                    icon: CupertinoIcons.cloud_sun_fill,
+              ),
+              Builder(
+                builder: (BuildContext source) => Semantics(
+                  label: 'Text Size',
+                  child: GlassButton(
+                    icon: CupertinoIcons.textformat,
                     onPressed: () async {
-                      await showGlassPopover<void>(
+                      final String? size = await showGlassPopover<String>(
                         context: source,
-                        builder: (BuildContext context) => const _Forecast(),
+                        size: const Size(220, 150),
+                        builder: (BuildContext context) =>
+                            const _TextSize(),
                       );
-                      _report('Popover closed');
+                      _report('Text size: ${size ?? 'unchanged'}');
                     },
                   ),
                 ),
-                Builder(
-                  builder: (BuildContext source) => Semantics(
-                    label: 'Text Size',
-                    child: GlassButton(
-                      icon: CupertinoIcons.textformat,
-                      onPressed: () async {
-                        final String? size = await showGlassPopover<String>(
-                          context: source,
-                          size: const Size(220, 150),
-                          builder: (BuildContext context) =>
-                              const _TextSize(),
-                        );
-                        _report('Text size: ${size ?? 'unchanged'}');
-                      },
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ],
+              ),
+            ]),
+          ),
         ),
       ],
     );

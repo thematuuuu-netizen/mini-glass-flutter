@@ -59,88 +59,88 @@ class _DateSectionState extends State<DateSection> {
     final DateTime today = DateTime.now();
     return SectionPage(
       title: 'Date Picker',
-      children: <Widget>[
+      slots: <SectionSlot>[
         // GlassDatePicker draws plain gray capsules at rest and mounts its
         // glass wheels/calendar in the root Overlay only while open, so the
         // closed rows carry no shader glass and move without scroll repaint.
-        Columns(
+        SectionSlot.pair(
           plain: true,
-          children: <Widget>[
-            Block(
-              caption: 'A trip',
-              plain: true,
-              child: Group(
-                children: <Widget>[
-                  GroupRow(
-                    label: 'Depart',
-                    trailing: GlassDatePicker(
-                      value: _depart,
-                      onChanged: (DateTime d) => setState(() => _depart = d),
-                    ),
+          (BuildContext context) => Block(
+            caption: 'A trip',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(
+                  label: 'Depart',
+                  trailing: GlassDatePicker(
+                    value: _depart,
+                    onChanged: (DateTime d) => setState(() => _depart = d),
                   ),
-                  GroupRow(
-                    label: 'Return',
-                    trailing: GlassDatePicker(
-                      value: _return,
-                      firstDate: _depart,
-                      onChanged: (DateTime d) => setState(() => _return = d),
-                    ),
+                ),
+                GroupRow(
+                  label: 'Return',
+                  trailing: GlassDatePicker(
+                    value: _return,
+                    firstDate: _depart,
+                    onChanged: (DateTime d) => setState(() => _return = d),
                   ),
-                  GroupRow(
-                    label: 'Flight',
-                    trailing: GlassDatePicker(
-                      value: _flight,
-                      mode: GlassDatePickerMode.time,
-                      onChanged: (DateTime d) => setState(() => _flight = d),
-                    ),
+                ),
+                GroupRow(
+                  label: 'Flight',
+                  trailing: GlassDatePicker(
+                    value: _flight,
+                    mode: GlassDatePickerMode.time,
+                    onChanged: (DateTime d) => setState(() => _flight = d),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Block(
-              caption: 'Reminder and release',
-              footer: 'Release takes a day from this year to two years on.',
-              plain: true,
-              child: Group(
-                children: <Widget>[
-                  GroupRow(
-                    label: 'Reminder',
-                    trailing: GlassDatePicker(
-                      value: _when,
-                      mode: GlassDatePickerMode.dateAndTime,
-                      onChanged: (DateTime d) => setState(() => _when = d),
-                    ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Reminder and release',
+            footer: 'Release takes a day from this year to two years on.',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(
+                  label: 'Reminder',
+                  trailing: GlassDatePicker(
+                    value: _when,
+                    mode: GlassDatePickerMode.dateAndTime,
+                    onChanged: (DateTime d) => setState(() => _when = d),
                   ),
-                  GroupRow(
-                    label: 'Release',
-                    trailing: GlassDatePicker(
-                      value: _release,
-                      firstDate: DateTime(today.year),
-                      lastDate: DateTime(today.year + 2, 12, 31),
-                      onChanged: (DateTime d) => setState(() => _release = d),
-                    ),
+                ),
+                GroupRow(
+                  label: 'Release',
+                  trailing: GlassDatePicker(
+                    value: _release,
+                    firstDate: DateTime(today.year),
+                    lastDate: DateTime(today.year + 2, 12, 31),
+                    onChanged: (DateTime d) => setState(() => _release = d),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        Block(
-          caption: 'Chosen',
-          plain: true,
-          child: Group(
-            children: <Widget>[
-              GroupRow(
-                label: 'Trip',
-                subtitle: '${_day(_depart)} \u2013 ${_day(_return)}',
-              ),
-              GroupRow(label: 'Flight', subtitle: _time(_flight)),
-              GroupRow(
-                label: 'Reminder',
-                subtitle: '${_day(_when)}, ${_time(_when)}',
-              ),
-              GroupRow(label: 'Release', subtitle: _day(_release)),
-            ],
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Chosen',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(
+                  label: 'Trip',
+                  subtitle: '${_day(_depart)} \u2013 ${_day(_return)}',
+                ),
+                GroupRow(label: 'Flight', subtitle: _time(_flight)),
+                GroupRow(
+                  label: 'Reminder',
+                  subtitle: '${_day(_when)}, ${_time(_when)}',
+                ),
+                GroupRow(label: 'Release', subtitle: _day(_release)),
+              ],
+            ),
           ),
         ),
       ],

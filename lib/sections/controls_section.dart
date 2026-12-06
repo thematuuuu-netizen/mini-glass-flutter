@@ -69,219 +69,219 @@ class _ControlsSectionState extends State<ControlsSection> {
     };
     return SectionPage(
       title: 'Controls',
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) => Block(
-          caption: 'Segmented control',
-          framed: false,
-          child: GlassSegmentedControl<String>(
-            children: const <String, Widget>{
-              'SONGS': SegmentLabel('SONGS'),
-              'PROJECT': SegmentLabel('PROJECT'),
-              'SETTINGS': SegmentLabel('SETTINGS'),
-              'UPDATES': SegmentLabel('UPDATES'),
-            },
-            groupValue: _segment,
-            tint: s.segmentTint,
-            onValueChanged: (String v) {
-              // The segment tap window (Fix Prompt 9, A11).
-              RebuildCounter.pulse('tap segment');
-              setState(() => _segment = v);
-            },
+      slots: <SectionSlot>[
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Segmented control',
+            framed: false,
+            child: GlassSegmentedControl<String>(
+              children: const <String, Widget>{
+                'SONGS': SegmentLabel('SONGS'),
+                'PROJECT': SegmentLabel('PROJECT'),
+                'SETTINGS': SegmentLabel('SETTINGS'),
+                'UPDATES': SegmentLabel('UPDATES'),
+              },
+              groupValue: _segment,
+              tint: s.segmentTint,
+              onValueChanged: (String v) {
+                // The segment tap window (Fix Prompt 9, A11).
+                RebuildCounter.pulse('tap segment');
+                setState(() => _segment = v);
+              },
+            ),
           ),
         ),
         // The selected view, 16pt under its control (the gap inside a
         // group); the shelf of songs runs to the screen's edges.
-        (BuildContext context) => _segment == 'SONGS'
-            ? const Block(bleed: true, framed: false, child: _Songs())
-            : Block(
-                framed: false,
-                child: switch (_segment) {
-                  'PROJECT' => const _Project(),
-                  'SETTINGS' => const _Settings(),
-                  _ => const _Updates(),
-                },
-              ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Living room',
-              child: Panel(
-                child: Column(
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        _Badge(
-                          icon: CupertinoIcons.lightbulb_fill,
-                          color: t.colors.amber,
-                        ),
-                        SizedBox(width: t.space12),
-                        Expanded(
-                          child: PanelTitle(
-                            'Living Room',
-                            subtitle: _lights
-                                ? '${(_brightness * 100).round()}% · warm'
-                                : 'Off',
-                          ),
-                        ),
-                        SizedBox(width: t.space8),
-                        GlassSwitch(
-                          value: _lights,
-                          activeColor: s.controlColor,
-                          onChanged: (bool v) => setState(() => _lights = v),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: t.space16),
-                    _SliderRow(
-                      icon: CupertinoIcons.sun_max_fill,
-                      label: 'Brightness',
-                      child: GlassSlider(
-                        value: _brightness,
-                        activeColor: s.controlColor,
-                        onChanged: (double v) {
-                          // The slider-drag measurement window (Fix Prompt
-                          // 8, Phase 1).
-                          RebuildCounter.flow('slider drag');
-                          setState(() => _brightness = v);
-                        },
-                      ),
-                    ),
-                    SizedBox(height: t.space8),
-                    _SliderRow(
-                      icon: CupertinoIcons.flame_fill,
-                      label: 'Warmth',
-                      child: GlassSlider(
-                        value: _warmth,
-                        activeColor: t.colors.orange,
-                        onChanged: (double v) => setState(() => _warmth = v),
-                      ),
-                    ),
-                    SizedBox(height: t.space16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: GlassSegmentedControl<String>(
-                        children: const <String, Widget>{
-                          'Morning': SegmentLabel('Morning'),
-                          'Day': SegmentLabel('Day'),
-                          'Evening': SegmentLabel('Evening'),
-                          'Night': SegmentLabel('Night'),
-                        },
-                        groupValue: _scene,
-                        tint: s.segmentTint,
-                        onValueChanged: (String v) =>
-                            setState(() => _scene = v),
-                      ),
-                    ),
-                  ],
+        SectionSlot.single(
+          (BuildContext context) => _segment == 'SONGS'
+              ? const Block(bleed: true, framed: false, child: _Songs())
+              : Block(
+                  framed: false,
+                  child: switch (_segment) {
+                    'PROJECT' => const _Project(),
+                    'SETTINGS' => const _Settings(),
+                    _ => const _Updates(),
+                  },
                 ),
-              ),
-            ),
-            Block(
-              caption: 'Devices',
-              footer: 'Each tile is interactive glass: it swells under a '
-                  'finger.',
-              framed: false,
-              child: Column(
-                children: <Widget>[
-                  for (final List<String> row in const <List<String>>[
-                    <String>['Floor Lamp', 'Ceiling Fan'],
-                    <String>['Blinds', 'Front Door'],
-                  ]) ...<Widget>[
-                    if (row.first != 'Floor Lamp') SizedBox(height: t.space16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        for (final String name in row) ...<Widget>[
-                          if (name != row.first) SizedBox(width: t.space16),
-                          Expanded(
-                            child: _Device(
-                              name: name,
-                              on: _devices[name]!,
-                              activeColor: s.controlColor,
-                              onChanged: (bool v) =>
-                                  setState(() => _devices[name] = v),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Selection at rest',
-              framed: false,
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Living room',
+            child: Panel(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  _Labeled(
-                    label: 'The kit\u2019s default',
-                    child: GlassSegmentedControl<String>(
-                      children: spans,
-                      groupValue: _compare,
-                      onValueChanged: (String v) =>
-                          setState(() => _compare = v),
+                  Row(
+                    children: <Widget>[
+                      _Badge(
+                        icon: CupertinoIcons.lightbulb_fill,
+                        color: t.colors.amber,
+                      ),
+                      SizedBox(width: t.space12),
+                      Expanded(
+                        child: PanelTitle(
+                          'Living Room',
+                          subtitle: _lights
+                              ? '${(_brightness * 100).round()}% · warm'
+                              : 'Off',
+                        ),
+                      ),
+                      SizedBox(width: t.space8),
+                      GlassSwitch(
+                        value: _lights,
+                        activeColor: s.controlColor,
+                        onChanged: (bool v) => setState(() => _lights = v),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: t.space16),
+                  _SliderRow(
+                    icon: CupertinoIcons.sun_max_fill,
+                    label: 'Brightness',
+                    child: GlassSlider(
+                      value: _brightness,
+                      activeColor: s.controlColor,
+                      onChanged: (double v) {
+                        // The slider-drag measurement window (Fix Prompt
+                        // 8, Phase 1).
+                        RebuildCounter.flow('slider drag');
+                        setState(() => _brightness = v);
+                      },
+                    ),
+                  ),
+                  SizedBox(height: t.space8),
+                  _SliderRow(
+                    icon: CupertinoIcons.flame_fill,
+                    label: 'Warmth',
+                    child: GlassSlider(
+                      value: _warmth,
+                      activeColor: t.colors.orange,
+                      onChanged: (double v) => setState(() => _warmth = v),
                     ),
                   ),
                   SizedBox(height: t.space16),
-                  _Labeled(
-                    label: 'Tinted: the dark pill, in any appearance',
+                  SizedBox(
+                    width: double.infinity,
                     child: GlassSegmentedControl<String>(
-                      children: spans,
-                      groupValue: _compare,
-                      tint: AppSettings.glassSelection,
-                      onValueChanged: (String v) =>
-                          setState(() => _compare = v),
-                    ),
-                  ),
-                  SizedBox(height: t.space16),
-                  _Labeled(
-                    label: 'Disabled: no action',
-                    child: GlassSegmentedControl<String>(
-                      children: spans,
-                      groupValue: _compare,
+                      children: const <String, Widget>{
+                        'Morning': SegmentLabel('Morning'),
+                        'Day': SegmentLabel('Day'),
+                        'Evening': SegmentLabel('Evening'),
+                        'Night': SegmentLabel('Night'),
+                      },
+                      groupValue: _scene,
                       tint: s.segmentTint,
-                      onValueChanged: null,
+                      onValueChanged: (String v) =>
+                          setState(() => _scene = v),
                     ),
                   ),
                 ],
               ),
             ),
-            Block(
-              caption: 'Steps and disabled',
-              footer: 'The first slider stops at six steps; the rest have '
-                  'no action.',
-              child: Panel(
-                child: Column(
-                  children: <Widget>[
-                    GlassSlider(
-                      value: _steps,
-                      divisions: 5,
-                      activeColor: s.controlColor,
-                      onChanged: (double v) => setState(() => _steps = v),
-                    ),
-                    SizedBox(height: t.space16),
-                    Row(
-                      children: <Widget>[
-                        const Expanded(
-                          child: GlassSlider(value: 0.4, onChanged: null),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Devices',
+            footer: 'Each tile is interactive glass: it swells under a '
+                'finger.',
+            framed: false,
+            child: Column(
+              children: <Widget>[
+                for (final List<String> row in const <List<String>>[
+                  <String>['Floor Lamp', 'Ceiling Fan'],
+                  <String>['Blinds', 'Front Door'],
+                ]) ...<Widget>[
+                  if (row.first != 'Floor Lamp') SizedBox(height: t.space16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (final String name in row) ...<Widget>[
+                        if (name != row.first) SizedBox(width: t.space16),
+                        Expanded(
+                          child: _Device(
+                            name: name,
+                            on: _devices[name]!,
+                            activeColor: s.controlColor,
+                            onChanged: (bool v) =>
+                                setState(() => _devices[name] = v),
+                          ),
                         ),
-                        SizedBox(width: t.space16),
-                        const GlassSwitch(value: true, onChanged: null),
-                        SizedBox(width: t.space8),
-                        const GlassSwitch(value: false, onChanged: null),
                       ],
-                    ),
-                  ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Selection at rest',
+            framed: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _Labeled(
+                  label: 'The kit\u2019s default',
+                  child: GlassSegmentedControl<String>(
+                    children: spans,
+                    groupValue: _compare,
+                    onValueChanged: (String v) =>
+                        setState(() => _compare = v),
+                  ),
                 ),
+                SizedBox(height: t.space16),
+                _Labeled(
+                  label: 'Tinted: the dark pill, in any appearance',
+                  child: GlassSegmentedControl<String>(
+                    children: spans,
+                    groupValue: _compare,
+                    tint: AppSettings.glassSelection,
+                    onValueChanged: (String v) =>
+                        setState(() => _compare = v),
+                  ),
+                ),
+                SizedBox(height: t.space16),
+                _Labeled(
+                  label: 'Disabled: no action',
+                  child: GlassSegmentedControl<String>(
+                    children: spans,
+                    groupValue: _compare,
+                    tint: s.segmentTint,
+                    onValueChanged: null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Steps and disabled',
+            footer: 'The first slider stops at six steps; the rest have '
+                'no action.',
+            child: Panel(
+              child: Column(
+                children: <Widget>[
+                  GlassSlider(
+                    value: _steps,
+                    divisions: 5,
+                    activeColor: s.controlColor,
+                    onChanged: (double v) => setState(() => _steps = v),
+                  ),
+                  SizedBox(height: t.space16),
+                  Row(
+                    children: <Widget>[
+                      const Expanded(
+                        child: GlassSlider(value: 0.4, onChanged: null),
+                      ),
+                      SizedBox(width: t.space16),
+                      const GlassSwitch(value: true, onChanged: null),
+                      SizedBox(width: t.space8),
+                      const GlassSwitch(value: false, onChanged: null),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ],
     );

@@ -66,156 +66,152 @@ class _GlassSectionState extends State<GlassSection> {
           ),
         ),
       ],
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Materials',
-              footer: 'Press any of them: glass swells and glows under a '
-                  'finger.',
-              framed: false,
-              child: _Materials(system: system),
-            ),
-            Block(
-              caption: 'Sizes',
-              footer: 'Glass takes the size of what it holds: '
-                  '${_sizeWidth.round()} × ${_heights[_size].round()}pt.',
-              framed: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  // The kit's own size comparison: capsules 300pt wide,
-                  // 30, 44, 62 and 100pt high. Glass does not animate a
-                  // change of size, so neither does this.
-                  GlassSegmentedControl<int>(
-                    children: const <int, Widget>{
-                      0: SegmentLabel('Small'),
-                      1: SegmentLabel('Medium'),
-                      2: SegmentLabel('Large'),
-                      3: SegmentLabel('Very Large'),
-                    },
-                    groupValue: _size,
-                    onValueChanged: (int i) => setState(() => _size = i),
-                  ),
-                  SizedBox(height: t.space16),
-                  // The tallest size's room, always: what is below never
-                  // moves when the size changes.
-                  SizedBox(
-                    height: _heights.last,
-                    child: Center(
-                      child: LayoutBuilder(
-                        builder: (BuildContext context, BoxConstraints c) =>
-                            Glass(
-                              child: SizedBox(
-                                width: c.maxWidth < _sizeWidth
-                                    ? c.maxWidth
-                                    : _sizeWidth,
-                                height: _heights[_size],
-                              ),
+      slots: <SectionSlot>[
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Materials',
+            footer: 'Press any of them: glass swells and glows under a '
+                'finger.',
+            framed: false,
+            child: _Materials(system: system),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Sizes',
+            footer: 'Glass takes the size of what it holds: '
+                '${_sizeWidth.round()} × ${_heights[_size].round()}pt.',
+            framed: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // The kit's own size comparison: capsules 300pt wide,
+                // 30, 44, 62 and 100pt high. Glass does not animate a
+                // change of size, so neither does this.
+                GlassSegmentedControl<int>(
+                  children: const <int, Widget>{
+                    0: SegmentLabel('Small'),
+                    1: SegmentLabel('Medium'),
+                    2: SegmentLabel('Large'),
+                    3: SegmentLabel('Very Large'),
+                  },
+                  groupValue: _size,
+                  onValueChanged: (int i) => setState(() => _size = i),
+                ),
+                SizedBox(height: t.space16),
+                // The tallest size's room, always: what is below never
+                // moves when the size changes.
+                SizedBox(
+                  height: _heights.last,
+                  child: Center(
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints c) =>
+                          Glass(
+                            child: SizedBox(
+                              width: c.maxWidth < _sizeWidth
+                                  ? c.maxWidth
+                                  : _sizeWidth,
+                              height: _heights[_size],
                             ),
-                      ),
+                          ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Corners',
-              footer: 'Continuous corners, 12 and 40pt, as UIKit draws '
-                  'them.',
-              framed: false,
-              child: Row(
-                children: <Widget>[
-                  // The same comparison's rounded rectangles: 120pt
-                  // high, radius 12 and 40.
-                  const Expanded(
-                    child: Glass(radius: 12, child: SizedBox(height: 120)),
-                  ),
-                  SizedBox(width: t.space16),
-                  const Expanded(
-                    child: Glass(radius: 40, child: SizedBox(height: 120)),
-                  ),
-                ],
-              ),
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Corners',
+            footer: 'Continuous corners, 12 and 40pt, as UIKit draws '
+                'them.',
+            framed: false,
+            child: Row(
+              children: <Widget>[
+                // The same comparison's rounded rectangles: 120pt
+                // high, radius 12 and 40.
+                const Expanded(
+                  child: Glass(radius: 12, child: SizedBox(height: 120)),
+                ),
+                SizedBox(width: t.space16),
+                const Expanded(
+                  child: Glass(radius: 40, child: SizedBox(height: 120)),
+                ),
+              ],
             ),
-            Block(
-              caption: 'Groups',
-              footer: 'In a group, glass melts where it comes close, and '
-                  'new glass grows out of its neighbours.',
-              framed: false,
-              child: _Groups(
-                more: _more,
-                onMore: () => setState(() => _more = !_more),
-              ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Groups',
+            footer: 'In a group, glass melts where it comes close, and '
+                'new glass grows out of its neighbours.',
+            framed: false,
+            child: _Groups(
+              more: _more,
+              onMore: () => setState(() => _more = !_more),
             ),
-          ],
+          ),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Press',
-              framed: false,
-              // Any glass can take a finger: it swells, glows and
-              // stretches toward a drag.
-              child: Glass(
-                interactive: true,
-                radius: 30,
-                child: SizedBox(
-                  height: 96,
-                  child: Center(
-                    child: Text(
-                      'Press and drag',
-                      style: TextStyle(
-                        fontSize: t.body,
-                        fontWeight: t.emphasis,
-                        color: t.colors.label.resolveFrom(context),
-                      ),
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Press',
+            framed: false,
+            // Any glass can take a finger: it swells, glows and
+            // stretches toward a drag.
+            child: Glass(
+              interactive: true,
+              radius: 30,
+              child: SizedBox(
+                height: 96,
+                child: Center(
+                  child: Text(
+                    'Press and drag',
+                    style: TextStyle(
+                      fontSize: t.body,
+                      fontWeight: t.emphasis,
+                      color: t.colors.label.resolveFrom(context),
                     ),
                   ),
                 ),
               ),
             ),
-            Block(
-              caption: 'Show and hide',
-              framed: false,
-              child: Row(
-                children: <Widget>[
-                  GlassButton(
-                    label: _shown ? 'Hide' : 'Show',
-                    onPressed: () => setState(() => _shown = !_shown),
-                  ),
-                  SizedBox(width: t.space16),
-                  // Glass materializes and dematerializes.
-                  Flexible(
-                    child: Glass(
-                      visible: _shown,
-                      radius: t.radiusPhoto,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: t.space24,
-                          vertical: t.space16,
-                        ),
-                        child: GlassLabel(
-                          'Materializes',
-                          icon: CupertinoIcons.sparkles,
-                          brightness: system,
-                          wrap: true,
-                        ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Show and hide',
+            framed: false,
+            child: Row(
+              children: <Widget>[
+                GlassButton(
+                  label: _shown ? 'Hide' : 'Show',
+                  onPressed: () => setState(() => _shown = !_shown),
+                ),
+                SizedBox(width: t.space16),
+                // Glass materializes and dematerializes.
+                Flexible(
+                  child: Glass(
+                    visible: _shown,
+                    radius: t.radiusPhoto,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: t.space24,
+                        vertical: t.space16,
+                      ),
+                      child: GlassLabel(
+                        'Materializes',
+                        icon: CupertinoIcons.sparkles,
+                        brightness: system,
+                        wrap: true,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        (BuildContext context) => Block(
-          caption: 'Tuned in Settings',
-          child: Panel(child: _Tuned(settings: AppScope.of(context))),
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Tuned in Settings',
+            child: Panel(child: _Tuned(settings: AppScope.of(context))),
+          ),
         ),
       ],
     );

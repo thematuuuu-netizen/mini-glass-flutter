@@ -71,151 +71,151 @@ class _ButtonsSectionState extends State<ButtonsSection> {
 
     return SectionPage(
       title: 'Buttons',
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Styles',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(label: 'Glass', onPressed: tap),
-                GlassButton(
-                  label: 'Prominent',
-                  prominent: true,
-                  onPressed: tap,
-                ),
-                GlassButton(
-                  label: 'Clear',
-                  style: GlassStyle.clear,
-                  onPressed: tap,
-                ),
-                GlassButton(
-                  label: 'Tinted',
-                  prominent: true,
-                  tint: t.colors.orange,
-                  onPressed: tap,
-                ),
-              ]),
-            ),
-            Block(
-              caption: 'With icons',
-              footer: 'Share opens its menu out of the button.',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(icon: CupertinoIcons.add, onPressed: tap),
-                GlassButton(
-                  label: 'Share',
-                  icon: CupertinoIcons.share,
-                  menu: <GlassMenuItem>[
-                    GlassMenuItem(
-                      label: 'Copy',
-                      icon: CupertinoIcons.doc_on_doc,
-                      onPressed: tap,
-                    ),
-                    GlassMenuItem(
-                      label: 'Messages',
-                      icon: CupertinoIcons.chat_bubble,
-                      onPressed: tap,
-                    ),
-                    GlassMenuItem(
-                      label: 'Mail',
-                      icon: CupertinoIcons.mail,
-                      onPressed: tap,
-                    ),
-                  ],
-                ),
-                GlassButton(
-                  icon: _liked
-                      ? CupertinoIcons.heart_fill
-                      : CupertinoIcons.heart,
-                  prominent: true,
-                  tint: CupertinoColors.systemPink,
-                  onPressed: () => setState(() => _liked = !_liked),
-                ),
-                GlassButton(
-                  icon: CupertinoIcons.star_fill,
-                  style: GlassStyle.clear,
-                  onPressed: tap,
-                ),
-                GlassButton(
-                  label: 'Magic',
-                  icon: CupertinoIcons.sparkles,
-                  prominent: true,
-                  style: GlassStyle.clear,
-                  onPressed: tap,
-                ),
-              ]),
-            ),
-          ],
-        ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Sizes',
-              footer: "UIKit's four button sizes.",
-              framed: false,
-              child: wrap(<Widget>[
-                for (final (String label, GlassButtonSize size) in _sizes)
-                  GlassButton(label: label, size: size, onPressed: tap),
-              ]),
-            ),
-            Block(
-              caption: 'States',
-              footer: 'Disabled has no action: the kit dims it.',
-              framed: false,
-              child: wrap(<Widget>[
-                GlassButton(label: 'Done', onPressed: tap),
-                GlassButton(icon: CupertinoIcons.bell_fill, onPressed: tap),
-                GlassButton(
-                  label: 'Share',
-                  style: GlassStyle.clear,
-                  onPressed: tap,
-                ),
-                const GlassButton(label: 'Disabled'),
-              ]),
-            ),
-          ],
-        ),
-        (BuildContext context) => Block(
-          caption: 'On a photo',
-          footer: 'Vibrant labels take the colours of the glass under '
-              'them, light or dark with the photo.',
-          framed: false,
-          child: FeaturedPhoto(
-            photo: 'fjords',
-            title: 'Norwegian Fjords',
-            subtitle: 'Norway · 6 days · from \$1290',
-            saved: _saved,
-            onSave: () => setState(() => _saved = !_saved),
-            action: 'Book',
-            onAction: tap,
+      slots: <SectionSlot>[
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Styles',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(label: 'Glass', onPressed: tap),
+              GlassButton(
+                label: 'Prominent',
+                prominent: true,
+                onPressed: tap,
+              ),
+              GlassButton(
+                label: 'Clear',
+                style: GlassStyle.clear,
+                onPressed: tap,
+              ),
+              GlassButton(
+                label: 'Tinted',
+                prominent: true,
+                tint: t.colors.orange,
+                onPressed: tap,
+              ),
+            ]),
+          ),
+          (BuildContext context) => Block(
+            caption: 'With icons',
+            footer: 'Share opens its menu out of the button.',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(icon: CupertinoIcons.add, onPressed: tap),
+              GlassButton(
+                label: 'Share',
+                icon: CupertinoIcons.share,
+                menu: <GlassMenuItem>[
+                  GlassMenuItem(
+                    label: 'Copy',
+                    icon: CupertinoIcons.doc_on_doc,
+                    onPressed: tap,
+                  ),
+                  GlassMenuItem(
+                    label: 'Messages',
+                    icon: CupertinoIcons.chat_bubble,
+                    onPressed: tap,
+                  ),
+                  GlassMenuItem(
+                    label: 'Mail',
+                    icon: CupertinoIcons.mail,
+                    onPressed: tap,
+                  ),
+                ],
+              ),
+              GlassButton(
+                icon: _liked
+                    ? CupertinoIcons.heart_fill
+                    : CupertinoIcons.heart,
+                prominent: true,
+                tint: CupertinoColors.systemPink,
+                onPressed: () => setState(() => _liked = !_liked),
+              ),
+              GlassButton(
+                icon: CupertinoIcons.star_fill,
+                style: GlassStyle.clear,
+                onPressed: tap,
+              ),
+              GlassButton(
+                label: 'Magic',
+                icon: CupertinoIcons.sparkles,
+                prominent: true,
+                style: GlassStyle.clear,
+                onPressed: tap,
+              ),
+            ]),
           ),
         ),
-        (BuildContext context) => Block(
-          caption: 'Tuned in Settings',
-          footer: 'Style, size, tint and on or off come from Settings, '
-              'as in the kit\u2019s playground.',
-          framed: false,
-          child: wrap(<Widget>[
-            for (final (String? label, IconData? icon, bool prominent)
-                in const <(String?, IconData?, bool)>[
-                  ('Button', null, false),
-                  (null, CupertinoIcons.add, false),
-                  ('Add', CupertinoIcons.add, false),
-                  ('Prominent', null, true),
-                  (null, CupertinoIcons.heart_fill, true),
-                ])
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Sizes',
+            footer: "UIKit's four button sizes.",
+            framed: false,
+            child: wrap(<Widget>[
+              for (final (String label, GlassButtonSize size) in _sizes)
+                GlassButton(label: label, size: size, onPressed: tap),
+            ]),
+          ),
+          (BuildContext context) => Block(
+            caption: 'States',
+            footer: 'Disabled has no action: the kit dims it.',
+            framed: false,
+            child: wrap(<Widget>[
+              GlassButton(label: 'Done', onPressed: tap),
+              GlassButton(icon: CupertinoIcons.bell_fill, onPressed: tap),
               GlassButton(
-                label: label,
-                icon: icon,
-                prominent: prominent,
-                style: s.buttonStyle,
-                size: s.buttonSize,
-                tint: s.buttonTint,
-                onPressed: s.buttonsEnabled ? tap : null,
+                label: 'Share',
+                style: GlassStyle.clear,
+                onPressed: tap,
               ),
-            Glass(child: Pill('Taps: $_taps')),
-          ]),
+              const GlassButton(label: 'Disabled'),
+            ]),
+          ),
+        ),
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'On a photo',
+            footer: 'Vibrant labels take the colours of the glass under '
+                'them, light or dark with the photo.',
+            framed: false,
+            child: FeaturedPhoto(
+              photo: 'fjords',
+              title: 'Norwegian Fjords',
+              subtitle: 'Norway · 6 days · from \$1290',
+              saved: _saved,
+              onSave: () => setState(() => _saved = !_saved),
+              action: 'Book',
+              onAction: tap,
+            ),
+          ),
+        ),
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Tuned in Settings',
+            footer: 'Style, size, tint and on or off come from Settings, '
+                'as in the kit\u2019s playground.',
+            framed: false,
+            child: wrap(<Widget>[
+              for (final (String? label, IconData? icon, bool prominent)
+                  in const <(String?, IconData?, bool)>[
+                    ('Button', null, false),
+                    (null, CupertinoIcons.add, false),
+                    ('Add', CupertinoIcons.add, false),
+                    ('Prominent', null, true),
+                    (null, CupertinoIcons.heart_fill, true),
+                  ])
+                GlassButton(
+                  label: label,
+                  icon: icon,
+                  prominent: prominent,
+                  style: s.buttonStyle,
+                  size: s.buttonSize,
+                  tint: s.buttonTint,
+                  onPressed: s.buttonsEnabled ? tap : null,
+                ),
+              Glass(child: Pill('Taps: $_taps')),
+            ]),
+          ),
         ),
       ],
     );

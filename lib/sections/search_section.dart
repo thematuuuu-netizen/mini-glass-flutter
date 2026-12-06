@@ -62,11 +62,55 @@ const List<_Entry> _entries = <_Entry>[
 /// [GlassButton                  >]
 /// ...
 /// ```
-class SearchSection extends StatelessWidget {
+class SearchSection extends StatefulWidget {
   const SearchSection({super.key, required this.query});
 
   /// The search field's text (the tab bar's search field edits it).
   final TextEditingController query;
+
+  @override
+  State<SearchSection> createState() => _SearchSectionState();
+}
+
+class _SearchSectionState extends State<SearchSection> {
+  late String _rawText = widget.query.text;
+  late String _normalized = _rawText.trim().toLowerCase();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.query.addListener(_onQueryChanged);
+  }
+
+  @override
+  void didUpdateWidget(SearchSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.query != widget.query) {
+      oldWidget.query.removeListener(_onQueryChanged);
+      widget.query.addListener(_onQueryChanged);
+      _onQueryChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.query.removeListener(_onQueryChanged);
+    super.dispose();
+  }
+
+  void _onQueryChanged() {
+    final String raw = widget.query.text;
+    final String norm = raw.trim().toLowerCase();
+    // Ignore pure selection / IME composing ticks that leave the query text
+    // unchanged.
+    if (norm == _normalized && (norm.isNotEmpty || raw == _rawText)) {
+      return;
+    }
+    setState(() {
+      _rawText = raw;
+      _normalized = norm;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,36 +121,53 @@ class SearchSection extends StatelessWidget {
     // showcase's on-colour, not the plain page label.
     final Color title = t.colors.onColor;
     final Color chevron = t.colors.tertiaryLabel.resolveFrom(context);
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: query,
-      builder: (BuildContext context, TextEditingValue value, _) {
-        final String q = value.text.trim().toLowerCase();
-        final List<_Entry> found = <_Entry>[
-          for (final _Entry e in _entries)
-            if (q.isEmpty ||
-                e.name.toLowerCase().contains(q) ||
-                e.uikit.toLowerCase().contains(q) ||
-                e.section.toLowerCase().contains(q))
-              e,
-        ];
-        // The sections in the tab bar's order, each with what it found.
-        final List<String> sections = <String>[
-          for (final _Entry e in found)
-            if (found.indexOf(e) == found.indexWhere(
-              (_Entry f) => f.section == e.section,
-            ))
-              e.section,
-        ];
-        return LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            // 16pt at the sides, centred past 800pt (skill 09), as every
-            // other tab.
-            final double side = math.max(
-              t.space16,
-              (constraints.maxWidth - pad.horizontal - t.contentMaxWidth) / 2,
-            );
-            final List<Widget> blocks = <Widget>[
-              Padding(
+    final String q = _normalized;
+    final List<_Entry> found = <_Entry>[
+      for (final _Entry e in _entries)
+        if (q.isEmpty ||
+            e.name.toLowerCase().contains(q) ||
+            e.uikit.toLowerCase().contains(q) ||
+            e.section.toLowerCase().contains(q))
+          e,
+    ];
+    // The sections in the tab bar's order, each with what it found.
+    final List<String> sections = <String>[
+      for (final _Entry e in found)
+        if (found.indexOf(e) ==
+            found.indexWhere((_Entry f) => f.section == e.section))
+          e.section,
+    ];
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 16pt at the sides, centred past 800pt (skill 09), as every
+        // other tab.
+        final double side = math.max(
+          t.space16,
+          (constraints.maxWidth - pad.horizontal - t.contentMaxWidth) / 2,
+        );
+        // Header + either N lazy section blocks or 1 empty-state message.
+        final int blockCount = 1 + (found.isEmpty ? 1 : sections.length);
+        final int itemCount = blockCount * 2 - 1;
+        return ListView.builder(
+          key: const PageStorageKey<String>('search'),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            pad.left + side,
+            pad.top + t.space12,
+            pad.right + side,
+            pad.bottom + t.space24,
+          ),
+          itemCount: itemCount,
+          itemBuilder: (BuildContext context, int index) {
+            if (index.isOdd) {
+              // The title sits 16pt over the first caption (the kit's
+              // search page); the groups are 32pt apart.
+              return SizedBox(height: index == 1 ? t.space16 : t.space32);
+            }
+            final int slot = index ~/ 2;
+            if (slot == 0) {
+              return Padding(
                 padding: EdgeInsetsDirectional.only(start: t.space4),
                 child: Semantics(
                   header: true,
@@ -120,61 +181,43 @@ class SearchSection extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              for (final String section in sections)
-                Block(
-                  caption: section,
-                  child: Group(
-                    children: <Widget>[
-                      for (final _Entry e in found)
-                        if (e.section == section)
-                          GroupRow(
-                            key: ValueKey<String>('search-${e.name}'),
-                            label: e.name,
-                            subtitle: e.uikit,
-                            trailing: Icon(
-                              CupertinoIcons.chevron_forward,
-                              size: t.iconSmall,
-                              color: chevron,
-                            ),
-                            onTap: () => TabScope.of(context).index = e.tab,
-                          ),
-                    ],
+              );
+            }
+            if (found.isEmpty) {
+              return Padding(
+                padding: EdgeInsets.only(top: t.space24),
+                child: Text(
+                  'Nothing matches \u201c$_rawText\u201d.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: t.body,
+                    fontWeight: t.regular,
+                    color: Block.captionColor(context),
                   ),
                 ),
-              if (found.isEmpty)
-                Padding(
-                  padding: EdgeInsets.only(top: t.space24),
-                  child: Text(
-                    'Nothing matches \u201c${value.text}\u201d.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: t.body,
-                      fontWeight: t.regular,
-                      color: Block.captionColor(context),
-                    ),
-                  ),
-                ),
-            ];
-            final int itemCount = blocks.isEmpty ? 0 : blocks.length * 2 - 1;
-            return ListView.builder(
-              key: const PageStorageKey<String>('search'),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                pad.left + side,
-                pad.top + t.space12,
-                pad.right + side,
-                pad.bottom + t.space24,
+              );
+            }
+            final String section = sections[slot - 1];
+            return Block(
+              caption: section,
+              plain: true,
+              child: Group(
+                children: <Widget>[
+                  for (final _Entry e in found)
+                    if (e.section == section)
+                      GroupRow(
+                        key: ValueKey<String>('search-${e.name}'),
+                        label: e.name,
+                        subtitle: e.uikit,
+                        trailing: Icon(
+                          CupertinoIcons.chevron_forward,
+                          size: t.iconSmall,
+                          color: chevron,
+                        ),
+                        onTap: () => TabScope.of(context).index = e.tab,
+                      ),
+                ],
               ),
-              itemCount: itemCount,
-              itemBuilder: (BuildContext context, int index) {
-                if (index.isOdd) {
-                  // The title sits 16pt over the first caption (the kit's
-                  // search page); the groups are 32pt apart.
-                  return SizedBox(height: index == 1 ? t.space16 : t.space32);
-                }
-                return blocks[index ~/ 2];
-              },
             );
           },
         );

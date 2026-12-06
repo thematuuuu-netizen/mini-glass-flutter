@@ -96,166 +96,166 @@ class _TabBarSectionState extends State<TabBarSection> {
     final AppColors c = t.colors;
     return SectionPage(
       title: 'Tab Bar',
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Three tabs',
-              footer: 'UIKit\u2019s look: up to three tabs, the bar hugs '
-                  'them.',
-              framed: false,
-              child: Center(
-                child: GlassTabBar(
-                  items: _three,
-                  selectedIndex: _plain,
-                  onSelected: (int i) => setState(() => _plain = i),
-                ),
-              ),
-            ),
-            // The README's "Glass colors, at rest and in motion".
-            Block(
-              caption: 'Colours',
-              footer: 'The indicator\u2019s colour at rest, the lens\u2019s '
-                  'while it moves.',
-              framed: false,
+      slots: <SectionSlot>[
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Three tabs',
+            footer: 'UIKit\u2019s look: up to three tabs, the bar hugs '
+                'them.',
+            framed: false,
+            child: Center(
               child: GlassTabBar(
-                items: _four,
-                selectedIndex: _colors,
-                onSelected: (int i) => setState(() => _colors = i),
-                selectedColor: CupertinoColors.systemIndigo,
-                indicatorColor: c.demoIndicator,
-                lensColor: c.demoLens,
+                items: _three,
+                selectedIndex: _plain,
+                onSelected: (int i) => setState(() => _plain = i),
               ),
             ),
-          ],
+          ),
+          // The README's "Glass colors, at rest and in motion".
+          (BuildContext context) => Block(
+            caption: 'Colours',
+            footer: 'The indicator\u2019s colour at rest, the lens\u2019s '
+                'while it moves.',
+            framed: false,
+            child: GlassTabBar(
+              items: _four,
+              selectedIndex: _colors,
+              onSelected: (int i) => setState(() => _colors = i),
+              selectedColor: CupertinoColors.systemIndigo,
+              indicatorColor: c.demoIndicator,
+              lensColor: c.demoLens,
+            ),
+          ),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            // The README's "Decorations: gradients and shadows".
-            Block(
-              caption: 'Painted glass',
-              footer: 'A painted bar with a shadow, and a gradient '
-                  'selection.',
-              framed: false,
-              child: Center(
-                child: GlassTabBar(
-                  items: _three,
-                  selectedIndex: _brand,
-                  onSelected: (int i) => setState(() => _brand = i),
-                  brightness: Brightness.dark,
-                  adaptive: false,
-                  padding: EdgeInsets.all(t.space8),
-                  glass: GlassDecoration(
-                    color: c.demoTile,
-                    fill: GlassFill.paint,
-                    shadows: <BoxShadow>[
-                      BoxShadow(
-                        color: c.demoShadow,
-                        offset: Offset(0, t.space4),
-                        blurRadius: t.space16,
-                      ),
-                    ],
-                  ),
-                  indicator: GlassDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[c.indigo, c.purple],
+        SectionSlot.pair(
+          // The README's "Decorations: gradients and shadows".
+          (BuildContext context) => Block(
+            caption: 'Painted glass',
+            footer: 'A painted bar with a shadow, and a gradient '
+                'selection.',
+            framed: false,
+            child: Center(
+              child: GlassTabBar(
+                items: _three,
+                selectedIndex: _brand,
+                onSelected: (int i) => setState(() => _brand = i),
+                brightness: Brightness.dark,
+                adaptive: false,
+                padding: EdgeInsets.all(t.space8),
+                glass: GlassDecoration(
+                  color: c.demoTile,
+                  fill: GlassFill.paint,
+                  shadows: <BoxShadow>[
+                    BoxShadow(
+                      color: c.demoShadow,
+                      offset: Offset(0, t.space4),
+                      blurRadius: t.space16,
                     ),
-                    fill: GlassFill.paint,
+                  ],
+                ),
+                indicator: GlassDecoration(
+                  gradient: LinearGradient(
+                    colors: <Color>[c.indigo, c.purple],
                   ),
+                  fill: GlassFill.paint,
                 ),
               ),
             ),
-            Block(
-              caption: 'Search, accessory, minimized',
-              footer: 'Minimized, the bar shrinks to its selected tab: tap '
-                  'it to expand.',
-              framed: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  GlassTabBar(
-                    items: _three,
-                    selectedIndex: _extras,
-                    onSelected: (int i) => setState(() {
-                      _extras = i;
-                      _minimized = false;
-                    }),
-                    search: const GlassTabItem(
-                      icon: Icon(CupertinoIcons.search),
-                      label: 'Search',
-                    ),
-                    searchController: _query,
-                    accessory: const NowPlaying(),
-                    minimized: _minimized,
-                    onExpand: () => setState(() => _minimized = false),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Search, accessory, minimized',
+            footer: 'Minimized, the bar shrinks to its selected tab: tap '
+                'it to expand.',
+            framed: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                GlassTabBar(
+                  items: _three,
+                  selectedIndex: _extras,
+                  onSelected: (int i) => setState(() {
+                    _extras = i;
+                    _minimized = false;
+                  }),
+                  search: const GlassTabItem(
+                    icon: Icon(CupertinoIcons.search),
+                    label: 'Search',
                   ),
-                  SizedBox(height: t.space16),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: GlassButton(
-                      label: _minimized ? 'Expand' : 'Minimize',
-                      icon: CupertinoIcons.arrow_down_right_arrow_up_left,
-                      onPressed: () =>
-                          setState(() => _minimized = !_minimized),
-                    ),
+                  searchController: _query,
+                  accessory: const NowPlaying(),
+                  minimized: _minimized,
+                  onExpand: () => setState(() => _minimized = false),
+                ),
+                SizedBox(height: t.space16),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: GlassButton(
+                    label: _minimized ? 'Expand' : 'Minimize',
+                    icon: CupertinoIcons.arrow_down_right_arrow_up_left,
+                    onPressed: () =>
+                        setState(() => _minimized = !_minimized),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         // Settings rows: a plain grouped list, as the kit's showcase's
         // (example/lib/showcase/plan.dart, `_Group`).
-        (BuildContext context) => Block(
-          caption: 'The app\u2019s bar',
-          child: Group(
-            children: <Widget>[
-              SwitchRow(
-                label: 'Bottom accessory',
-                detail: 'A glass capsule above the bar',
-                value: s.accessory,
-                onChanged: (bool v) => s.accessory = v,
-              ),
-              SwitchRow(
-                label: 'Minimize on scroll',
-                detail: 'Scroll the rows below down',
-                value: s.minimizeOnScroll,
-                onChanged: (bool v) => s.minimizeOnScroll = v,
-              ),
-              SwitchRow(
-                label: 'Badges',
-                detail: 'A count or a short word on a tab',
-                value: s.badges,
-                onChanged: (bool v) => s.badges = v,
-              ),
-              SwitchRow(
-                label: 'Adapts to what is behind it',
-                detail: 'Light over light content, dark over dark',
-                value: s.barAdaptive,
-                onChanged: (bool v) => s.barAdaptive = v,
-              ),
-              GroupRow(
-                label: 'More in Settings',
-                subtitle: 'Colours, light and dark, Reduce Transparency',
-                trailing: Icon(
-                  CupertinoIcons.chevron_forward,
-                  size: t.iconSmall,
-                  color: c.secondaryLabel.resolveFrom(context),
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'The app\u2019s bar',
+            child: Group(
+              children: <Widget>[
+                SwitchRow(
+                  label: 'Bottom accessory',
+                  detail: 'A glass capsule above the bar',
+                  value: s.accessory,
+                  onChanged: (bool v) => s.accessory = v,
                 ),
-                onTap: () => TabScope.of(context).index = Tabs.settings,
-              ),
-            ],
+                SwitchRow(
+                  label: 'Minimize on scroll',
+                  detail: 'Scroll the rows below down',
+                  value: s.minimizeOnScroll,
+                  onChanged: (bool v) => s.minimizeOnScroll = v,
+                ),
+                SwitchRow(
+                  label: 'Badges',
+                  detail: 'A count or a short word on a tab',
+                  value: s.badges,
+                  onChanged: (bool v) => s.badges = v,
+                ),
+                SwitchRow(
+                  label: 'Adapts to what is behind it',
+                  detail: 'Light over light content, dark over dark',
+                  value: s.barAdaptive,
+                  onChanged: (bool v) => s.barAdaptive = v,
+                ),
+                GroupRow(
+                  label: 'More in Settings',
+                  subtitle: 'Colours, light and dark, Reduce Transparency',
+                  trailing: Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: t.iconSmall,
+                    color: c.secondaryLabel.resolveFrom(context),
+                  ),
+                  onTap: () => TabScope.of(context).index = Tabs.settings,
+                ),
+              ],
+            ),
           ),
         ),
         // Rows to scroll under the bar (the kit's features.dart): plain,
         // moved as the list scrolls, not repainted.
-        (BuildContext context) => Block(
-          caption: 'Scroll to minimize',
-          plain: true,
-          child: Group(
-            children: <Widget>[
-              for (var i = 0; i < 30; i++) GroupRow(label: 'Row ${i + 1}'),
-            ],
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Scroll to minimize',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                for (var i = 0; i < 30; i++) GroupRow(label: 'Row ${i + 1}'),
+              ],
+            ),
           ),
         ),
       ],

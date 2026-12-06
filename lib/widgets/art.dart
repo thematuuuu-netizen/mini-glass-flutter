@@ -252,8 +252,18 @@ class SegmentLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+  Widget build(BuildContext context) {
+    // Short mixed-case words ('Small', 'Large', 'Day', 'Week', 'Month',
+    // 'Night', 'Mini', 'Auto', 'Light', 'Dark', 'Clear') always fit inside
+    // even the narrowest 4-segment row at 375pt / 1.2x text scale without
+    // scaling down, so skip `FittedBox` (`RenderFittedBox` intrinsic + dry
+    // layout pass) for them while preserving scale-down on longer or
+    // all-caps labels ('Medium', 'Very Large', 'SONGS', 'SETTINGS', ...).
+    if (text.length <= 5 && text != text.toUpperCase()) {
+      return Text(text, maxLines: 1, softWrap: false);
+    }
+    return FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+  }
 }
 
 /// A photo as content, with glass on it: liquidum's showcase featured card

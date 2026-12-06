@@ -76,55 +76,59 @@ class _BarsSectionState extends State<BarsSection> {
           onPressed: () => setState(() => _editing = !_editing),
         ),
       ],
-      children: <Widget>[
+      slots: <SectionSlot>[
         // A list of pages to push, as iOS lists them: the content is
         // plain, the glass is the bars (skill 10: glass is the floating
         // functional layer).
-        Block(
-          caption: 'Pages with UIKit\u2019s bars',
-          footer: 'Push one: the bars morph between the pages. Hold the '
-              'back button to list the pages under it.',
-          plain: true,
-          child: Group(
-            children: <Widget>[
-              GroupRow(
-                leading: thumb('milky_way'),
-                label: 'Albums',
-                subtitle: 'A large title, a menu, a toolbar with a '
-                    'prominent item',
-                trailing: chevron,
-                onTap: () => _push(context, const _AlbumsPage()),
-              ),
-              GroupRow(
-                leading: thumb('aurora'),
-                label: 'Search',
-                subtitle: 'A search field at the bottom',
-                trailing: chevron,
-                onTap: () => _push(context, const _AlbumsPage(search: true)),
-              ),
-              GroupRow(
-                leading: thumb('fjords'),
-                label: 'A place',
-                subtitle: 'A photo under the bar, glass chips, a toolbar',
-                trailing: chevron,
-                onTap: () => _push(context, const _PlacePage()),
-              ),
-            ],
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Pages with UIKit\u2019s bars',
+            footer: 'Push one: the bars morph between the pages. Hold the '
+                'back button to list the pages under it.',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(
+                  leading: thumb('milky_way'),
+                  label: 'Albums',
+                  subtitle: 'A large title, a menu, a toolbar with a '
+                      'prominent item',
+                  trailing: chevron,
+                  onTap: () => _push(context, const _AlbumsPage()),
+                ),
+                GroupRow(
+                  leading: thumb('aurora'),
+                  label: 'Search',
+                  subtitle: 'A search field at the bottom',
+                  trailing: chevron,
+                  onTap: () => _push(context, const _AlbumsPage(search: true)),
+                ),
+                GroupRow(
+                  leading: thumb('fjords'),
+                  label: 'A place',
+                  subtitle: 'A photo under the bar, glass chips, a toolbar',
+                  trailing: chevron,
+                  onTap: () => _push(context, const _PlacePage()),
+                ),
+              ],
+            ),
           ),
         ),
-        Block(
-          caption: 'This page\u2019s bar',
-          footer: 'Sort and Add share one capsule; a label gets its own, '
-              'and turns prominent while editing.',
-          plain: true,
-          child: Group(
-            children: <Widget>[
-              GroupRow(label: 'Sort order', trailing: _Value(_sort)),
-              GroupRow(
-                label: 'Editing',
-                trailing: _Value(_editing ? 'On' : 'Off'),
-              ),
-            ],
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'This page\u2019s bar',
+            footer: 'Sort and Add share one capsule; a label gets its own, '
+                'and turns prominent while editing.',
+            plain: true,
+            child: Group(
+              children: <Widget>[
+                GroupRow(label: 'Sort order', trailing: _Value(_sort)),
+                GroupRow(
+                  label: 'Editing',
+                  trailing: _Value(_editing ? 'On' : 'Off'),
+                ),
+              ],
+            ),
           ),
         ),
       ],

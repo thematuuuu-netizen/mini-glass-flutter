@@ -48,312 +48,312 @@ class SettingsSection extends StatelessWidget {
       actions: <GlassBarItem>[
         GlassBarItem(label: 'Reset', onPressed: () => _confirmReset(context, s)),
       ],
-      itemBuilders: <WidgetBuilder>[
-        (BuildContext context) =>
-            const Block(caption: 'Preview', child: _Preview()),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            // Round 8, Phase B: the Background block (Gradient toggle,
-            // palette, drift speed) is gone with the animated gradient —
-            // the background is the static photo now, not a setting.
-            Block(
-              caption: 'Glass',
-              child: Group(
-                children: <Widget>[
-                  _Choice<GlassStyle>(
-                    label: 'Style',
-                    value: s.glassStyle,
-                    options: const <GlassStyle, String>{
-                      GlassStyle.regular: 'Regular',
-                      GlassStyle.clear: 'Clear',
-                    },
-                    onChanged: (GlassStyle v) => s.glassStyle = v,
-                  ),
-                  _Choice<int>(
-                    label: 'Light or dark',
-                    value: _brightnessIndex(s.glassBrightness),
-                    options: _brightnessOptions,
-                    onChanged: (int v) => s.glassBrightness = _brightnessOf(v),
-                  ),
-                  _Swatches(
-                    label: 'Tint',
-                    colors: AppSettings.glassTints,
-                    selected: s.glassTintIndex,
-                    onChanged: (int i) => s.glassTintIndex = i,
-                  ),
-                  SwitchRow(
-                    label: 'Interactive',
-                    detail: 'Swells and glows under a finger',
-                    value: s.glassInteractive,
-                    onChanged: (bool v) => s.glassInteractive = v,
-                  ),
-                ],
-              ),
-            ),
-          ],
+      slots: <SectionSlot>[
+        SectionSlot.single(
+          (BuildContext context) =>
+              const Block(caption: 'Preview', child: _Preview()),
         ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Tab bar',
-              child: Group(
-                children: <Widget>[
-                  _Swatches(
-                    label: 'Selected',
-                    colors: AppSettings.swatches,
-                    selected: s.selectedColorIndex,
-                    onChanged: (int i) => s.selectedColorIndex = i,
-                  ),
-                  _Swatches(
-                    label: 'Unselected',
-                    colors: AppSettings.swatches,
-                    selected: s.unselectedColorIndex,
-                    onChanged: (int i) => s.unselectedColorIndex = i,
-                  ),
-                  _Swatches(
-                    label: 'Badge',
-                    colors: AppSettings.swatches,
-                    selected: s.badgeColorIndex,
-                    onChanged: (int i) => s.badgeColorIndex = i,
-                  ),
-                  _Swatches(
-                    label: 'Glass',
-                    colors: AppSettings.swatches,
-                    selected: s.glassColorIndex,
-                    onChanged: (int i) => s.glassColorIndex = i,
-                  ),
-                  _Swatches(
-                    label: 'Indicator, at rest',
-                    colors: AppSettings.swatches,
-                    selected: s.indicatorColorIndex,
-                    onChanged: (int i) => s.indicatorColorIndex = i,
-                  ),
-                  _Swatches(
-                    label: 'Lens, while moving',
-                    colors: AppSettings.swatches,
-                    selected: s.lensColorIndex,
-                    onChanged: (int i) => s.lensColorIndex = i,
-                  ),
-                  _Choice<int>(
-                    label: 'Light or dark',
-                    value: _brightnessIndex(s.barBrightness),
-                    options: _brightnessOptions,
-                    onChanged: (int v) => s.barBrightness = _brightnessOf(v),
-                  ),
-                  SwitchRow(
-                    label: 'Adaptive',
-                    detail: 'Follows what is behind it',
-                    value: s.barAdaptive,
-                    onChanged: (bool v) => s.barAdaptive = v,
-                  ),
-                  SwitchRow(
-                    label: 'Badges',
-                    detail: 'On Tab Bar and Menus',
-                    value: s.badges,
-                    onChanged: (bool v) => s.badges = v,
-                  ),
-                  SwitchRow(
-                    label: 'Accessory',
-                    detail: 'A now-playing capsule above the bar',
-                    value: s.accessory,
-                    onChanged: (bool v) => s.accessory = v,
-                  ),
-                  SwitchRow(
-                    label: 'Minimize on scroll',
-                    detail: 'Collapses as a page scrolls down',
-                    value: s.minimizeOnScroll,
-                    onChanged: (bool v) => s.minimizeOnScroll = v,
-                  ),
-                  SwitchRow(
-                    label: 'Bold labels',
-                    detail: 'The tab bar\u2019s labels in bold',
-                    value: s.boldLabels,
-                    onChanged: (bool v) => s.boldLabels = v,
-                  ),
-                  _Optional(
-                    label: 'Margin',
-                    kit: 21,
-                    value: s.barMargin,
-                    max: 48,
-                    onChanged: (double? v) => s.barMargin = v,
-                  ),
-                  _Optional(
-                    label: 'Padding',
-                    kit: 4,
-                    value: s.barPadding,
-                    max: 12,
-                    onChanged: (double? v) => s.barPadding = v,
-                  ),
-                ],
-              ),
-            ),
-            Block(
-              caption: 'Appearance and accessibility',
-              child: Group(
-                children: <Widget>[
-                  _Choice<int>(
-                    label: 'Appearance',
-                    value: _brightnessIndex(s.appearance),
-                    options: const <int, String>{
-                      0: 'System',
-                      1: 'Light',
-                      2: 'Dark',
-                    },
-                    onChanged: (int v) => s.appearance = _brightnessOf(v),
-                  ),
-                  _Choice<AppOrientation>(
-                    label: 'Orientation',
-                    value: s.orientation,
-                    options: const <AppOrientation, String>{
-                      AppOrientation.portrait: 'Portrait',
-                      AppOrientation.landscape: 'Landscape',
-                    },
-                    onChanged: (AppOrientation v) => s.orientation = v,
-                  ),
-                  SwitchRow(
-                    label: 'Rotate with the device',
-                    detail: 'Follows the phone; off locks the orientation',
-                    value: s.rotateWithDevice,
-                    onChanged: (bool v) => s.rotateWithDevice = v,
-                  ),
-                  SwitchRow(
-                    label: 'Reduce Transparency',
-                    detail: 'The bar\u2019s glass stops refracting',
-                    value: s.reduceTransparency,
-                    onChanged: (bool v) => s.reduceTransparency = v,
-                  ),
-                  SwitchRow(
-                    label: 'Increase Contrast',
-                    detail: 'The bar\u2019s glass nearly white',
-                    value: s.increaseContrast,
-                    onChanged: (bool v) => s.increaseContrast = v,
-                  ),
-                  SwitchRow(
-                    label: 'Reduce Motion',
-                    detail: 'The selection slides without a lens',
-                    value: s.reduceMotion,
-                    onChanged: (bool v) => s.reduceMotion = v,
-                  ),
-                  SwitchRow(
-                    label: 'Bold Text',
-                    detail: 'Heavier text, as the system\u2019s',
-                    value: s.boldText,
-                    onChanged: (bool v) => s.boldText = v,
-                  ),
-                  SwitchRow(
-                    label: 'Right to left',
-                    detail: 'Mirrors the bars and controls',
-                    value: s.rtl,
-                    onChanged: (bool v) => s.rtl = v,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        (BuildContext context) => Columns(
-          children: <Widget>[
-            Block(
-              caption: 'Controls',
-              child: Group(
-                children: <Widget>[
-                  _Choice<SegmentSelection>(
-                    label: 'Segment at rest',
-                    value: s.segmentSelection,
-                    options: const <SegmentSelection, String>{
-                      SegmentSelection.kit: 'Kit default',
-                      SegmentSelection.glass: 'Translucent',
-                    },
-                    onChanged: (SegmentSelection v) => s.segmentSelection = v,
-                  ),
-                  _Swatches(
-                    label: 'Switches and sliders',
-                    colors: AppSettings.swatches,
-                    selected: s.controlColorIndex,
-                    onChanged: (int i) => s.controlColorIndex = i,
-                  ),
-                ],
-              ),
-            ),
-            Block(
-              caption: 'Buttons',
-              child: Group(
-                children: <Widget>[
-                  _Choice<GlassStyle>(
-                    label: 'Style',
-                    value: s.buttonStyle,
-                    options: const <GlassStyle, String>{
-                      GlassStyle.regular: 'Regular',
-                      GlassStyle.clear: 'Clear',
-                    },
-                    onChanged: (GlassStyle v) => s.buttonStyle = v,
-                  ),
-                  _Choice<GlassButtonSize>(
-                    label: 'Size',
-                    value: s.buttonSize,
-                    options: const <GlassButtonSize, String>{
-                      GlassButtonSize.mini: 'Mini',
-                      GlassButtonSize.small: 'Small',
-                      GlassButtonSize.medium: 'Medium',
-                      GlassButtonSize.large: 'Large',
-                    },
-                    onChanged: (GlassButtonSize v) => s.buttonSize = v,
-                  ),
-                  _Swatches(
-                    label: 'Tint',
-                    colors: AppSettings.swatches,
-                    selected: s.buttonTintIndex,
-                    onChanged: (int i) => s.buttonTintIndex = i,
-                  ),
-                  SwitchRow(
-                    label: 'Enabled',
-                    detail: 'Off shows the disabled look',
-                    value: s.buttonsEnabled,
-                    onChanged: (bool v) => s.buttonsEnabled = v,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        (BuildContext context) => Block(
-          caption: 'Optics: the kit\u2019s stages',
-          footer: 'The kit has no thickness, blur, light, aberration, '
-              'refraction index or light angle to set: its optics are '
-              'measured from UIKit. Its own harness switches each stage of '
-              'the tab bar\u2019s glass on or off: watch the bar as you do.',
-          child: Group(
-            children: <Widget>[
-              for (final (int bit, String label, String detail) in _stages)
-                SwitchRow(
-                  label: label,
-                  detail: detail,
-                  value: (s.optics & bit) != 0,
-                  onChanged: (bool v) =>
-                      s.optics = v ? s.optics | bit : s.optics & ~bit,
+        // Round 8, Phase B: the Background block (Gradient toggle,
+        // palette, drift speed) is gone with the animated gradient —
+        // the background is the static photo now, not a setting.
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Glass',
+            child: Group(
+              children: <Widget>[
+                _Choice<GlassStyle>(
+                  label: 'Style',
+                  value: s.glassStyle,
+                  options: const <GlassStyle, String>{
+                    GlassStyle.regular: 'Regular',
+                    GlassStyle.clear: 'Clear',
+                  },
+                  onChanged: (GlassStyle v) => s.glassStyle = v,
                 ),
-            ],
+                _Choice<int>(
+                  label: 'Light or dark',
+                  value: _brightnessIndex(s.glassBrightness),
+                  options: _brightnessOptions,
+                  onChanged: (int v) => s.glassBrightness = _brightnessOf(v),
+                ),
+                _Swatches(
+                  label: 'Tint',
+                  colors: AppSettings.glassTints,
+                  selected: s.glassTintIndex,
+                  onChanged: (int i) => s.glassTintIndex = i,
+                ),
+                SwitchRow(
+                  label: 'Interactive',
+                  detail: 'Swells and glows under a finger',
+                  value: s.glassInteractive,
+                  onChanged: (bool v) => s.glassInteractive = v,
+                ),
+              ],
+            ),
+          ),
+        ),
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Tab bar',
+            child: Group(
+              children: <Widget>[
+                _Swatches(
+                  label: 'Selected',
+                  colors: AppSettings.swatches,
+                  selected: s.selectedColorIndex,
+                  onChanged: (int i) => s.selectedColorIndex = i,
+                ),
+                _Swatches(
+                  label: 'Unselected',
+                  colors: AppSettings.swatches,
+                  selected: s.unselectedColorIndex,
+                  onChanged: (int i) => s.unselectedColorIndex = i,
+                ),
+                _Swatches(
+                  label: 'Badge',
+                  colors: AppSettings.swatches,
+                  selected: s.badgeColorIndex,
+                  onChanged: (int i) => s.badgeColorIndex = i,
+                ),
+                _Swatches(
+                  label: 'Glass',
+                  colors: AppSettings.swatches,
+                  selected: s.glassColorIndex,
+                  onChanged: (int i) => s.glassColorIndex = i,
+                ),
+                _Swatches(
+                  label: 'Indicator, at rest',
+                  colors: AppSettings.swatches,
+                  selected: s.indicatorColorIndex,
+                  onChanged: (int i) => s.indicatorColorIndex = i,
+                ),
+                _Swatches(
+                  label: 'Lens, while moving',
+                  colors: AppSettings.swatches,
+                  selected: s.lensColorIndex,
+                  onChanged: (int i) => s.lensColorIndex = i,
+                ),
+                _Choice<int>(
+                  label: 'Light or dark',
+                  value: _brightnessIndex(s.barBrightness),
+                  options: _brightnessOptions,
+                  onChanged: (int v) => s.barBrightness = _brightnessOf(v),
+                ),
+                SwitchRow(
+                  label: 'Adaptive',
+                  detail: 'Follows what is behind it',
+                  value: s.barAdaptive,
+                  onChanged: (bool v) => s.barAdaptive = v,
+                ),
+                SwitchRow(
+                  label: 'Badges',
+                  detail: 'On Tab Bar and Menus',
+                  value: s.badges,
+                  onChanged: (bool v) => s.badges = v,
+                ),
+                SwitchRow(
+                  label: 'Accessory',
+                  detail: 'A now-playing capsule above the bar',
+                  value: s.accessory,
+                  onChanged: (bool v) => s.accessory = v,
+                ),
+                SwitchRow(
+                  label: 'Minimize on scroll',
+                  detail: 'Collapses as a page scrolls down',
+                  value: s.minimizeOnScroll,
+                  onChanged: (bool v) => s.minimizeOnScroll = v,
+                ),
+                SwitchRow(
+                  label: 'Bold labels',
+                  detail: 'The tab bar\u2019s labels in bold',
+                  value: s.boldLabels,
+                  onChanged: (bool v) => s.boldLabels = v,
+                ),
+                _Optional(
+                  label: 'Margin',
+                  kit: 21,
+                  value: s.barMargin,
+                  max: 48,
+                  onChanged: (double? v) => s.barMargin = v,
+                ),
+                _Optional(
+                  label: 'Padding',
+                  kit: 4,
+                  value: s.barPadding,
+                  max: 12,
+                  onChanged: (double? v) => s.barPadding = v,
+                ),
+              ],
+            ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Appearance and accessibility',
+            child: Group(
+              children: <Widget>[
+                _Choice<int>(
+                  label: 'Appearance',
+                  value: _brightnessIndex(s.appearance),
+                  options: const <int, String>{
+                    0: 'System',
+                    1: 'Light',
+                    2: 'Dark',
+                  },
+                  onChanged: (int v) => s.appearance = _brightnessOf(v),
+                ),
+                _Choice<AppOrientation>(
+                  label: 'Orientation',
+                  value: s.orientation,
+                  options: const <AppOrientation, String>{
+                    AppOrientation.portrait: 'Portrait',
+                    AppOrientation.landscape: 'Landscape',
+                  },
+                  onChanged: (AppOrientation v) => s.orientation = v,
+                ),
+                SwitchRow(
+                  label: 'Rotate with the device',
+                  detail: 'Follows the phone; off locks the orientation',
+                  value: s.rotateWithDevice,
+                  onChanged: (bool v) => s.rotateWithDevice = v,
+                ),
+                SwitchRow(
+                  label: 'Reduce Transparency',
+                  detail: 'The bar\u2019s glass stops refracting',
+                  value: s.reduceTransparency,
+                  onChanged: (bool v) => s.reduceTransparency = v,
+                ),
+                SwitchRow(
+                  label: 'Increase Contrast',
+                  detail: 'The bar\u2019s glass nearly white',
+                  value: s.increaseContrast,
+                  onChanged: (bool v) => s.increaseContrast = v,
+                ),
+                SwitchRow(
+                  label: 'Reduce Motion',
+                  detail: 'The selection slides without a lens',
+                  value: s.reduceMotion,
+                  onChanged: (bool v) => s.reduceMotion = v,
+                ),
+                SwitchRow(
+                  label: 'Bold Text',
+                  detail: 'Heavier text, as the system\u2019s',
+                  value: s.boldText,
+                  onChanged: (bool v) => s.boldText = v,
+                ),
+                SwitchRow(
+                  label: 'Right to left',
+                  detail: 'Mirrors the bars and controls',
+                  value: s.rtl,
+                  onChanged: (bool v) => s.rtl = v,
+                ),
+              ],
+            ),
+          ),
+        ),
+        SectionSlot.pair(
+          (BuildContext context) => Block(
+            caption: 'Controls',
+            child: Group(
+              children: <Widget>[
+                _Choice<SegmentSelection>(
+                  label: 'Segment at rest',
+                  value: s.segmentSelection,
+                  options: const <SegmentSelection, String>{
+                    SegmentSelection.kit: 'Kit default',
+                    SegmentSelection.glass: 'Translucent',
+                  },
+                  onChanged: (SegmentSelection v) => s.segmentSelection = v,
+                ),
+                _Swatches(
+                  label: 'Switches and sliders',
+                  colors: AppSettings.swatches,
+                  selected: s.controlColorIndex,
+                  onChanged: (int i) => s.controlColorIndex = i,
+                ),
+              ],
+            ),
+          ),
+          (BuildContext context) => Block(
+            caption: 'Buttons',
+            child: Group(
+              children: <Widget>[
+                _Choice<GlassStyle>(
+                  label: 'Style',
+                  value: s.buttonStyle,
+                  options: const <GlassStyle, String>{
+                    GlassStyle.regular: 'Regular',
+                    GlassStyle.clear: 'Clear',
+                  },
+                  onChanged: (GlassStyle v) => s.buttonStyle = v,
+                ),
+                _Choice<GlassButtonSize>(
+                  label: 'Size',
+                  value: s.buttonSize,
+                  options: const <GlassButtonSize, String>{
+                    GlassButtonSize.mini: 'Mini',
+                    GlassButtonSize.small: 'Small',
+                    GlassButtonSize.medium: 'Medium',
+                    GlassButtonSize.large: 'Large',
+                  },
+                  onChanged: (GlassButtonSize v) => s.buttonSize = v,
+                ),
+                _Swatches(
+                  label: 'Tint',
+                  colors: AppSettings.swatches,
+                  selected: s.buttonTintIndex,
+                  onChanged: (int i) => s.buttonTintIndex = i,
+                ),
+                SwitchRow(
+                  label: 'Enabled',
+                  detail: 'Off shows the disabled look',
+                  value: s.buttonsEnabled,
+                  onChanged: (bool v) => s.buttonsEnabled = v,
+                ),
+              ],
+            ),
+          ),
+        ),
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Optics: the kit\u2019s stages',
+            footer: 'The kit has no thickness, blur, light, aberration, '
+                'refraction index or light angle to set: its optics are '
+                'measured from UIKit. Its own harness switches each stage of '
+                'the tab bar\u2019s glass on or off: watch the bar as you do.',
+            child: Group(
+              children: <Widget>[
+                for (final (int bit, String label, String detail) in _stages)
+                  SwitchRow(
+                    label: label,
+                    detail: detail,
+                    value: (s.optics & bit) != 0,
+                    onChanged: (bool v) =>
+                        s.optics = v ? s.optics | bit : s.optics & ~bit,
+                  ),
+              ],
+            ),
           ),
         ),
         // measurement-fix 3: the master switch for ALL measurement work
         // (frames, rebuilds, the launch window, the panel's auto-open).
         // Stored, read at start-up before any recording, default ON; OFF
         // leaves the bubble and this switch as the way back in.
-        (BuildContext context) => Block(
-          caption: 'Measurements',
-          footer: 'The QA surface: frame and rebuild recording, the cold-'
-              'launch window and the history panel with Copy/Save. Off '
-              'records nothing at all — the bubble and this switch stay, '
-              'so the way back in is always here.',
-          child: Group(
-            children: <Widget>[
-              SwitchRow(
-                label: 'Record measurements',
-                detail: 'Frames, rebuilds and the history panel',
-                value: s.measurements,
-                onChanged: (bool v) => s.measurements = v,
-              ),
-            ],
+        SectionSlot.single(
+          (BuildContext context) => Block(
+            caption: 'Measurements',
+            footer: 'The QA surface: frame and rebuild recording, the cold-'
+                'launch window and the history panel with Copy/Save. Off '
+                'records nothing at all — the bubble and this switch stay, '
+                'so the way back in is always here.',
+            child: Group(
+              children: <Widget>[
+                SwitchRow(
+                  label: 'Record measurements',
+                  detail: 'Frames, rebuilds and the history panel',
+                  value: s.measurements,
+                  onChanged: (bool v) => s.measurements = v,
+                ),
+              ],
+            ),
           ),
         ),
       ],

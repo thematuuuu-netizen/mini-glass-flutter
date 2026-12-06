@@ -86,28 +86,41 @@ class SectionPage extends StatelessWidget {
               return PageInsets(
                 start: pad.left + side,
                 end: pad.right + side,
-                child: ListView(
-                  key: PageStorageKey<String>(title),
-                  // Scrolling means the typing is done (skill 21,
-                  // dismiss-keyboard-on-scroll).
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  // The sides are each item's own, so a sideways list can
-                  // run to the screen's edges (skill 21, horizontal-list-
-                  // padding).
-                  padding: EdgeInsets.only(
-                    top: pad.top + t.space8,
-                    bottom: pad.bottom + t.space24,
-                  ),
-                  // Glass is painted where it scrolls to (see
-                  // ScrollRepaintBoundary).
-                  addRepaintBoundaries: false,
-                  children: ScrollRepaintBoundary.wrap(<Widget>[
-                    for (var i = 0; i < children.length; i++) ...<Widget>[
-                      if (i > 0) SizedBox(height: t.space32),
-                      item(children[i]),
-                    ],
-                  ]),
+                // Place the list beside a page backdrop in the same Stack
+                // (liquidum's `glassShareFor` contract): in-page Glass,
+                // GlassButton and GlassGroup widgets then sit outside
+                // GlassBackdrop.child and share one frostKey + one glassKey
+                // instead of two private screen captures per surface.
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    const Positioned.fill(
+                      child: GlassBackdrop(child: SizedBox.expand()),
+                    ),
+                    ListView(
+                      key: PageStorageKey<String>(title),
+                      // Scrolling means the typing is done (skill 21,
+                      // dismiss-keyboard-on-scroll).
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      // The sides are each item's own, so a sideways list can
+                      // run to the screen's edges (skill 21, horizontal-list-
+                      // padding).
+                      padding: EdgeInsets.only(
+                        top: pad.top + t.space8,
+                        bottom: pad.bottom + t.space24,
+                      ),
+                      // Glass is painted where it scrolls to (see
+                      // ScrollRepaintBoundary).
+                      addRepaintBoundaries: false,
+                      children: ScrollRepaintBoundary.wrap(<Widget>[
+                        for (var i = 0; i < children.length; i++) ...<Widget>[
+                          if (i > 0) SizedBox(height: t.space32),
+                          item(children[i]),
+                        ],
+                      ]),
+                    ),
+                  ],
                 ),
               );
             },

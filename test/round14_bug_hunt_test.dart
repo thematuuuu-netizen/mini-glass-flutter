@@ -1,9 +1,12 @@
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
+import 'package:mini_glass/debug/history_panel.dart';
+import 'package:mini_glass/debug/rebuild_counter.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
@@ -80,6 +83,63 @@ void main() {
         reason: errors.map((FlutterErrorDetails e) => e.toString()).join('\n'),
       );
       expect(find.textContaining('Signed in as pilot@aurora.dev'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Bug-hunt 2: open RebuildHistoryPanel refreshes on RebuildCounter.revision '
+    'and clears Copy status when the next entry lands',
+    (WidgetTester tester) async {
+      RebuildCounter.reset();
+      RebuildCounter.clearHistory();
+      RebuildCounter.panelVisible.value = false;
+      addTearDown(() {
+        RebuildCounter.reset();
+        RebuildCounter.clearHistory();
+        RebuildCounter.panelVisible.value = false;
+      });
+
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (MethodCall _) async => null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      // Seed run 1 and open the panel.
+      RebuildCounter.pulse('tab switch');
+      RebuildCounter.record(GlassSection);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+      RebuildCounter.panelVisible.value = true;
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(size: Size(800, 600)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: RebuildHistoryPanel(child: SizedBox(width: 800, height: 600)),
+          ),
+        ),
+      );
+      expect(find.text('history (1 runs)'), findsOneWidget);
+
+      await tester.tap(find.text('Copy'));
+      await tester.pump();
+      expect(find.text('copied 1 runs'), findsOneWidget);
+
+      // Complete run 2 while the panel remains open (`panelVisible` stays
+      // true, only `RebuildCounter.revision` increments).
+      RebuildCounter.pulse('slider drag');
+      RebuildCounter.record(GlassSection);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
+
+      expect(find.text('history (2 runs)'), findsOneWidget);
+      expect(find.textContaining('slider drag'), findsOneWidget);
+      expect(find.text('copied 1 runs'), findsNothing);
     },
   );
 }

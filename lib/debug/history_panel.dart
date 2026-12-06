@@ -55,24 +55,31 @@ class _HistoryPanel extends StatefulWidget {
 class _HistoryPanelState extends State<_HistoryPanel> {
   /// The Copy/Save status line, shown until the next entry lands.
   String? _status;
+  int _statusHistoryLength = 0;
 
   Future<void> _copy() async {
+    final int count = RebuildCounter.history.length;
     await Clipboard.setData(
       ClipboardData(text: RebuildCounter.historyText()),
     );
     if (mounted) {
-      setState(
-        () => _status = 'copied ${RebuildCounter.history.length} runs',
-      );
+      setState(() {
+        _status = 'copied $count runs';
+        _statusHistoryLength = count;
+      });
     }
   }
 
   Future<void> _save() async {
+    final int count = RebuildCounter.history.length;
     final String? path = await DeviceProbe.saveReport(
       RebuildCounter.historyText(),
     );
     if (mounted) {
-      setState(() => _status = path == null ? 'save failed' : 'saved: $path');
+      setState(() {
+        _status = path == null ? 'save failed' : 'saved: $path';
+        _statusHistoryLength = count;
+      });
     }
   }
 
@@ -88,25 +95,36 @@ class _HistoryPanelState extends State<_HistoryPanel> {
         if (!visible) {
           return const SizedBox.shrink();
         }
-        // Clear of the status bar; over the page's content, which a
-        // profiling screenshot does not need to read through.
-        // The panel's own history list scrolls inside this layer: those
-        // notifications stop here — scrolling the report is not the app
-        // scrolling, and it must never open a flow run.
-        return NotificationListener<ScrollNotification>(
-          onNotification: (ScrollNotification _) => true,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 56, left: 8, right: 8),
-              child: _PanelBody(
-                status: _status,
-                onCopy: _copy,
-                onSave: _save,
-                onDismiss: _dismiss,
+        // Subscribe to `RebuildCounter.revision` while open so newly appended
+        // runs and async battery/CPU fills refresh the panel immediately.
+        return ValueListenableBuilder<int>(
+          valueListenable: RebuildCounter.revision,
+          builder: (BuildContext context, int _, Widget? _) {
+            final String? activeStatus =
+                RebuildCounter.history.length == _statusHistoryLength
+                ? _status
+                : null;
+            // Clear of the status bar; over the page's content, which a
+            // profiling screenshot does not need to read through.
+            // The panel's own history list scrolls inside this layer: those
+            // notifications stop here — scrolling the report is not the app
+            // scrolling, and it must never open a flow run.
+            return NotificationListener<ScrollNotification>(
+              onNotification: (ScrollNotification _) => true,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 56, left: 8, right: 8),
+                  child: _PanelBody(
+                    status: activeStatus,
+                    onCopy: _copy,
+                    onSave: _save,
+                    onDismiss: _dismiss,
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

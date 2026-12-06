@@ -81,16 +81,11 @@ Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
     pos.jumpTo((pos.pixels + 240).clamp(0.0, pos.maxScrollExtent));
     await tester.pump();
   }
-  await tester.ensureVisible(target);
+  await Scrollable.ensureVisible(
+    tester.element(target.first),
+    alignment: 0.35,
+  );
   await tester.pump();
-  final double screenH =
-      tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  if (target.evaluate().isNotEmpty &&
-      tester.getCenter(target.first).dy > screenH - 160 &&
-      pos.pixels < pos.maxScrollExtent) {
-    pos.jumpTo((pos.pixels + 180).clamp(0.0, pos.maxScrollExtent));
-    await tester.pump();
-  }
 }
 
 void main() {

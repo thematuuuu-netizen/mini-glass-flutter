@@ -20,6 +20,10 @@ Finder _glassButton(String label) => find.byWidgetPredicate(
   (Widget w) => w is GlassButton && w.label == label,
 );
 
+Finder _alertField(String placeholder) => find.byWidgetPredicate(
+  (Widget w) => w is CupertinoTextField && w.placeholder == placeholder,
+);
+
 Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
   final ScrollPosition pos = tester
       .state<ScrollableState>(
@@ -79,7 +83,7 @@ void main() {
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      await tester.enterText(find.byType(CupertinoTextField), 'Northern Sky');
+      await tester.enterText(_alertField('Name'), 'Northern Sky');
       await tester.pump();
       await tester.tap(find.text('Save'));
       for (var i = 0; i < 30; i++) {
@@ -96,10 +100,12 @@ void main() {
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      final Finder fields = find.byType(CupertinoTextField);
-      expect(fields, findsNWidgets(2));
-      await tester.enterText(fields.at(0), 'pilot@aurora.dev');
-      await tester.enterText(fields.at(1), 'secret-pass');
+      final Finder emailField = _alertField('Email');
+      final Finder passwordField = _alertField('Password');
+      expect(emailField, findsOneWidget);
+      expect(passwordField, findsOneWidget);
+      await tester.enterText(emailField, 'pilot@aurora.dev');
+      await tester.enterText(passwordField, 'secret-pass');
       await tester.pump();
       await tester.tap(find.text('Sign In'));
       for (var i = 0; i < 45; i++) {

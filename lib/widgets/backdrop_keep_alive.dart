@@ -78,6 +78,12 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope>
 
   void _onPointer(PointerEvent _) => _registry.armBeforeFrame();
 
+  void _onPointerMove(PointerMoveEvent _) {
+    if (_registry.scrollableBackdropCount > 0) {
+      _registry.armBeforeFrame();
+    }
+  }
+
   bool _onScroll(ScrollNotification _) {
     // Only arm on scroll when a scrollable `SafeGlassBackdrop` (`FeaturedPhoto`
     // or `_PlacePage` item 0) is currently mounted, avoiding any layout work on
@@ -97,6 +103,7 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope>
         Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: _onPointer,
+          onPointerMove: _onPointerMove,
           onPointerUp: _onPointer,
           onPointerCancel: _onPointer,
           child: NotificationListener<ScrollNotification>(
@@ -112,11 +119,12 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope>
           child: RepaintBoundary(
             // Deep 0x0 render chain mounted once at launch so
             // `_RenderConstraintToggle` (`isRelayoutBoundary == true` under
-            // tight `Size.zero` constraints) has render depth >= 60 — strictly
-            // deeper than every `GlassPage` `LayoutBuilder` and every
-            // `RenderSliverList` in `PipelineOwner.flushLayout()`.
+            // tight `Size.zero` constraints) has render depth >= 120 — strictly
+            // deeper than every `Navigator` -> `GlassPage` `LayoutBuilder` and
+            // every `RenderSliverList` in portrait and landscape during
+            // `PipelineOwner.flushLayout()`.
             child: _DeepRenderChain(
-              depth: 52,
+              depth: 115,
               child: _ConstraintToggleHost(
                 registry: _registry,
                 child: Offstage(

@@ -55,6 +55,10 @@ Finder _glassButton(String label) => find.byWidgetPredicate(
   (Widget w) => w is GlassButton && w.label == label,
 );
 
+Finder _alertField(String placeholder) => find.byWidgetPredicate(
+  (Widget w) => w is CupertinoTextField && w.placeholder == placeholder,
+);
+
 Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
   final ScrollPosition pos = tester
       .state<ScrollableState>(
@@ -112,10 +116,12 @@ void main() {
             children: <Widget>[
               MiniGlassApp(settings: settings),
               IgnorePointer(
-                child: CustomPaint(
-                  painter: _PaintBackdropLookupProbe(
-                    screenOf: currentScreen,
-                    repaint: paintTick,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _PaintBackdropLookupProbe(
+                      screenOf: currentScreen,
+                      repaint: paintTick,
+                    ),
                   ),
                 ),
               ),
@@ -227,7 +233,7 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(find.byType(CupertinoTextField), findsOneWidget);
+      expect(_alertField('Name'), findsOneWidget);
 
       final List<Type> rebuilt = <Type>[];
       final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
@@ -367,7 +373,7 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      final Finder alertField = find.byType(CupertinoTextField);
+      final Finder alertField = _alertField('Name');
       expect(alertField, findsOneWidget);
 
       final List<Element> typingRebuilds = <Element>[];

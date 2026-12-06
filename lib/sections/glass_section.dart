@@ -66,8 +66,8 @@ class _GlassSectionState extends State<GlassSection> {
           ),
         ),
       ],
-      children: <Widget>[
-        Columns(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Materials',
@@ -121,7 +121,7 @@ class _GlassSectionState extends State<GlassSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Corners',
@@ -154,7 +154,7 @@ class _GlassSectionState extends State<GlassSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Press',
@@ -213,7 +213,7 @@ class _GlassSectionState extends State<GlassSection> {
             ),
           ],
         ),
-        Block(
+        (BuildContext context) => Block(
           caption: 'Tuned in Settings',
           child: Panel(child: _Tuned(settings: AppScope.of(context))),
         ),

@@ -69,8 +69,8 @@ class _ControlsSectionState extends State<ControlsSection> {
     };
     return SectionPage(
       title: 'Controls',
-      children: <Widget>[
-        Block(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Block(
           caption: 'Segmented control',
           framed: false,
           child: GlassSegmentedControl<String>(
@@ -91,18 +91,17 @@ class _ControlsSectionState extends State<ControlsSection> {
         ),
         // The selected view, 16pt under its control (the gap inside a
         // group); the shelf of songs runs to the screen's edges.
-        if (_segment == 'SONGS')
-          const Block(bleed: true, framed: false, child: _Songs())
-        else
-          Block(
-            framed: false,
-            child: switch (_segment) {
-              'PROJECT' => const _Project(),
-              'SETTINGS' => const _Settings(),
-              _ => const _Updates(),
-            },
-          ),
-        Columns(
+        (BuildContext context) => _segment == 'SONGS'
+            ? const Block(bleed: true, framed: false, child: _Songs())
+            : Block(
+                framed: false,
+                child: switch (_segment) {
+                  'PROJECT' => const _Project(),
+                  'SETTINGS' => const _Settings(),
+                  _ => const _Updates(),
+                },
+              ),
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Living room',
@@ -212,7 +211,7 @@ class _ControlsSectionState extends State<ControlsSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Selection at rest',

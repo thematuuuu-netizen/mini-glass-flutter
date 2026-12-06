@@ -48,9 +48,10 @@ class SettingsSection extends StatelessWidget {
       actions: <GlassBarItem>[
         GlassBarItem(label: 'Reset', onPressed: () => _confirmReset(context, s)),
       ],
-      children: <Widget>[
-        const Block(caption: 'Preview', child: _Preview()),
-        Columns(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) =>
+            const Block(caption: 'Preview', child: _Preview()),
+        (BuildContext context) => Columns(
           children: <Widget>[
             // Round 8, Phase B: the Background block (Gradient toggle,
             // palette, drift speed) is gone with the animated gradient —
@@ -91,7 +92,7 @@ class SettingsSection extends StatelessWidget {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Tab bar',
@@ -250,7 +251,7 @@ class SettingsSection extends StatelessWidget {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Controls',
@@ -315,7 +316,7 @@ class SettingsSection extends StatelessWidget {
             ),
           ],
         ),
-        Block(
+        (BuildContext context) => Block(
           caption: 'Optics: the kit\u2019s stages',
           footer: 'The kit has no thickness, blur, light, aberration, '
               'refraction index or light angle to set: its optics are '
@@ -338,7 +339,7 @@ class SettingsSection extends StatelessWidget {
         // (frames, rebuilds, the launch window, the panel's auto-open).
         // Stored, read at start-up before any recording, default ON; OFF
         // leaves the bubble and this switch as the way back in.
-        Block(
+        (BuildContext context) => Block(
           caption: 'Measurements',
           footer: 'The QA surface: frame and rebuild recording, the cold-'
               'launch window and the history panel with Copy/Save. Off '

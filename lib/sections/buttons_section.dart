@@ -71,8 +71,8 @@ class _ButtonsSectionState extends State<ButtonsSection> {
 
     return SectionPage(
       title: 'Buttons',
-      children: <Widget>[
-        Columns(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Styles',
@@ -148,7 +148,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Sizes',
@@ -176,7 +176,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             ),
           ],
         ),
-        Block(
+        (BuildContext context) => Block(
           caption: 'On a photo',
           footer: 'Vibrant labels take the colours of the glass under '
               'them, light or dark with the photo.',
@@ -191,7 +191,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             onAction: tap,
           ),
         ),
-        Block(
+        (BuildContext context) => Block(
           caption: 'Tuned in Settings',
           footer: 'Style, size, tint and on or off come from Settings, '
               'as in the kit\u2019s playground.',

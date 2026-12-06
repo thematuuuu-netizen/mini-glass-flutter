@@ -15,13 +15,17 @@ import 'settings/app_settings.dart';
 import 'shell.dart';
 import 'widgets/art.dart';
 
-/// Loads the kit's shaders before the first frame: the glass's, as the
-/// kit's showcase does (`await Glass.precache()`), and the tab bar's, as its
-/// comparison harness does (`await GlassTabBar.precache()`). Without them
-/// the bar draws nothing until its shaders are in, and appears a frame or
-/// two after the page. Both load at once.
-Future<void> precacheShaders() =>
-    Future.wait(<Future<void>>[Glass.precache(), GlassTabBar.precache()]);
+/// Loads the kit's shaders before the first frame: the glass's
+/// (`await Glass.precache()`), the tab bar's (`await GlassTabBar.precache()`)
+/// and the control lens's (`await LiquidLens.precache()`, used by
+/// `GlassSegmentedControl`, `GlassSlider` and `GlassSwitch`). Without them
+/// the bar and lens controls load their shaders on first paint and schedule an
+/// extra repaint frame once loaded. All three load in parallel.
+Future<void> precacheShaders() => Future.wait(<Future<void>>[
+  Glass.precache(),
+  GlassTabBar.precache(),
+  LiquidLens.precache(),
+]);
 
 /// The app: the settings over everything, the background photo behind
 /// every page, and the accessibility settings applied as the kit reads

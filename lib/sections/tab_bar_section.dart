@@ -96,8 +96,8 @@ class _TabBarSectionState extends State<TabBarSection> {
     final AppColors c = t.colors;
     return SectionPage(
       title: 'Tab Bar',
-      children: <Widget>[
-        Columns(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Three tabs',
@@ -129,7 +129,7 @@ class _TabBarSectionState extends State<TabBarSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             // The README's "Decorations: gradients and shadows".
             Block(
@@ -206,7 +206,7 @@ class _TabBarSectionState extends State<TabBarSection> {
         ),
         // Settings rows: a plain grouped list, as the kit's showcase's
         // (example/lib/showcase/plan.dart, `_Group`).
-        Block(
+        (BuildContext context) => Block(
           caption: 'The app\u2019s bar',
           child: Group(
             children: <Widget>[
@@ -249,7 +249,7 @@ class _TabBarSectionState extends State<TabBarSection> {
         ),
         // Rows to scroll under the bar (the kit's features.dart): plain,
         // moved as the list scrolls, not repainted.
-        Block(
+        (BuildContext context) => Block(
           caption: 'Scroll to minimize',
           plain: true,
           child: Group(

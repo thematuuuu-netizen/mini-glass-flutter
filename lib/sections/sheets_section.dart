@@ -165,8 +165,8 @@ class _SheetsSectionState extends State<SheetsSection> {
     );
     return SectionPage(
       title: 'Sheets & Alerts',
-      children: <Widget>[
-        Block(
+      itemBuilders: <WidgetBuilder>[
+        (BuildContext context) => Block(
           caption: 'Result',
           plain: true,
           child: Group(
@@ -182,7 +182,7 @@ class _SheetsSectionState extends State<SheetsSection> {
             ],
           ),
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Sheets',
@@ -226,7 +226,7 @@ class _SheetsSectionState extends State<SheetsSection> {
             ),
           ],
         ),
-        Columns(
+        (BuildContext context) => Columns(
           children: <Widget>[
             Block(
               caption: 'Action sheets',

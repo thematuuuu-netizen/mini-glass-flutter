@@ -32,7 +32,8 @@ class SectionPage extends StatelessWidget {
     this.onBack,
     this.actions = const <GlassBarItem>[],
     this.toolbar = const <GlassBarItem>[],
-    required this.children,
+    this.children = const <Widget>[],
+    this.itemBuilders,
   });
 
   final String title;
@@ -40,6 +41,10 @@ class SectionPage extends StatelessWidget {
   final List<GlassBarItem> actions;
   final List<GlassBarItem> toolbar;
   final List<Widget> children;
+
+  /// Optional per-block lazy builders; when supplied, off-fold blocks do not
+  /// even construct their widget configurations on tab first-show.
+  final List<WidgetBuilder>? itemBuilders;
 
   @override
   Widget build(BuildContext context) {
@@ -84,9 +89,9 @@ class SectionPage extends StatelessWidget {
                     : padded;
               }
 
-              final int itemCount = children.isEmpty
-                  ? 0
-                  : children.length * 2 - 1;
+              final List<WidgetBuilder>? builders = itemBuilders;
+              final int blockCount = builders?.length ?? children.length;
+              final int itemCount = blockCount == 0 ? 0 : blockCount * 2 - 1;
 
               return PageInsets(
                 start: pad.left + side,
@@ -131,9 +136,10 @@ class SectionPage extends StatelessWidget {
                             child: SizedBox(height: t.space32),
                           );
                         }
-                        return ScrollRepaintBoundary.wrapOne(
-                          item(children[index ~/ 2]),
-                        );
+                        final Widget child = builders != null
+                            ? builders[index ~/ 2](context)
+                            : children[index ~/ 2];
+                        return ScrollRepaintBoundary.wrapOne(item(child));
                       },
                     ),
                   ],

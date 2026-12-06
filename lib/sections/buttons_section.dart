@@ -36,9 +36,9 @@ class ButtonsSection extends StatefulWidget {
 }
 
 class _ButtonsSectionState extends State<ButtonsSection> {
-  bool _liked = true;
-  bool _saved = false;
-  int _taps = 0;
+  final ValueNotifier<bool> _liked = ValueNotifier<bool>(true);
+  final ValueNotifier<bool> _saved = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _taps = ValueNotifier<int>(0);
 
   static const List<(String, GlassButtonSize)> _sizes =
       <(String, GlassButtonSize)>[
@@ -49,16 +49,24 @@ class _ButtonsSectionState extends State<ButtonsSection> {
       ];
 
   @override
+  void dispose() {
+    _liked.dispose();
+    _saved.dispose();
+    _taps.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    // The glass-button tap window (Fix Prompt 9, A11): each tap is its
+    // own run — label + the widget types it rebuilt, counted by cost.
+    RebuildCounter.pulse('tap glass button');
+    _taps.value++;
+  }
+
+  @override
   Widget build(BuildContext context) {
     RebuildCounter.record(ButtonsSection);
-    void tap() {
-      // The glass-button tap window (Fix Prompt 9, A11): each tap is its
-      // own run — label + the widget types it rebuilt, counted by cost.
-      RebuildCounter.pulse('tap glass button');
-      setState(() => _taps++);
-    }
     final AppTokens t = context.tokens;
-    final AppSettings s = AppScope.of(context);
 
     // The kit's showcase's wraps of buttons (studio.dart): 10 by 12 there,
     // the grid's 8 by 12 here.
@@ -77,22 +85,22 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             caption: 'Styles',
             framed: false,
             child: wrap(<Widget>[
-              GlassButton(label: 'Glass', onPressed: tap),
+              GlassButton(label: 'Glass', onPressed: _tap),
               GlassButton(
                 label: 'Prominent',
                 prominent: true,
-                onPressed: tap,
+                onPressed: _tap,
               ),
               GlassButton(
                 label: 'Clear',
                 style: GlassStyle.clear,
-                onPressed: tap,
+                onPressed: _tap,
               ),
               GlassButton(
                 label: 'Tinted',
                 prominent: true,
                 tint: t.colors.orange,
-                onPressed: tap,
+                onPressed: _tap,
               ),
             ]),
           ),
@@ -101,7 +109,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             footer: 'Share opens its menu out of the button.',
             framed: false,
             child: wrap(<Widget>[
-              GlassButton(icon: CupertinoIcons.add, onPressed: tap),
+              GlassButton(icon: CupertinoIcons.add, onPressed: _tap),
               GlassButton(
                 label: 'Share',
                 icon: CupertinoIcons.share,
@@ -109,39 +117,42 @@ class _ButtonsSectionState extends State<ButtonsSection> {
                   GlassMenuItem(
                     label: 'Copy',
                     icon: CupertinoIcons.doc_on_doc,
-                    onPressed: tap,
+                    onPressed: _tap,
                   ),
                   GlassMenuItem(
                     label: 'Messages',
                     icon: CupertinoIcons.chat_bubble,
-                    onPressed: tap,
+                    onPressed: _tap,
                   ),
                   GlassMenuItem(
                     label: 'Mail',
                     icon: CupertinoIcons.mail,
-                    onPressed: tap,
+                    onPressed: _tap,
                   ),
                 ],
               ),
-              GlassButton(
-                icon: _liked
-                    ? CupertinoIcons.heart_fill
-                    : CupertinoIcons.heart,
-                prominent: true,
-                tint: CupertinoColors.systemPink,
-                onPressed: () => setState(() => _liked = !_liked),
+              ValueListenableBuilder<bool>(
+                valueListenable: _liked,
+                builder: (BuildContext context, bool liked, _) => GlassButton(
+                  icon: liked
+                      ? CupertinoIcons.heart_fill
+                      : CupertinoIcons.heart,
+                  prominent: true,
+                  tint: CupertinoColors.systemPink,
+                  onPressed: () => _liked.value = !liked,
+                ),
               ),
               GlassButton(
                 icon: CupertinoIcons.star_fill,
                 style: GlassStyle.clear,
-                onPressed: tap,
+                onPressed: _tap,
               ),
               GlassButton(
                 label: 'Magic',
                 icon: CupertinoIcons.sparkles,
                 prominent: true,
                 style: GlassStyle.clear,
-                onPressed: tap,
+                onPressed: _tap,
               ),
             ]),
           ),
@@ -153,7 +164,7 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             framed: false,
             child: wrap(<Widget>[
               for (final (String label, GlassButtonSize size) in _sizes)
-                GlassButton(label: label, size: size, onPressed: tap),
+                GlassButton(label: label, size: size, onPressed: _tap),
             ]),
           ),
           (BuildContext context) => Block(
@@ -161,12 +172,12 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             footer: 'Disabled has no action: the kit dims it.',
             framed: false,
             child: wrap(<Widget>[
-              GlassButton(label: 'Done', onPressed: tap),
-              GlassButton(icon: CupertinoIcons.bell_fill, onPressed: tap),
+              GlassButton(label: 'Done', onPressed: _tap),
+              GlassButton(icon: CupertinoIcons.bell_fill, onPressed: _tap),
               GlassButton(
                 label: 'Share',
                 style: GlassStyle.clear,
-                onPressed: tap,
+                onPressed: _tap,
               ),
               const GlassButton(label: 'Disabled'),
             ]),
@@ -178,19 +189,23 @@ class _ButtonsSectionState extends State<ButtonsSection> {
             footer: 'Vibrant labels take the colours of the glass under '
                 'them, light or dark with the photo.',
             framed: false,
-            child: FeaturedPhoto(
-              photo: 'fjords',
-              title: 'Norwegian Fjords',
-              subtitle: 'Norway · 6 days · from \$1290',
-              saved: _saved,
-              onSave: () => setState(() => _saved = !_saved),
-              action: 'Book',
-              onAction: tap,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _saved,
+              builder: (BuildContext context, bool saved, _) => FeaturedPhoto(
+                photo: 'fjords',
+                title: 'Norwegian Fjords',
+                subtitle: 'Norway · 6 days · from \$1290',
+                saved: saved,
+                onSave: () => _saved.value = !saved,
+                action: 'Book',
+                onAction: _tap,
+              ),
             ),
           ),
         ),
-        SectionSlot.single(
-          (BuildContext context) => Block(
+        SectionSlot.single((BuildContext context) {
+          final AppSettings s = AppScope.of(context);
+          return Block(
             caption: 'Tuned in Settings',
             footer: 'Style, size, tint and on or off come from Settings, '
                 'as in the kit\u2019s playground.',
@@ -211,12 +226,16 @@ class _ButtonsSectionState extends State<ButtonsSection> {
                   style: s.buttonStyle,
                   size: s.buttonSize,
                   tint: s.buttonTint,
-                  onPressed: s.buttonsEnabled ? tap : null,
+                  onPressed: s.buttonsEnabled ? _tap : null,
                 ),
-              Glass(child: Pill('Taps: $_taps')),
+              ValueListenableBuilder<int>(
+                valueListenable: _taps,
+                builder: (BuildContext context, int taps, _) =>
+                    Glass(child: Pill('Taps: $taps')),
+              ),
             ]),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }

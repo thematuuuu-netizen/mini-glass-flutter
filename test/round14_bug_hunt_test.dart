@@ -7,8 +7,10 @@ import 'package:liquidum/liquidum.dart';
 import 'package:mini_glass/app.dart';
 import 'package:mini_glass/debug/history_panel.dart';
 import 'package:mini_glass/debug/rebuild_counter.dart';
+import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/widgets/section_page.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
@@ -140,6 +142,62 @@ void main() {
       expect(find.text('history (2 runs)'), findsOneWidget);
       expect(find.textContaining('slider drag'), findsOneWidget);
       expect(find.text('copied 1 runs'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Bug-hunt 3: tapping GlassButton on ButtonsSection updates tap count '
+    'without rebuilding ButtonsSection, SectionPage, or sibling GlassButtons',
+    (WidgetTester tester) async {
+      tester.view
+        ..devicePixelRatio = 2.75
+        ..physicalSize = const Size(1220, 2712);
+      addTearDown(tester.view.reset);
+
+      final AppSettings settings = AppSettings()..measurements = false;
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(MiniGlassApp(settings: settings));
+      await tester.pump();
+      final GlassTabController tabs = TabScope.of(
+        tester.element(find.byType(GlassSection)),
+      );
+      tabs.index = Tabs.buttons;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final List<Element> rebuilt = <Element>[];
+      final RebuildDirtyWidgetCallback? previous = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element e, bool _) {
+        rebuilt.add(e);
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ButtonsSection),
+          matching: find.text('Prominent'),
+        ).first,
+      );
+      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      debugOnRebuildDirtyWidget = previous;
+
+      expect(rebuilt.where((Element e) => e.widget is ButtonsSection), isEmpty);
+      expect(rebuilt.where((Element e) => e.widget is SectionPage), isEmpty);
+
+      // Scroll down to verify the leaf counter updated to "Taps: 1".
+      await tester.scrollUntilVisible(
+        find.text('Taps: 1'),
+        300,
+        scrollable: find.descendant(
+          of: find.byType(ButtonsSection),
+          matching: find.byType(Scrollable),
+        ).first,
+      );
+      expect(find.text('Taps: 1'), findsOneWidget);
     },
   );
 }

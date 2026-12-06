@@ -472,7 +472,12 @@ class _PlacePageState extends State<_PlacePage> {
                 child: Stack(
                   children: <Widget>[
                     const Positioned.fill(
-                      child: Photo('fjords', semanticLabel: 'Norwegian Fjords'),
+                      child: GlassBackdrop(
+                        child: Photo(
+                          'fjords',
+                          semanticLabel: 'Norwegian Fjords',
+                        ),
+                      ),
                     ),
                     PositionedDirectional(
                       start: t.space16,

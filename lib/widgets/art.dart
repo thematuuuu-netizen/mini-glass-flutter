@@ -259,9 +259,11 @@ class FeaturedPhoto extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           Positioned.fill(
-            child: onOpen == null
-                ? image
-                : Pressable(onPressed: onOpen, child: image),
+            child: GlassBackdrop(
+              child: onOpen == null
+                  ? image
+                  : Pressable(onPressed: onOpen, child: image),
+            ),
           ),
           PositionedDirectional(
             top: t.space12,

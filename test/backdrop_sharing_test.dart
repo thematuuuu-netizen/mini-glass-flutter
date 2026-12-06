@@ -328,10 +328,16 @@ void main() {
       Future<void> scrollPageToEnd() async {
         final ScrollPosition pos = tester
             .state<ScrollableState>(
-              find.descendant(
-                of: find.byType(PageInsets),
-                matching: find.byType(Scrollable),
-              ),
+              find
+                  .descendant(
+                    of: find.byType(PageInsets),
+                    matching: find.byWidgetPredicate(
+                      (Widget w) =>
+                          w is Scrollable &&
+                          w.axisDirection == AxisDirection.down,
+                    ),
+                  )
+                  .first,
             )
             .position;
         for (var i = 0; i < 4; i++) {

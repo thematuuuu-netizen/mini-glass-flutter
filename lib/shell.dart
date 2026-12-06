@@ -19,6 +19,7 @@ import 'sections/sheets_section.dart';
 import 'sections/tab_bar_section.dart';
 import 'settings/app_settings.dart';
 import 'widgets/art.dart';
+import 'widgets/backdrop_keep_alive.dart';
 import 'widgets/dormant.dart';
 import 'widgets/now_playing.dart';
 import 'widgets/tab_scope.dart';
@@ -201,7 +202,7 @@ class _ShellState extends State<Shell> {
             barPadding: s.barPadding,
             labelStyle: labelStyle,
           )
-        : GlassTabScaffold(
+        : SafeGlassTabScaffold(
             controller: _tabs,
             selectedColor: s.selectedColor,
             unselectedColor: s.unselectedColor,

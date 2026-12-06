@@ -12,6 +12,7 @@ import 'package:liquidum/liquidum.dart';
 import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../settings/app_settings.dart';
+import 'backdrop_keep_alive.dart';
 import 'pressable.dart';
 import 'scroll_repaint.dart';
 
@@ -50,7 +51,7 @@ class SectionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     RebuildCounter.record(SectionPage);
     final AppSettings s = AppScope.of(context);
-    return GlassPage(
+    return SafeGlassPage(
       title: title,
       largeTitle: true,
       onBack: onBack,
@@ -105,7 +106,7 @@ class SectionPage extends StatelessWidget {
                   fit: StackFit.expand,
                   children: <Widget>[
                     const Positioned.fill(
-                      child: GlassBackdrop(child: SizedBox.expand()),
+                      child: SafeGlassBackdrop(child: SizedBox.expand()),
                     ),
                     ListView.builder(
                       key: PageStorageKey<String>(title),

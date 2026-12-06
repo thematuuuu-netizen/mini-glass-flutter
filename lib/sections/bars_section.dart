@@ -5,6 +5,7 @@ import 'package:liquidum/liquidum.dart';
 import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
 import '../widgets/art.dart';
+import '../widgets/backdrop_keep_alive.dart';
 import '../widgets/pressable.dart';
 import '../widgets/scroll_repaint.dart';
 import '../widgets/section_page.dart';
@@ -194,7 +195,7 @@ class _AlbumsPageState extends State<_AlbumsPage> {
   @override
   Widget build(BuildContext context) {
     final List<int> rows = _rows;
-    return GlassPage(
+    return SafeGlassPage(
       title: widget.search ? 'Search' : 'Albums',
       largeTitle: true,
       onBack: () => Navigator.of(context).pop(),
@@ -319,7 +320,7 @@ class _AlbumPageState extends State<_AlbumPage> {
   @override
   Widget build(BuildContext context) {
     final int i = widget.index;
-    return GlassPage(
+    return SafeGlassPage(
       title: 'Album ${i + 1}',
       onBack: () => Navigator.of(context).pop(),
       actions: <GlassBarItem>[
@@ -402,7 +403,7 @@ class _PlacePageState extends State<_PlacePage> {
   @override
   Widget build(BuildContext context) {
     final AppTokens t = context.tokens;
-    return GlassPage(
+    return SafeGlassPage(
       title: 'Norwegian Fjords',
       onBack: () => Navigator.of(context).pop(),
       actions: <GlassBarItem>[
@@ -481,7 +482,7 @@ class _PlacePageState extends State<_PlacePage> {
                     child: Stack(
                       children: <Widget>[
                         const Positioned.fill(
-                          child: GlassBackdrop(
+                          child: SafeGlassBackdrop(
                             child: Photo(
                               'fjords',
                               semanticLabel: 'Norwegian Fjords',

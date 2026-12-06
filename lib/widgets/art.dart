@@ -8,6 +8,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
 
 import '../design/tokens.dart';
+import 'backdrop_keep_alive.dart';
 import 'pressable.dart';
 
 /// The photos in `assets/photos` (from Unsplash: see
@@ -296,7 +297,7 @@ class FeaturedPhoto extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           Positioned.fill(
-            child: GlassBackdrop(
+            child: SafeGlassBackdrop(
               child: onOpen == null
                   ? image
                   : Pressable(onPressed: onOpen, child: image),

@@ -6,6 +6,7 @@ import 'package:liquidum/liquidum.dart';
 
 import '../debug/rebuild_counter.dart';
 import '../design/tokens.dart';
+import 'backdrop_keep_alive.dart';
 
 /// The portrait tab host: the app's tabs in two rows of the kit's
 /// [GlassTabBar], one above the other, over the pages.
@@ -370,7 +371,7 @@ class _TwoRowTabScaffoldState extends State<TwoRowTabScaffold> {
     return Stack(
       children: <Widget>[
         Positioned.fill(
-          child: GlassBackdrop(
+          child: SafeGlassBackdrop(
             child: ColoredBox(
               color:
                   widget.backgroundColor ??

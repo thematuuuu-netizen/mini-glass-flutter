@@ -18,6 +18,7 @@ import 'design/tokens.dart';
 import 'settings/app_settings.dart';
 import 'shell.dart';
 import 'widgets/art.dart';
+import 'widgets/backdrop_keep_alive.dart';
 
 /// Loads the kit's shaders before the first frame: the glass's
 /// (`Glass.precache()`), the tab bar's (`GlassTabBar.precache()`) and the
@@ -138,8 +139,11 @@ class _MiniGlassAppState extends State<MiniGlassApp> {
           title: 'Mini Glass',
           debugShowCheckedModeBanner: false,
           builder: (BuildContext context, Widget? child) {
-            final Widget body =
-                _Environment(child: RebuildCounter.wrap(child!));
+            final Widget body = _Environment(
+              child: BackdropParkingScope(
+                child: RebuildCounter.wrap(child!),
+              ),
+            );
             // The DevTools bubble and the history panel are the QA surface
             // of Round 8 (Fix Prompt 9, A2): debug/profile only. The const
             // kReleaseMode guard returns the release tree exactly as it

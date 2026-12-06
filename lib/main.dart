@@ -39,8 +39,10 @@ Future<void> main() async {
   if (!kReleaseMode) {
     unawaited(EmbeddedDevTools.start());
   }
-  // The kit's shaders start loading now, in parallel with the settings.
+  // The kit's shaders and the background photo start loading now, in
+  // parallel with the settings.
   final Future<void> shaders = precacheShaders();
+  unawaited(precacheBackground());
   // The master toggle is read BEFORE any recording starts (measurement-
   // fix 3): `load` applies the stored map through `AppSettings._set`,
   // which hands it to `RebuildCounter` — a stored OFF means the launch

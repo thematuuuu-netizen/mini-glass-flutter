@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:ui' as ui show FragmentProgram, PlatformDispatcher;
+
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:embedded_devtools/embedded_devtools.dart';
 import 'package:liquidum/liquidum.dart';
 
@@ -16,16 +20,55 @@ import 'shell.dart';
 import 'widgets/art.dart';
 
 /// Loads the kit's shaders before the first frame: the glass's
-/// (`await Glass.precache()`), the tab bar's (`await GlassTabBar.precache()`)
-/// and the control lens's (`await LiquidLens.precache()`, used by
-/// `GlassSegmentedControl`, `GlassSlider` and `GlassSwitch`). Without them
-/// the bar and lens controls load their shaders on first paint and schedule an
-/// extra repaint frame once loaded. All three load in parallel.
-Future<void> precacheShaders() => Future.wait(<Future<void>>[
+/// (`Glass.precache()`), the tab bar's (`GlassTabBar.precache()`) and the
+/// remaining kit fragment programs (`lens.frag`, `vibrant.frag`,
+/// `scroll_edge.frag`, `popover_shadow.frag`) so none compiles on first show.
+Future<void> precacheShaders() => Future.wait(<Future<Object?>>[
   Glass.precache(),
   GlassTabBar.precache(),
-  LiquidLens.precache(),
+  ui.FragmentProgram.fromAsset('packages/liquidum/shaders/lens.frag'),
+  ui.FragmentProgram.fromAsset('packages/liquidum/shaders/vibrant.frag'),
+  ui.FragmentProgram.fromAsset('packages/liquidum/shaders/scroll_edge.frag'),
+  ui.FragmentProgram.fromAsset(
+    'packages/liquidum/shaders/popover_shadow.frag',
+  ),
 ]);
+
+/// Starts decoding the background photo (`milky_way`) at startup, capped to
+/// the display's physical size when the source asset is oversized, using the
+/// same [ImageCache] key that [Photo] resolves on the first frame.
+Future<void> precacheBackground() {
+  final views = ui.PlatformDispatcher.instance.views;
+  if (views.isEmpty) {
+    return Future<void>.value();
+  }
+  final view = views.first;
+  final ImageProvider provider = backgroundAsset(view.physicalSize);
+  final Completer<void> done = Completer<void>();
+  final ImageStream stream = provider.resolve(
+    ImageConfiguration(
+      bundle: rootBundle,
+      devicePixelRatio: view.devicePixelRatio,
+    ),
+  );
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (ImageInfo info, bool sync) {
+      stream.removeListener(listener);
+      if (!done.isCompleted) {
+        done.complete();
+      }
+    },
+    onError: (Object error, StackTrace? stack) {
+      stream.removeListener(listener);
+      if (!done.isCompleted) {
+        done.complete();
+      }
+    },
+  );
+  stream.addListener(listener);
+  return done.future;
+}
 
 /// The app: the settings over everything, the background photo behind
 /// every page, and the accessibility settings applied as the kit reads

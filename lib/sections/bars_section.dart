@@ -465,7 +465,7 @@ class _PlacePageState extends State<_PlacePage> {
         builder: (BuildContext context) {
           final EdgeInsets pad = MediaQuery.paddingOf(context);
           return ListView.builder(
-            cacheExtent: 0,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(0),
             padding: EdgeInsets.only(bottom: pad.bottom + t.space24),
             // Glass is painted where it scrolls to (see
             // ScrollRepaintBoundary).

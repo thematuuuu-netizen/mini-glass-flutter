@@ -114,7 +114,7 @@ class SectionPage extends StatelessWidget {
                       // (2) items detach as soon as they leave the visible
                       // viewport so shared `_frostSlot` layers are removed
                       // from `share.frosts` immediately.
-                      cacheExtent: 0,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                       // Scrolling means the typing is done (skill 21,
                       // dismiss-keyboard-on-scroll).
                       keyboardDismissBehavior:

@@ -1,6 +1,8 @@
 // Helpers taken from the kit's own showcase (example/lib/showcase/art.dart
 // and studio.dart): photos, and labels in the colours of the glass under
 // them; on the design tokens.
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
 import 'package:liquidum/liquidum.dart';
@@ -33,6 +35,32 @@ const String backgroundPhotoName = 'milky_way';
 
 /// The asset of photo [name].
 AssetImage photoAsset(String name) => AssetImage('assets/photos/$name.jpg');
+
+const int _backgroundSourceWidth = 1000;
+const int _backgroundSourceHeight = 2170;
+
+/// The app's background photo (`milky_way`, 1000×2170) capped to
+/// [physicalSize] when the source asset is oversized on both axes for a
+/// `BoxFit.cover` fill; returns the raw [AssetImage] when the display needs
+/// the full source resolution (e.g. 1220×2712).
+ImageProvider backgroundAsset(Size physicalSize) {
+  final AssetImage raw = photoAsset(backgroundPhotoName);
+  if (physicalSize.isEmpty) {
+    return raw;
+  }
+  final double scale = math.max(
+    physicalSize.width / _backgroundSourceWidth,
+    physicalSize.height / _backgroundSourceHeight,
+  );
+  if (scale >= 1.0) {
+    return raw;
+  }
+  return ResizeImage(
+    raw,
+    width: (scale * _backgroundSourceWidth).ceil(),
+    allowUpscaling: false,
+  );
+}
 
 /// Photo [name] decoded only as wide as a thumbnail needs (skill 02, sized
 /// image decode). A thumbnail is a 44pt square (`AppTokens.target`); 176
@@ -70,8 +98,17 @@ class Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider provider;
+    if (_thumbnail) {
+      provider = thumbnailAsset(name);
+    } else if (name == backgroundPhotoName) {
+      MediaQuery.sizeOf(context);
+      provider = backgroundAsset(View.of(context).physicalSize);
+    } else {
+      provider = photoAsset(name);
+    }
     final Widget image = Image(
-      image: _thumbnail ? thumbnailAsset(name) : photoAsset(name),
+      image: provider,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,

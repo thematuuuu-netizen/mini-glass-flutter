@@ -9,6 +9,7 @@ import 'package:mini_glass/debug/history_panel.dart';
 import 'package:mini_glass/debug/rebuild_counter.dart';
 import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/sections/sheets_section.dart';
 import 'package:mini_glass/sections/tab_bar_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
 import 'package:mini_glass/widgets/section_page.dart';
@@ -258,7 +259,7 @@ void main() {
       };
       addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
-      firstDemoBar.onSelected!(2);
+      firstDemoBar.onSelected(2);
       await tester.pump();
       debugOnRebuildDirtyWidget = previous;
 

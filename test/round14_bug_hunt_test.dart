@@ -45,9 +45,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
+      final Finder sheetsScroll = find
+          .descendant(
+            of: find.byType(SheetsSection),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
       // 1) Single text-field alert (_renameAlert): focus, type, tap Save, and
       // step frame-by-frame across the 300ms reverse transition.
-      await tester.ensureVisible(find.text('Text field'));
+      await tester.scrollUntilVisible(
+        find.text('Text field'),
+        220,
+        scrollable: sheetsScroll,
+      );
       await tester.pump();
       await tester.tap(find.text('Text field'));
       for (var i = 0; i < 25; i++) {
@@ -63,7 +74,11 @@ void main() {
 
       // 2) Two-fields alert (_signInAlert): focus both fields, tap Sign In, and
       // step frame-by-frame across the 300ms reverse transition.
-      await tester.ensureVisible(find.text('Two fields'));
+      await tester.scrollUntilVisible(
+        find.text('Two fields'),
+        220,
+        scrollable: sheetsScroll,
+      );
       await tester.pump();
       await tester.tap(find.text('Two fields'));
       for (var i = 0; i < 25; i++) {
@@ -75,7 +90,7 @@ void main() {
       await tester.enterText(fields.at(1), 'secret-pass');
       await tester.pump();
       await tester.tap(find.text('Sign In'));
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < 45; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       FlutterError.onError = previous;
@@ -199,6 +214,9 @@ void main() {
         ).first,
       );
       expect(find.text('Taps: 1'), findsOneWidget);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
     },
   );
 
@@ -251,6 +269,9 @@ void main() {
         1,
       );
       expect(tester.widget<GlassTabBar>(demoBars.first).selectedIndex, 2);
+      for (var i = 0; i < 45; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
     },
   );
 }

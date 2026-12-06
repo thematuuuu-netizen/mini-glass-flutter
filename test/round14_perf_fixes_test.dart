@@ -195,7 +195,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // Open Sheets -> ALERTS -> Text field (_renameAlert).
-      await tester.ensureVisible(find.text('Text field'));
+      final Finder sheetsScroll = find
+          .descendant(
+            of: find.byType(SheetsSection),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Text field'),
+        220,
+        scrollable: sheetsScroll,
+      );
       await tester.pump();
       await tester.tap(find.text('Text field'));
       for (var i = 0; i < 30; i++) {
@@ -251,7 +261,14 @@ void main() {
       expect(find.text('PRESS'), findsOneWidget);
       expect(find.text('SHOW AND HIDE', skipOffstage: false), findsNothing);
 
-      // On GlassSection, 'Very Large' (10 chars) retains FittedBox scaleDown.
+      // On GlassSection, 'Small' (<= 5 chars, mixed case) omits FittedBox,
+      // while 'Very Large' (10 chars) retains FittedBox scaleDown.
+      final Finder small = find.widgetWithText(SegmentLabel, 'Small');
+      expect(small, findsOneWidget);
+      expect(
+        find.descendant(of: small, matching: find.byType(FittedBox)),
+        findsNothing,
+      );
       final Finder veryLarge = find.widgetWithText(SegmentLabel, 'Very Large');
       expect(veryLarge, findsOneWidget);
       expect(
@@ -267,22 +284,11 @@ void main() {
       await tester.pump();
       expect(find.text('SHOW AND HIDE'), findsOneWidget);
 
-      // 2. ControlsSection: short mixed-case SegmentLabels ('Morning') omit
-      // FittedBox, avoiding intrinsic measurement passes on first build.
       final GlassTabController tabs = TabScope.of(
         tester.element(find.byType(GlassSection)),
       );
-      tabs.index = Tabs.controls;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final Finder morning = find.widgetWithText(SegmentLabel, 'Morning');
-      expect(morning, findsOneWidget);
-      expect(
-        find.descendant(of: morning, matching: find.byType(FittedBox)),
-        findsNothing,
-      );
 
-      // 3. SearchSection on a compact 375x480 viewport builds slivers lazily
+      // 2. SearchSection on a compact 375x480 viewport builds slivers lazily
       // instead of mounting all 9 section groups eagerly in one Column.
       tester.view
         ..devicePixelRatio = 2.0
@@ -344,7 +350,17 @@ void main() {
       tabs.index = Tabs.sheets;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.ensureVisible(find.text('Text field'));
+      final Finder sheetsScroll = find
+          .descendant(
+            of: find.byType(SheetsSection),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Text field'),
+        220,
+        scrollable: sheetsScroll,
+      );
       await tester.pump();
       await tester.tap(find.text('Text field'));
       for (var i = 0; i < 30; i++) {
@@ -387,6 +403,21 @@ void main() {
       tabs.index = Tabs.controls;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      final Finder controlsScroll = find
+          .descendant(
+            of: find.byType(ControlsSection),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byType(ControlsSection),
+          matching: find.byIcon(CupertinoIcons.sun_max_fill),
+        ),
+        220,
+        scrollable: controlsScroll,
+      );
+      await tester.pump();
 
       final Finder brightnessRow = find
           .ancestor(

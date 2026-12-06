@@ -97,7 +97,6 @@ class _BackdropParkingScopeState extends State<BackdropParkingScope>
         Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: _onPointer,
-          onPointerMove: _onPointer,
           onPointerUp: _onPointer,
           onPointerCancel: _onPointer,
           child: NotificationListener<ScrollNotification>(
@@ -170,11 +169,7 @@ class _TierParkBuilder extends StatelessWidget {
             height: 800,
             child: Stack(
               children: <Widget>[
-                for (final _RetiredSlot slot in slots)
-                  KeyedSubtree(
-                    key: ValueKey<GlobalKey>(slot.key),
-                    child: slot.builder(slot.key),
-                  ),
+                for (final _RetiredSlot slot in slots) slot.widget,
               ],
             ),
           ),
@@ -203,15 +198,19 @@ class _DeepRenderChain extends StatelessWidget {
 typedef _ParkedSlotBuilder = Widget Function(GlobalKey key);
 
 class _RetiredSlot {
-  const _RetiredSlot({
+  _RetiredSlot({
     required this.key,
     required this.builder,
     required this.onTaken,
-  });
+  }) : widget = KeyedSubtree(
+         key: ValueKey<GlobalKey>(key),
+         child: builder(key),
+       );
 
   final GlobalKey key;
   final _ParkedSlotBuilder builder;
   final VoidCallback onTaken;
+  final Widget widget;
 }
 
 class _BackdropParkingRegistry {
@@ -636,7 +635,7 @@ class SafeGlassBackdrop extends StatelessWidget {
   final Widget child;
 
   static Widget _buildParked(GlobalKey key) =>
-      GlassBackdrop(key: key, child: const SizedBox.shrink());
+      GlassBackdrop(key: key, child: const SizedBox(width: 8, height: 8));
 
   @override
   Widget build(BuildContext context) => _SafeSlotHost(
@@ -680,7 +679,7 @@ class SafeGlassPage extends StatelessWidget {
   final Widget child;
 
   static Widget _buildParked(GlobalKey key) =>
-      GlassPage(key: key, child: const SizedBox.shrink());
+      GlassPage(key: key, child: const SizedBox(width: 8, height: 8));
 
   @override
   Widget build(BuildContext context) => _SafeSlotHost(
@@ -763,7 +762,7 @@ class SafeGlassTabScaffold extends StatelessWidget {
       GlassTab(
         icon: IconData(0),
         label: '',
-        page: SizedBox.shrink(),
+        page: SizedBox(width: 8, height: 8),
       ),
     ],
   );

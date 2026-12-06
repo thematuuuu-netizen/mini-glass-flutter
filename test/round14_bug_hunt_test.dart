@@ -9,13 +9,39 @@ import 'package:mini_glass/debug/history_panel.dart';
 import 'package:mini_glass/debug/rebuild_counter.dart';
 import 'package:mini_glass/sections/buttons_section.dart';
 import 'package:mini_glass/sections/glass_section.dart';
-import 'package:mini_glass/sections/sheets_section.dart';
 import 'package:mini_glass/sections/tab_bar_section.dart';
 import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/shell.dart';
 import 'package:mini_glass/widgets/section_page.dart';
 import 'package:mini_glass/widgets/tab_scope.dart';
 
 import 'roboto.dart';
+
+Finder _glassButton(String label) => find.byWidgetPredicate(
+  (Widget w) => w is GlassButton && w.label == label,
+);
+
+Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
+  final ScrollPosition pos = tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(PageInsets),
+              matching: find.byWidgetPredicate(
+                (Widget w) =>
+                    w is Scrollable && w.axisDirection == AxisDirection.down,
+              ),
+            )
+            .first,
+      )
+      .position;
+  for (var step = 0; step < 12 && target.evaluate().isEmpty; step++) {
+    pos.jumpTo((pos.pixels + 240).clamp(0.0, pos.maxScrollExtent));
+    await tester.pump();
+  }
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
 
 void main() {
   setUpAll(loadRoboto);
@@ -46,22 +72,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      final Finder sheetsScroll = find
-          .descendant(
-            of: find.byType(SheetsSection),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-
       // 1) Single text-field alert (_renameAlert): focus, type, tap Save, and
       // step frame-by-frame across the 300ms reverse transition.
-      await tester.scrollUntilVisible(
-        find.text('Text field'),
-        220,
-        scrollable: sheetsScroll,
-      );
-      await tester.pump();
-      await tester.tap(find.text('Text field'));
+      final Finder textFieldButton = _glassButton('Text field');
+      await _scrollSectionTo(tester, textFieldButton);
+      await tester.tap(textFieldButton);
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -71,17 +86,14 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
+      await _scrollSectionTo(tester, find.textContaining('Northern Sky'));
       expect(find.textContaining('Northern Sky'), findsOneWidget);
 
       // 2) Two-fields alert (_signInAlert): focus both fields, tap Sign In, and
       // step frame-by-frame across the 300ms reverse transition.
-      await tester.scrollUntilVisible(
-        find.text('Two fields'),
-        220,
-        scrollable: sheetsScroll,
-      );
-      await tester.pump();
-      await tester.tap(find.text('Two fields'));
+      final Finder twoFieldsButton = _glassButton('Two fields');
+      await _scrollSectionTo(tester, twoFieldsButton);
+      await tester.tap(twoFieldsButton);
       for (var i = 0; i < 25; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -100,6 +112,10 @@ void main() {
         errors,
         isEmpty,
         reason: errors.map((FlutterErrorDetails e) => e.toString()).join('\n'),
+      );
+      await _scrollSectionTo(
+        tester,
+        find.textContaining('Signed in as pilot@aurora.dev'),
       );
       expect(find.textContaining('Signed in as pilot@aurora.dev'), findsOneWidget);
     },
@@ -191,10 +207,12 @@ void main() {
       addTearDown(() => debugOnRebuildDirtyWidget = previous);
 
       await tester.tap(
-        find.descendant(
-          of: find.byType(ButtonsSection),
-          matching: find.text('Prominent'),
-        ).first,
+        find
+            .descendant(
+              of: find.byType(ButtonsSection),
+              matching: _glassButton('Prominent'),
+            )
+            .first,
       );
       await tester.pump();
       for (var i = 0; i < 20; i++) {
@@ -206,14 +224,7 @@ void main() {
       expect(rebuilt.where((Element e) => e.widget is SectionPage), isEmpty);
 
       // Scroll down to verify the leaf counter updated to "Taps: 1".
-      await tester.scrollUntilVisible(
-        find.text('Taps: 1'),
-        300,
-        scrollable: find.descendant(
-          of: find.byType(ButtonsSection),
-          matching: find.byType(Scrollable),
-        ).first,
-      );
+      await _scrollSectionTo(tester, find.text('Taps: 1'));
       expect(find.text('Taps: 1'), findsOneWidget);
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 16));

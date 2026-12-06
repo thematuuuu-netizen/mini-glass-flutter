@@ -51,6 +51,32 @@ Future<void> _settleToRest(WidgetTester tester) async {
   }
 }
 
+Finder _glassButton(String label) => find.byWidgetPredicate(
+  (Widget w) => w is GlassButton && w.label == label,
+);
+
+Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
+  final ScrollPosition pos = tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(PageInsets),
+              matching: find.byWidgetPredicate(
+                (Widget w) =>
+                    w is Scrollable && w.axisDirection == AxisDirection.down,
+              ),
+            )
+            .first,
+      )
+      .position;
+  for (var step = 0; step < 12 && target.evaluate().isEmpty; step++) {
+    pos.jumpTo((pos.pixels + 240).clamp(0.0, pos.maxScrollExtent));
+    await tester.pump();
+  }
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
+
 void main() {
   setUpAll(loadRoboto);
 
@@ -142,9 +168,9 @@ void main() {
       tester.view.physicalSize = const Size(2712, 1220);
       paintTick.value++;
       await tester.pump();
-      final GlassTabController landscapeTabs = TabScope.of(
-        tester.element(find.byType(Shell)),
-      );
+      final GlassTabController landscapeTabs = tester
+          .widget<TabScope>(find.byType(TabScope))
+          .controller;
       landscapeTabs.index = Tabs.buttons;
       paintTick.value++;
       await tester.pump();
@@ -195,19 +221,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // Open Sheets -> ALERTS -> Text field (_renameAlert).
-      final Finder sheetsScroll = find
-          .descendant(
-            of: find.byType(SheetsSection),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.scrollUntilVisible(
-        find.text('Text field'),
-        220,
-        scrollable: sheetsScroll,
-      );
-      await tester.pump();
-      await tester.tap(find.text('Text field'));
+      final Finder textFieldButton = _glassButton('Text field');
+      await _scrollSectionTo(tester, textFieldButton);
+      await tester.tap(textFieldButton);
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -276,17 +292,12 @@ void main() {
         findsOneWidget,
       );
 
-      final Finder glassList = find.descendant(
-        of: find.byType(GlassSection),
-        matching: find.byType(Scrollable),
-      );
-      await tester.drag(glassList.first, const Offset(0, -300));
-      await tester.pump();
+      await _scrollSectionTo(tester, find.text('SHOW AND HIDE'));
       expect(find.text('SHOW AND HIDE'), findsOneWidget);
 
-      final GlassTabController tabs = TabScope.of(
-        tester.element(find.byType(GlassSection)),
-      );
+      final GlassTabController tabs = tester
+          .widget<TabScope>(find.byType(TabScope))
+          .controller;
 
       // 2. SearchSection on a compact 375x480 viewport builds slivers lazily
       // instead of mounting all 9 section groups eagerly in one Column.
@@ -308,14 +319,14 @@ void main() {
         findsNothing,
       );
 
-      // 4. Wide landscape (>= 680pt) still pairs SectionSlot.pair side-by-side.
+      // 3. Wide landscape (>= 680pt) still pairs SectionSlot.pair side-by-side.
       tester.view
         ..devicePixelRatio = 2.0
         ..physicalSize = const Size(2048, 1536);
       await tester.pump();
-      final GlassTabController wideTabs = TabScope.of(
-        tester.element(find.byType(Shell)),
-      );
+      final GlassTabController wideTabs = tester
+          .widget<TabScope>(find.byType(TabScope))
+          .controller;
       wideTabs.index = Tabs.glass;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -350,19 +361,9 @@ void main() {
       tabs.index = Tabs.sheets;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final Finder sheetsScroll = find
-          .descendant(
-            of: find.byType(SheetsSection),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.scrollUntilVisible(
-        find.text('Text field'),
-        220,
-        scrollable: sheetsScroll,
-      );
-      await tester.pump();
-      await tester.tap(find.text('Text field'));
+      final Finder textFieldButton = _glassButton('Text field');
+      await _scrollSectionTo(tester, textFieldButton);
+      await tester.tap(textFieldButton);
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
@@ -384,6 +385,7 @@ void main() {
       }
       debugOnRebuildDirtyWidget = previous;
 
+      await _scrollSectionTo(tester, find.textContaining('Aurora Mix'));
       expect(find.textContaining('Aurora Mix'), findsOneWidget);
       expect(
         typingRebuilds.where((Element e) => e.widget is SheetsSection),
@@ -403,21 +405,13 @@ void main() {
       tabs.index = Tabs.controls;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final Finder controlsScroll = find
-          .descendant(
-            of: find.byType(ControlsSection),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      await tester.scrollUntilVisible(
+      await _scrollSectionTo(
+        tester,
         find.descendant(
           of: find.byType(ControlsSection),
           matching: find.byIcon(CupertinoIcons.sun_max_fill),
         ),
-        220,
-        scrollable: controlsScroll,
       );
-      await tester.pump();
 
       final Finder brightnessRow = find
           .ancestor(

@@ -36,10 +36,18 @@ class SheetsSection extends StatefulWidget {
 }
 
 class _SheetsSectionState extends State<SheetsSection> {
-  String _result = 'Open something: its result shows here.';
+  final ValueNotifier<String> _result = ValueNotifier<String>(
+    'Open something: its result shows here.',
+  );
+
+  @override
+  void dispose() {
+    _result.dispose();
+    super.dispose();
+  }
 
   void _report(String what) {
-    if (mounted) setState(() => _result = what);
+    if (mounted) _result.value = what;
   }
 
   Future<void> _deleteAlert() async {
@@ -172,13 +180,16 @@ class _SheetsSectionState extends State<SheetsSection> {
             plain: true,
             child: Group(
               children: <Widget>[
-                GroupRow(
-                  leading: Icon(
-                    CupertinoIcons.info,
-                    size: t.iconRow,
-                    color: t.colors.secondaryLabel.resolveFrom(context),
+                ValueListenableBuilder<String>(
+                  valueListenable: _result,
+                  builder: (BuildContext context, String result, _) => GroupRow(
+                    leading: Icon(
+                      CupertinoIcons.info,
+                      size: t.iconRow,
+                      color: t.colors.secondaryLabel.resolveFrom(context),
+                    ),
+                    label: result,
                   ),
-                  label: _result,
                 ),
               ],
             ),

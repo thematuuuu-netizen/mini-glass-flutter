@@ -414,9 +414,23 @@ class _Preview extends StatefulWidget {
 }
 
 class _PreviewState extends State<_Preview> {
-  String _segment = 'SONGS';
-  bool _on = true;
-  double _level = 0.6;
+  final ValueNotifier<String> _segment = ValueNotifier<String>('SONGS');
+  final ValueNotifier<bool> _on = ValueNotifier<bool>(true);
+  final ValueNotifier<double> _level = ValueNotifier<double>(0.6);
+
+  @override
+  void dispose() {
+    _segment.dispose();
+    _on.dispose();
+    _level.dispose();
+    super.dispose();
+  }
+
+  void _setLevel(double v) {
+    if (v == 0.0 || v == 1.0 || (v - _level.value).abs() >= 0.0005) {
+      _level.value = v;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -426,31 +440,42 @@ class _PreviewState extends State<_Preview> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          GlassSegmentedControl<String>(
-            tint: s.segmentTint,
-            groupValue: _segment,
-            onValueChanged: (String v) => setState(() => _segment = v),
-            children: const <String, Widget>{
-              'SONGS': SegmentLabel('SONGS'),
-              'PROJECT': SegmentLabel('PROJECT'),
-              'SETTINGS': SegmentLabel('SETTINGS'),
-              'UPDATES': SegmentLabel('UPDATES'),
-            },
+          ValueListenableBuilder<String>(
+            valueListenable: _segment,
+            builder: (BuildContext context, String segment, _) =>
+                GlassSegmentedControl<String>(
+                  tint: s.segmentTint,
+                  groupValue: segment,
+                  onValueChanged: (String v) => _segment.value = v,
+                  children: const <String, Widget>{
+                    'SONGS': SegmentLabel('SONGS'),
+                    'PROJECT': SegmentLabel('PROJECT'),
+                    'SETTINGS': SegmentLabel('SETTINGS'),
+                    'UPDATES': SegmentLabel('UPDATES'),
+                  },
+                ),
           ),
           SizedBox(height: t.space16),
           Row(
             children: <Widget>[
-              GlassSwitch(
-                value: _on,
-                activeColor: s.controlColor,
-                onChanged: (bool v) => setState(() => _on = v),
+              ValueListenableBuilder<bool>(
+                valueListenable: _on,
+                builder: (BuildContext context, bool on, _) => GlassSwitch(
+                  value: on,
+                  activeColor: s.controlColor,
+                  onChanged: (bool v) => _on.value = v,
+                ),
               ),
               SizedBox(width: t.space16),
               Expanded(
-                child: GlassSlider(
-                  value: _level,
-                  activeColor: s.controlColor,
-                  onChanged: (double v) => setState(() => _level = v),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _level,
+                  builder: (BuildContext context, double level, _) =>
+                      GlassSlider(
+                        value: level,
+                        activeColor: s.controlColor,
+                        onChanged: _setLevel,
+                      ),
                 ),
               ),
               SizedBox(width: t.space16),

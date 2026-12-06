@@ -188,12 +188,13 @@ void main() {
     // timer is left running.
     await tester.pump(const Duration(seconds: 4));
 
-    // The audit's question, answered as work: one drag frame rebuilds the
-    // whole Controls page scaffold (section + SectionPage), not a leaf —
-    // the slider row alone cannot produce these counts.
-    expect(count(counts, ControlsSection), greaterThanOrEqualTo(60),
+    // Leaf-scoped slider state (Round 14, Phase 5): dragging Brightness
+    // rebuilds only its ValueListenableBuilder leaf (and the integer-percent
+    // subtitle when the rounded percent changes), never ControlsSection or
+    // SectionPage.
+    expect(count(counts, ControlsSection), 0,
         reason: report('brightness drag', counts));
-    expect(count(counts, SectionPage), greaterThanOrEqualTo(60),
+    expect(count(counts, SectionPage), 0,
         reason: report('brightness drag', counts));
     // A slider drag must never reach the shell or the other sections.
     expect(count(counts, Shell), 0, reason: report('brightness drag', counts));

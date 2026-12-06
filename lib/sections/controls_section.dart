@@ -42,20 +42,47 @@ class ControlsSection extends StatefulWidget {
   State<ControlsSection> createState() => _ControlsSectionState();
 }
 
+// Updates a slider's ValueNotifier only when the value moved by at least half
+// a thousandth of the range (or hit an exact endpoint), filtering sub-pixel
+// 240–480 Hz touch-sensor jitter while keeping visual motion, division snaps,
+// and exact 0.0 / 1.0 endpoints untouched.
+void _updateSliderValue(ValueNotifier<double> target, double value) {
+  if (value == 0.0 ||
+      value == 1.0 ||
+      (value - target.value).abs() >= 0.0005) {
+    target.value = value;
+  }
+}
+
 class _ControlsSectionState extends State<ControlsSection> {
   String _segment = 'SONGS';
-  String _scene = 'Evening';
-  String _compare = 'Day';
-  bool _lights = true;
-  double _brightness = 0.7;
-  double _warmth = 0.35;
-  double _steps = 0.6;
-  final Map<String, bool> _devices = <String, bool>{
-    'Floor Lamp': true,
-    'Ceiling Fan': false,
-    'Blinds': true,
-    'Front Door': true,
-  };
+  final ValueNotifier<String> _scene = ValueNotifier<String>('Evening');
+  final ValueNotifier<String> _compare = ValueNotifier<String>('Day');
+  final ValueNotifier<bool> _lights = ValueNotifier<bool>(true);
+  final ValueNotifier<double> _brightness = ValueNotifier<double>(0.7);
+  final ValueNotifier<double> _warmth = ValueNotifier<double>(0.35);
+  final ValueNotifier<double> _steps = ValueNotifier<double>(0.6);
+  final Map<String, ValueNotifier<bool>> _devices =
+      <String, ValueNotifier<bool>>{
+        'Floor Lamp': ValueNotifier<bool>(true),
+        'Ceiling Fan': ValueNotifier<bool>(false),
+        'Blinds': ValueNotifier<bool>(true),
+        'Front Door': ValueNotifier<bool>(true),
+      };
+
+  @override
+  void dispose() {
+    _scene.dispose();
+    _compare.dispose();
+    _lights.dispose();
+    _brightness.dispose();
+    _warmth.dispose();
+    _steps.dispose();
+    for (final ValueNotifier<bool> notifier in _devices.values) {
+      notifier.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,18 +146,20 @@ class _ControlsSectionState extends State<ControlsSection> {
                       ),
                       SizedBox(width: t.space12),
                       Expanded(
-                        child: PanelTitle(
-                          'Living Room',
-                          subtitle: _lights
-                              ? '${(_brightness * 100).round()}% · warm'
-                              : 'Off',
+                        child: _LivingRoomTitle(
+                          lights: _lights,
+                          brightness: _brightness,
                         ),
                       ),
                       SizedBox(width: t.space8),
-                      GlassSwitch(
-                        value: _lights,
-                        activeColor: s.controlColor,
-                        onChanged: (bool v) => setState(() => _lights = v),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: _lights,
+                        builder: (BuildContext context, bool on, _) =>
+                            GlassSwitch(
+                              value: on,
+                              activeColor: s.controlColor,
+                              onChanged: (bool v) => _lights.value = v,
+                            ),
                       ),
                     ],
                   ),
@@ -138,41 +167,53 @@ class _ControlsSectionState extends State<ControlsSection> {
                   _SliderRow(
                     icon: CupertinoIcons.sun_max_fill,
                     label: 'Brightness',
-                    child: GlassSlider(
-                      value: _brightness,
-                      activeColor: s.controlColor,
-                      onChanged: (double v) {
-                        // The slider-drag measurement window (Fix Prompt
-                        // 8, Phase 1).
-                        RebuildCounter.flow('slider drag');
-                        setState(() => _brightness = v);
-                      },
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _brightness,
+                      builder: (BuildContext context, double value, _) =>
+                          GlassSlider(
+                            value: value,
+                            activeColor: s.controlColor,
+                            onChanged: (double v) {
+                              // The slider-drag measurement window (Fix Prompt
+                              // 8, Phase 1).
+                              RebuildCounter.flow('slider drag');
+                              _updateSliderValue(_brightness, v);
+                            },
+                          ),
                     ),
                   ),
                   SizedBox(height: t.space8),
                   _SliderRow(
                     icon: CupertinoIcons.flame_fill,
                     label: 'Warmth',
-                    child: GlassSlider(
-                      value: _warmth,
-                      activeColor: t.colors.orange,
-                      onChanged: (double v) => setState(() => _warmth = v),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _warmth,
+                      builder: (BuildContext context, double value, _) =>
+                          GlassSlider(
+                            value: value,
+                            activeColor: t.colors.orange,
+                            onChanged: (double v) =>
+                                _updateSliderValue(_warmth, v),
+                          ),
                     ),
                   ),
                   SizedBox(height: t.space16),
                   SizedBox(
                     width: double.infinity,
-                    child: GlassSegmentedControl<String>(
-                      children: const <String, Widget>{
-                        'Morning': SegmentLabel('Morning'),
-                        'Day': SegmentLabel('Day'),
-                        'Evening': SegmentLabel('Evening'),
-                        'Night': SegmentLabel('Night'),
-                      },
-                      groupValue: _scene,
-                      tint: s.segmentTint,
-                      onValueChanged: (String v) =>
-                          setState(() => _scene = v),
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: _scene,
+                      builder: (BuildContext context, String scene, _) =>
+                          GlassSegmentedControl<String>(
+                            children: const <String, Widget>{
+                              'Morning': SegmentLabel('Morning'),
+                              'Day': SegmentLabel('Day'),
+                              'Evening': SegmentLabel('Evening'),
+                              'Night': SegmentLabel('Night'),
+                            },
+                            groupValue: scene,
+                            tint: s.segmentTint,
+                            onValueChanged: (String v) => _scene.value = v,
+                          ),
                     ),
                   ),
                 ],
@@ -197,12 +238,16 @@ class _ControlsSectionState extends State<ControlsSection> {
                       for (final String name in row) ...<Widget>[
                         if (name != row.first) SizedBox(width: t.space16),
                         Expanded(
-                          child: _Device(
-                            name: name,
-                            on: _devices[name]!,
-                            activeColor: s.controlColor,
-                            onChanged: (bool v) =>
-                                setState(() => _devices[name] = v),
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _devices[name]!,
+                            builder: (BuildContext context, bool on, _) =>
+                                _Device(
+                                  name: name,
+                                  on: on,
+                                  activeColor: s.controlColor,
+                                  onChanged: (bool v) =>
+                                      _devices[name]!.value = v,
+                                ),
                           ),
                         ),
                       ],
@@ -217,40 +262,41 @@ class _ControlsSectionState extends State<ControlsSection> {
           (BuildContext context) => Block(
             caption: 'Selection at rest',
             framed: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _Labeled(
-                  label: 'The kit\u2019s default',
-                  child: GlassSegmentedControl<String>(
-                    children: spans,
-                    groupValue: _compare,
-                    onValueChanged: (String v) =>
-                        setState(() => _compare = v),
+            child: ValueListenableBuilder<String>(
+              valueListenable: _compare,
+              builder: (BuildContext context, String compare, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _Labeled(
+                    label: 'The kit\u2019s default',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: compare,
+                      onValueChanged: (String v) => _compare.value = v,
+                    ),
                   ),
-                ),
-                SizedBox(height: t.space16),
-                _Labeled(
-                  label: 'Tinted: the dark pill, in any appearance',
-                  child: GlassSegmentedControl<String>(
-                    children: spans,
-                    groupValue: _compare,
-                    tint: AppSettings.glassSelection,
-                    onValueChanged: (String v) =>
-                        setState(() => _compare = v),
+                  SizedBox(height: t.space16),
+                  _Labeled(
+                    label: 'Tinted: the dark pill, in any appearance',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: compare,
+                      tint: AppSettings.glassSelection,
+                      onValueChanged: (String v) => _compare.value = v,
+                    ),
                   ),
-                ),
-                SizedBox(height: t.space16),
-                _Labeled(
-                  label: 'Disabled: no action',
-                  child: GlassSegmentedControl<String>(
-                    children: spans,
-                    groupValue: _compare,
-                    tint: s.segmentTint,
-                    onValueChanged: null,
+                  SizedBox(height: t.space16),
+                  _Labeled(
+                    label: 'Disabled: no action',
+                    child: GlassSegmentedControl<String>(
+                      children: spans,
+                      groupValue: compare,
+                      tint: s.segmentTint,
+                      onValueChanged: null,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           (BuildContext context) => Block(
@@ -260,11 +306,16 @@ class _ControlsSectionState extends State<ControlsSection> {
             child: Panel(
               child: Column(
                 children: <Widget>[
-                  GlassSlider(
-                    value: _steps,
-                    divisions: 5,
-                    activeColor: s.controlColor,
-                    onChanged: (double v) => setState(() => _steps = v),
+                  ValueListenableBuilder<double>(
+                    valueListenable: _steps,
+                    builder: (BuildContext context, double steps, _) =>
+                        GlassSlider(
+                          value: steps,
+                          divisions: 5,
+                          activeColor: s.controlColor,
+                          onChanged: (double v) =>
+                              _updateSliderValue(_steps, v),
+                        ),
                   ),
                   SizedBox(height: t.space16),
                   Row(
@@ -284,6 +335,71 @@ class _ControlsSectionState extends State<ControlsSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Leaf title for the Living Room panel: rebuilds ONLY when the integer
+/// percentage (`0..100`) or the lights switch changes, never on sub-percent
+/// drag samples.
+class _LivingRoomTitle extends StatefulWidget {
+  const _LivingRoomTitle({required this.lights, required this.brightness});
+
+  final ValueNotifier<bool> lights;
+  final ValueNotifier<double> brightness;
+
+  @override
+  State<_LivingRoomTitle> createState() => _LivingRoomTitleState();
+}
+
+class _LivingRoomTitleState extends State<_LivingRoomTitle> {
+  late bool _on = widget.lights.value;
+  late int _percent = (widget.brightness.value * 100).round();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.lights.addListener(_sync);
+    widget.brightness.addListener(_sync);
+  }
+
+  @override
+  void didUpdateWidget(_LivingRoomTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lights != widget.lights) {
+      oldWidget.lights.removeListener(_sync);
+      widget.lights.addListener(_sync);
+    }
+    if (oldWidget.brightness != widget.brightness) {
+      oldWidget.brightness.removeListener(_sync);
+      widget.brightness.addListener(_sync);
+    }
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    widget.lights.removeListener(_sync);
+    widget.brightness.removeListener(_sync);
+    super.dispose();
+  }
+
+  void _sync() {
+    final bool on = widget.lights.value;
+    final int percent = (widget.brightness.value * 100).round();
+    if (on != _on || percent != _percent) {
+      setState(() {
+        _on = on;
+        _percent = percent;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PanelTitle(
+      'Living Room',
+      subtitle: _on ? '$_percent% · warm' : 'Off',
     );
   }
 }
@@ -331,8 +447,15 @@ class _Songs extends StatefulWidget {
 }
 
 class _SongsState extends State<_Songs> {
-  double _progress = 0.32;
-  bool _playing = true;
+  final ValueNotifier<double> _progress = ValueNotifier<double>(0.32);
+  final ValueNotifier<bool> _playing = ValueNotifier<bool>(true);
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    _playing.dispose();
+    super.dispose();
+  }
 
   // The art's two hues (HSV), from the app's earlier shelf.
   static const List<(String, double, double)> _songs =
@@ -426,12 +549,16 @@ class _SongsState extends State<_Songs> {
               ),
               child: Row(
                 children: <Widget>[
-                  GlassButton(
-                    icon: _playing
-                        ? CupertinoIcons.pause_fill
-                        : CupertinoIcons.play_fill,
-                    style: GlassStyle.clear,
-                    onPressed: () => setState(() => _playing = !_playing),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _playing,
+                    builder: (BuildContext context, bool playing, _) =>
+                        GlassButton(
+                          icon: playing
+                              ? CupertinoIcons.pause_fill
+                              : CupertinoIcons.play_fill,
+                          style: GlassStyle.clear,
+                          onPressed: () => _playing.value = !playing,
+                        ),
                   ),
                   SizedBox(width: t.space12),
                   const Flexible(
@@ -439,10 +566,15 @@ class _SongsState extends State<_Songs> {
                   ),
                   SizedBox(width: t.space16),
                   Expanded(
-                    child: GlassSlider(
-                      value: _progress,
-                      activeColor: AppScope.of(context).controlColor,
-                      onChanged: (double v) => setState(() => _progress = v),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _progress,
+                      builder: (BuildContext context, double progress, _) =>
+                          GlassSlider(
+                            value: progress,
+                            activeColor: AppScope.of(context).controlColor,
+                            onChanged: (double v) =>
+                                _updateSliderValue(_progress, v),
+                          ),
                     ),
                   ),
                 ],
@@ -464,8 +596,15 @@ class _Project extends StatefulWidget {
 }
 
 class _ProjectState extends State<_Project> {
-  int _span = 1;
-  double _done = 0.64;
+  final ValueNotifier<int> _span = ValueNotifier<int>(1);
+  final ValueNotifier<double> _done = ValueNotifier<double>(0.64);
+
+  @override
+  void dispose() {
+    _span.dispose();
+    _done.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -499,29 +638,89 @@ class _ProjectState extends State<_Project> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              PanelTitle('Progress', subtitle: '${(_done * 100).round()}% done'),
+              _PercentTitle(title: 'Progress', suffix: '% done', value: _done),
               SizedBox(height: t.space12),
-              GlassSlider(
-                value: _done,
-                activeColor: s.controlColor,
-                onChanged: (double v) => setState(() => _done = v),
+              ValueListenableBuilder<double>(
+                valueListenable: _done,
+                builder: (BuildContext context, double done, _) => GlassSlider(
+                  value: done,
+                  activeColor: s.controlColor,
+                  onChanged: (double v) => _updateSliderValue(_done, v),
+                ),
               ),
               SizedBox(height: t.space12),
-              GlassSegmentedControl<int>(
-                children: const <int, Widget>{
-                  0: SegmentLabel('Day'),
-                  1: SegmentLabel('Week'),
-                  2: SegmentLabel('Month'),
-                },
-                groupValue: _span,
-                tint: s.segmentTint,
-                onValueChanged: (int v) => setState(() => _span = v),
+              ValueListenableBuilder<int>(
+                valueListenable: _span,
+                builder: (BuildContext context, int span, _) =>
+                    GlassSegmentedControl<int>(
+                      children: const <int, Widget>{
+                        0: SegmentLabel('Day'),
+                        1: SegmentLabel('Week'),
+                        2: SegmentLabel('Month'),
+                      },
+                      groupValue: span,
+                      tint: s.segmentTint,
+                      onValueChanged: (int v) => _span.value = v,
+                    ),
               ),
             ],
           ),
         ),
       ],
     );
+  }
+}
+
+class _PercentTitle extends StatefulWidget {
+  const _PercentTitle({
+    required this.title,
+    required this.suffix,
+    required this.value,
+  });
+
+  final String title;
+  final String suffix;
+  final ValueNotifier<double> value;
+
+  @override
+  State<_PercentTitle> createState() => _PercentTitleState();
+}
+
+class _PercentTitleState extends State<_PercentTitle> {
+  late int _percent = (widget.value.value * 100).round();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.value.addListener(_sync);
+  }
+
+  @override
+  void didUpdateWidget(_PercentTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      oldWidget.value.removeListener(_sync);
+      widget.value.addListener(_sync);
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.value.removeListener(_sync);
+    super.dispose();
+  }
+
+  void _sync() {
+    final int next = (widget.value.value * 100).round();
+    if (next != _percent) {
+      setState(() => _percent = next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PanelTitle(widget.title, subtitle: '$_percent${widget.suffix}');
   }
 }
 
@@ -534,12 +733,21 @@ class _Settings extends StatefulWidget {
 }
 
 class _SettingsState extends State<_Settings> {
-  final Map<String, bool> _on = <String, bool>{
-    'Wi-Fi': true,
-    'Bluetooth': false,
-    'Airplane Mode': false,
+  final Map<String, ValueNotifier<bool>> _on = <String, ValueNotifier<bool>>{
+    'Wi-Fi': ValueNotifier<bool>(true),
+    'Bluetooth': ValueNotifier<bool>(false),
+    'Airplane Mode': ValueNotifier<bool>(false),
   };
-  double _volume = 0.5;
+  final ValueNotifier<double> _volume = ValueNotifier<double>(0.5);
+
+  @override
+  void dispose() {
+    for (final ValueNotifier<bool> notifier in _on.values) {
+      notifier.dispose();
+    }
+    _volume.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -550,26 +758,34 @@ class _SettingsState extends State<_Settings> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (final String name in _on.keys) ...<Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(child: PanelTitle(name, subtitle: _on[name]! ? 'On' : 'Off')),
-                SizedBox(width: t.space8),
-                GlassSwitch(
-                  value: _on[name]!,
-                  activeColor: s.controlColor,
-                  onChanged: (bool v) => setState(() => _on[name] = v),
-                ),
-              ],
+            ValueListenableBuilder<bool>(
+              valueListenable: _on[name]!,
+              builder: (BuildContext context, bool on, _) => Row(
+                children: <Widget>[
+                  Expanded(
+                    child: PanelTitle(name, subtitle: on ? 'On' : 'Off'),
+                  ),
+                  SizedBox(width: t.space8),
+                  GlassSwitch(
+                    value: on,
+                    activeColor: s.controlColor,
+                    onChanged: (bool v) => _on[name]!.value = v,
+                  ),
+                ],
+              ),
             ),
             SizedBox(height: t.space12),
           ],
           _SliderRow(
             icon: CupertinoIcons.speaker_2_fill,
             label: 'Volume',
-            child: GlassSlider(
-              value: _volume,
-              activeColor: s.controlColor,
-              onChanged: (double v) => setState(() => _volume = v),
+            child: ValueListenableBuilder<double>(
+              valueListenable: _volume,
+              builder: (BuildContext context, double volume, _) => GlassSlider(
+                value: volume,
+                activeColor: s.controlColor,
+                onChanged: (double v) => _updateSliderValue(_volume, v),
+              ),
             ),
           ),
         ],

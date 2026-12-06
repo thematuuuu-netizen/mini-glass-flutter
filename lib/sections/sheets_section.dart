@@ -78,7 +78,7 @@ class _SheetsSectionState extends State<SheetsSection> {
   }
 
   Future<void> _renameAlert() async {
-    final TextEditingController name = TextEditingController(
+    final _DeferredDisposeTextController name = _DeferredDisposeTextController(
       text: 'Late Night Radio',
     );
     final GlassAlertAction? choice = await showGlassAlert(
@@ -98,12 +98,14 @@ class _SheetsSectionState extends State<SheetsSection> {
           ? 'Renamed to \u201c${name.text}\u201d'
           : 'Rename: ${choice?.label ?? 'dismissed'}',
     );
-    name.dispose();
+    name.disposeWhenUnbound();
   }
 
   Future<void> _signInAlert() async {
-    final TextEditingController email = TextEditingController();
-    final TextEditingController password = TextEditingController();
+    final _DeferredDisposeTextController email =
+        _DeferredDisposeTextController();
+    final _DeferredDisposeTextController password =
+        _DeferredDisposeTextController();
     final GlassAlertAction? choice = await showGlassAlert(
       context: context,
       title: 'Sign In',
@@ -129,8 +131,8 @@ class _SheetsSectionState extends State<SheetsSection> {
           ? 'Signed in as ${email.text.isEmpty ? '(no email)' : email.text}'
           : 'Sign in: ${choice?.label ?? 'dismissed'}',
     );
-    email.dispose();
-    password.dispose();
+    email.disposeWhenUnbound();
+    password.disposeWhenUnbound();
   }
 
   Future<void> _actionSheet({BuildContext? source}) async {
@@ -513,5 +515,40 @@ class _TextSize extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Disposes once the dismissing `_GlassAlertRoute` unmounts its
+/// `CupertinoTextField` listeners (`reverseTransitionDuration = 300ms`),
+/// avoiding `TextEditingController` use-after-dispose right after `pop`.
+class _DeferredDisposeTextController extends TextEditingController {
+  _DeferredDisposeTextController({super.text});
+
+  bool _disposeWhenUnbound = false;
+  bool _isDisposed = false;
+
+  void disposeWhenUnbound() {
+    if (_isDisposed) {
+      return;
+    }
+    if (!hasListeners) {
+      _isDisposed = true;
+      dispose();
+      return;
+    }
+    _disposeWhenUnbound = true;
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    if (_isDisposed) {
+      return;
+    }
+    super.removeListener(listener);
+    if (_disposeWhenUnbound && !hasListeners && !_isDisposed) {
+      _disposeWhenUnbound = false;
+      _isDisposed = true;
+      dispose();
+    }
   }
 }

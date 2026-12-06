@@ -1,0 +1,85 @@
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquidum/liquidum.dart';
+import 'package:mini_glass/app.dart';
+import 'package:mini_glass/sections/glass_section.dart';
+import 'package:mini_glass/settings/app_settings.dart';
+import 'package:mini_glass/widgets/tab_scope.dart';
+
+import 'roboto.dart';
+
+void main() {
+  setUpAll(loadRoboto);
+
+  testWidgets(
+    'Bug-hunt 1: Sheets text-field alerts keep controllers alive across '
+    'reverse transition without use-after-dispose',
+    (WidgetTester tester) async {
+      tester.view
+        ..devicePixelRatio = 2.75
+        ..physicalSize = const Size(1220, 2712);
+      addTearDown(tester.view.reset);
+
+      final List<FlutterErrorDetails> errors = <FlutterErrorDetails>[];
+      final FlutterExceptionHandler? previous = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      addTearDown(() => FlutterError.onError = previous);
+
+      final AppSettings settings = AppSettings()..measurements = false;
+      addTearDown(settings.dispose);
+
+      await tester.pumpWidget(MiniGlassApp(settings: settings));
+      await tester.pump();
+      final GlassTabController tabs = TabScope.of(
+        tester.element(find.byType(GlassSection)),
+      );
+      tabs.index = Tabs.sheets;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // 1) Single text-field alert (_renameAlert): focus, type, tap Save, and
+      // step frame-by-frame across the 300ms reverse transition.
+      await tester.ensureVisible(find.text('Text field'));
+      await tester.pump();
+      await tester.tap(find.text('Text field'));
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.enterText(find.byType(CupertinoTextField), 'Northern Sky');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.textContaining('Northern Sky'), findsOneWidget);
+
+      // 2) Two-fields alert (_signInAlert): focus both fields, tap Sign In, and
+      // step frame-by-frame across the 300ms reverse transition.
+      await tester.ensureVisible(find.text('Two fields'));
+      await tester.pump();
+      await tester.tap(find.text('Two fields'));
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final Finder fields = find.byType(CupertinoTextField);
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.at(0), 'pilot@aurora.dev');
+      await tester.enterText(fields.at(1), 'secret-pass');
+      await tester.pump();
+      await tester.tap(find.text('Sign In'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      FlutterError.onError = previous;
+
+      expect(
+        errors,
+        isEmpty,
+        reason: errors.map((FlutterErrorDetails e) => e.toString()).join('\n'),
+      );
+      expect(find.textContaining('Signed in as pilot@aurora.dev'), findsOneWidget);
+    },
+  );
+}

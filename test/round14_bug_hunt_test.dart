@@ -48,6 +48,14 @@ Future<void> _scrollSectionTo(WidgetTester tester, Finder target) async {
   }
   await tester.ensureVisible(target);
   await tester.pump();
+  final double screenH =
+      tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  if (target.evaluate().isNotEmpty &&
+      tester.getCenter(target.first).dy > screenH - 160 &&
+      pos.pixels < pos.maxScrollExtent) {
+    pos.jumpTo((pos.pixels + 180).clamp(0.0, pos.maxScrollExtent));
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -110,7 +118,7 @@ void main() {
         await tester.enterText(emailField, 'pilot@aurora.dev');
         await tester.enterText(passwordField, 'secret-pass');
         await tester.pump();
-        await tester.tap(find.text('Sign In'));
+        await tester.tap(find.text('Sign In').last);
         for (var i = 0; i < 45; i++) {
           await tester.pump(const Duration(milliseconds: 16));
         }

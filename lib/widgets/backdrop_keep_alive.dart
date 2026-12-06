@@ -522,8 +522,10 @@ class _RenderConstraintToggle extends RenderBox
   bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
 }
 
-/// Translates parked offstage subtrees to `(-1000000, -1000000)` so
-/// `GlassBackdropState._bounds` never overlaps on-screen `[0..w, 0..h]` glass.
+/// Translates parked offstage subtrees to `(-1000000, -1000000)` and scales
+/// their paint transform to zero area so `GlassBackdropState._bounds`
+/// (`Rect.fromLTRB(-1e6, -1e6, -1e6, -1e6)`) never satisfies `Rect.overlaps`
+/// for any on-screen glass or parked `GlassPage._topArea` sampler.
 class _FarParkTransform extends SingleChildRenderObjectWidget {
   const _FarParkTransform({super.child});
 
@@ -537,7 +539,8 @@ class _RenderFarParkTransform extends RenderProxyBox {
   void applyPaintTransform(RenderObject child, Matrix4 transform) {
     transform
       ..setIdentity()
-      ..translateByDouble(-1000000, -1000000, 0, 1);
+      ..translateByDouble(-1000000, -1000000, 0, 1)
+      ..scaleByDouble(0, 0, 1, 1);
   }
 }
 

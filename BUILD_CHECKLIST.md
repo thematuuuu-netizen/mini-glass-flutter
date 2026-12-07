@@ -918,4 +918,11 @@ Reference fork inspected: `thematuuuu-netizen/liquidum-test` (`main` @ `04c4dff`
 - Test: `test/segment_label_fittedbox_test.dart` — 4 widget tests: SONGS skips FittedBox, SETTINGS keeps it, Very Large keeps it, Small regression guard. Tests fail on old code (SONGS had FittedBox) and pass now.
 - [x] Phase 2 — SegmentLabel optimisation + widget test committed.
 
-**Last updated:** 2026-12-07 — Round 15 Phase 2 (`arena/4458daec-mini-glass-flutter`): all-caps short-label FittedBox skip (lib/widgets/art.dart) + test/segment_label_fittedbox_test.dart; intrinsic verification against segmented.dart:550/565/740-749.
+### Phase 3 — Lens shader warmup, exported APIs only (skills 02 + 26)
+
+- Checked `liquidum 1.0.3` exports: `lib/liquidum.dart` exports `Glass`, `GlassButton`, `GlassGroup`, `GlassTabBar`, `GlassSegmentedControl`, etc. — it does NOT export `LiquidLens` (verified via GitHub raw `lib/liquidum.dart` contents; search `precache` hits only `lib/src/glass.dart`, `lib/src/lens/lens.dart`, `lib/src/tab_bar/tab_bar.dart`). `LiquidLens.precache()` exists at `lib/src/lens/lens.dart:269` but is internal (`LiquidLens` comment: "Internal: nothing here is exported") and populates `LiquidLens._program` (`ShaderProgram('lens.frag')`).
+- Current app `lib/app.dart:19-29` already calls `Glass.precache()` + `GlassTabBar.precache()` + raw `FragmentProgram.fromAsset('packages/liquidum/shaders/lens.frag')` etc. Raw asset warmup does NOT populate `LiquidLens._program.program` (see `lens.dart:561-563`: `_program.program == null` triggers `load().then(...)`), so lens shader can still compile on first show of a `GlassSwitch`/`GlassSlider`/`GlassSegmentedControl`.
+- No exported API warms the lens shader. Per RULE 2, do NOT `import 'package:liquidum/src/...'`, do NOT render fake/offstage controls, do NOT patch kit. Recorded as upstream request #1 in Phase 4.
+- [x] Phase 3 — Lens warmup check done; no exported API available — deferred to UPSTREAM.
+
+**Last updated:** 2026-12-07 — Round 15 Phase 3 (`arena/4458daec-mini-glass-flutter`): lens shader warmup check — `LiquidLens.precache()` unexported, no app-side call possible; recorded for Phase 4.

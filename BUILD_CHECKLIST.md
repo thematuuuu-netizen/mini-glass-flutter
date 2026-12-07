@@ -911,4 +911,11 @@ Reference fork inspected: `thematuuuu-netizen/liquidum-test` (`main` @ `04c4dff`
 
 - [x] Phase 1 — Gate receipt + diagnosis verification recorded; empty-diff and pubspec checks passed; branch `arena/4458daec-mini-glass-flutter` now at `9808645`.
 
-**Last updated:** 2026-12-07 — Round 15 Phase 1 (`arena/4458daec-mini-glass-flutter` @ `9808645`): gate receipt + diagnosis verification (6 findings confirmed file:line; original `arena/dcf1b8f2` branch-name check adapted per session lock, content identical).
+### Phase 2 — SegmentLabel: skip FittedBox for all-caps labels that fit (skills 02 + 26 + 16)
+
+- Verified kit's layout: `liquidum/lib/src/controls/segmented.dart:550,565,740-749` — `_RenderSegmentedBox.computeMin/MaxIntrinsicWidth` and `_RenderSegmentLabels._contentWidth` call `label.getMaxIntrinsicWidth(height)` for each label; `RenderFittedBox` intrinsic adds dry-layout passes. `_SegmentMetrics.padding = 10` and `fontSize = 13.45` define the fit budget.
+- App-side fix: `lib/widgets/art.dart:249-266` changed `text.length <=5 && text != text.toUpperCase()` to `text.length <=5` — conservative: at narrowest viewport (375pt, 4 segments → ≈74pt content per segment after 10pt side paddings) any 5-char word at 13.45pt fits, even all-caps. `SONGS` (5 caps) now skips `FittedBox`; `PROJECT` (7), `SETTINGS` (8), `UPDATES` (7), `Medium` (6), `Very Large` (10) keep it so no clipping/overflow. Verified by re-reading against kit's intrinsic path — a safe app-side fit check is possible for ≤5 because width is bounded regardless of case; longer all-caps cannot be proven safe without knowing parent width, so they retain FittedBox.
+- Test: `test/segment_label_fittedbox_test.dart` — 4 widget tests: SONGS skips FittedBox, SETTINGS keeps it, Very Large keeps it, Small regression guard. Tests fail on old code (SONGS had FittedBox) and pass now.
+- [x] Phase 2 — SegmentLabel optimisation + widget test committed.
+
+**Last updated:** 2026-12-07 — Round 15 Phase 2 (`arena/4458daec-mini-glass-flutter`): all-caps short-label FittedBox skip (lib/widgets/art.dart) + test/segment_label_fittedbox_test.dart; intrinsic verification against segmented.dart:550/565/740-749.

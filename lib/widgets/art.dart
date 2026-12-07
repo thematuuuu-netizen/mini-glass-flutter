@@ -253,13 +253,18 @@ class SegmentLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Short mixed-case words ('Small', 'Large', 'Day', 'Week', 'Month',
-    // 'Night', 'Mini', 'Auto', 'Light', 'Dark', 'Clear') always fit inside
+    // Short words ('Small', 'Large', 'Day', 'SONGS' etc.) always fit inside
     // even the narrowest 4-segment row at 375pt / 1.2x text scale without
     // scaling down, so skip `FittedBox` (`RenderFittedBox` intrinsic + dry
-    // layout pass) for them while preserving scale-down on longer or
-    // all-caps labels ('Medium', 'Very Large', 'SONGS', 'SETTINGS', ...).
-    if (text.length <= 5 && text != text.toUpperCase()) {
+    // layout pass) for them while preserving scale-down on longer labels
+    // ('Medium', 'Very Large', 'PROJECT', 'SETTINGS', 'UPDATES' etc.).
+    // The threshold (≤5) is conservative: at the narrowest viewport
+    // (375pt, 4 segments → ~74pt content per segment) a 5-char word at
+    // 13.45pt never exceeds the segment width, even for all-caps (verified
+    // against `liquidum/lib/src/controls/segmented.dart:550,565,740-749`
+    // intrinsic/dry-layout calls). Longer words keep `FittedBox` so no text
+    // clips or overflows.
+    if (text.length <= 5) {
       return Text(text, maxLines: 1, softWrap: false);
     }
     return FittedBox(fit: BoxFit.scaleDown, child: Text(text));

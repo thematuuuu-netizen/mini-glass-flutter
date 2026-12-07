@@ -143,3 +143,37 @@ So each section below first states what is **provable from the code in THIS chec
 **Proposal (not applied):** drive the blobs only while the user is interacting (pointer/scroll activity gates the ticker, e.g. start on down, stop after a short idle timeout), or replace the perpetual animation with a static backdrop; both recorded as ideas for the rebuild (§6).
 
 **End of §5. Diagnose only — no code changed.**
+
+---
+
+## §6 — Code bloat + rebuild proposals (Pass 6, ideas only)
+
+### 6.1 Bloat measured from the repo (not memory)
+
+**This branch (`arena/3bae0179…` @ latest) vs `main`:** code diff is **zero** — the only delta is this `DIAGNOSIS.md` (145 lines added by this run). Measured: `git diff main HEAD --stat`. Whole repo at base `fcdcd37`: `lib/main.dart` 197 lines (the entire app), `test/widget_test.dart` 15 lines (one smoke test), `BUILD_CHECKLIST.md` 116 lines / 12 KB, `README.md` 17, `pubspec.yaml` 91 — **436 lines total, one screen, one test.**
+
+**The pass's "+18,084 / −568" figure belongs to the other branch:** measured read-only against origin, `arena/dcf1b8f2` (@`9808645`) vs `main` is **89 files changed, +18,222 / −568** (the pass's +18,084 was measured against a slightly older main). Of that, `lib/debug/` alone is 4 files / **75,374 bytes** (`rebuild_counter.dart` 46,709 B, `vm_recorder.dart` 12,986 B, `history_panel.dart` 11,326 B, `device_probe.dart` 4,353 B), plus 10 section files and ~35 test files. That bloat is **NOT PRESENT in this checkout**.
+
+**Dead weight actually present in this checkout (measured):**
+
+- `material_ui: ^1.1.0` (`pubspec.yaml:36`) — **never imported** anywhere in `lib/` or `test/` (grep-verified). Dead dependency.
+- `cupertino_icons: ^1.0.8` — no icon widget is used in `lib/`; only the kit's own icons render. Unused font asset (default boilerplate).
+- `BUILD_CHECKLIST.md` — not stale, but it describes a **plan** (liquidum rebuild, 0/11 parts done); nothing in it asserts current behaviour. Its standing rules are consistent with the current code.
+- Test suite: one smoke test; **no test asserts old rebuild counts** in this checkout (`tab_switch_frame_test.dart`, `rebuild_count_test.dart` exist only on the other branch).
+- No duplicated glass wiring: one screen, one scaffold. No unreachable branches found in `lib/main.dart` (read end to end).
+
+### 6.2 Rebuild proposals — IDEAS ONLY, nothing implemented
+
+Aligned with the findings of §§1–5 and with the existing `BUILD_CHECKLIST.md` plan:
+
+- **Kit:** execute `BUILD_CHECKLIST.md` Part 0.2 — swap `liquid_glass_widgets` for `liquidum` and drop the dead `material_ui` dependency. Trade-off: a full reshowcase; the current single-screen app is only a look/feel reference.
+- **Structure:** one shared glass scaffold (single backdrop + one tab bar wiring) with per-section content widgets — exactly the target `BUILD_CHECKLIST.md` already describes (10 sections). Avoid per-section copy-pasted glass wiring (the bloat pattern measured on `arena/dcf1b8f2`).
+- **The §5 finding drives the background design:** the gradient/blob engine must be **motion-gated** — animate only while the user is dragging/touching, rest (~1 frame) otherwise. This is the single change that addresses §1, §2, §3 and §5 together in any rebuild.
+- **State:** keep all interactive state leaf-scoped (`ValueNotifier` / leaf builders); the only state here is `_selected` and the animation controller — trivial now, but the rule must carry into the 10-tab rebuild (no whole-shell `setState` per keystroke/tab — the §3/§4 lesson).
+- **Images (when photos are added):** `cacheWidth`/`cacheHeight` sized to the display slot + `precacheImage` at first frame; no decode on tab first-show or mid-scroll (§1/§3 lessons).
+- **Glass rendering honest limit (from the passes):** real glass over scrolling content cannot be zero-render; render-once/snapshot applies only over static backdrops and goes stale once content scrolls under it. Keep live sampling where content actually moves.
+- **Measurement separation:** all debug/profile code behind `!kReleaseMode` **and** stripped from the release APK path (the workflow already does `git checkout -- pubspec.yaml` + `rm -rf assets/devtools*` on the other branch's flow — keep that pattern); verify no debug file is reachable in release. In this checkout there is none — keep it that way.
+- **Step order if approved:** (1) kit swap + analyze/test green → (2) motion-gated background → (3) shared scaffold + first 2 sections → (4) remaining sections → (5) settings + persistence → (6) release-path audit → each step verified by `flutter analyze` 0 errors + `flutter test` green, **final acceptance = the user's phone test on the POCO X6 Pro** (screenshots only; this agent cannot phone-test).
+- **Honest new size:** this checkout is already minimal (436 lines); the honest target is not line-count reduction of *this* code but avoiding the `arena/dcf1b8f2` pattern (+18k lines, 75 KB of debug code) in the rebuild.
+
+**End of §6. Diagnose only — no code changed. End of all 6 passes.**

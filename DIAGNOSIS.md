@@ -61,3 +61,28 @@ So each section below first states what is **provable from the code in THIS chec
 **Proposal (not applied):** gate the background animation on user interaction (animate only while dragging/touching) so the sampled backdrop can settle at rest — details in §5.
 
 **End of §2. Diagnose only — no code changed.**
+
+---
+
+## §3 — Tab switch (Pass 3: "Settings → Glass switch feels like loading")
+
+**Symptom as filed:** first-show spike of a tab (Round 13 DEBUG: one 190–336 ms UI frame per switch; frame 2974: 263.6 ms raster with 17 intrinsic layout passes) — measured on the `arena/dcf1b8f2` app with 10 tab pages. **This checkout has no tabs and no navigator.**
+
+**What exists in this checkout:** the only "switching" is the `GlassSegmentedControl` selection: `onSegmentSelected: (i) => setState(() => _selected = i)` (`lib/main.dart:79`). That rebuilds `_MiniGlassHomeState.build` (`lib/main.dart:60-97`) — a `GlassScaffold`, a `SafeArea`, and the segmented control. The background is a separate `AnimatedBuilder` driven by its own controller, so a segment tap does **not** rebuild the background per se (it keeps animating on its own ticker either way).
+
+**Suspects from the pass, checked:**
+
+1. First-show photo decode + 17 intrinsic layout passes — **NOT PRESENT HERE**: no photos/assets exist; the intrinsic-pass claim concerns the kit's `_RenderSegmentedBox` inside `liquid_glass_widgets`, source unavailable: **UNPROVEN HERE**, and no DevTools trace of this checkout exists.
+2. All 10 tabs rebuilding on switch (`TwoRowTabScaffold._slotWidgets`, `NavigatorPopHandler`) — files **absent in this checkout**: NOT PRESENT. In this checkout a segment switch rebuilds exactly one small `build` method.
+3. `Dormant` destroying vs keep-alive — file absent: NOT PRESENT HERE.
+4. Route-transition work (parking, snapshot restore) — no routes: RULED OUT here.
+5. `SectionSlot.pair` building both blocks eagerly — file absent: NOT PRESENT HERE.
+6. Paint-exception burst after switch — not observable in this checkout (no tab switches; kit-internal anyway): UNPROVEN HERE.
+
+**Switch trace (this checkout):** tap segment → `setState` (`lib/main.dart:79`) → one build of `lib/main.dart:60-97` → repaint of the control only; the full-screen background keeps its own per-frame repaint (see §5), so the *perceived* switch cost here is dominated by the ever-running background animation, not by the switch itself. UI thread: small (one build, ~tens of widgets). Raster thread: unchanged per switch, but perpetually busy from the background animation — app-code part proven, kit sampling part unproven.
+
+**Numbers:** none measured on a device by this pass; UI/raster split above is from code reading only.
+
+**Proposal (not applied):** none specific to switching in this checkout; when the liquidum 10-tab showcase is built (per `BUILD_CHECKLIST.md`), keep-alive cached slots + lazy first-show content apply — recorded as an idea for the rebuild (§6).
+
+**End of §3. Diagnose only — no code changed.**

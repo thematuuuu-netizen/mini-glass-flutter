@@ -925,4 +925,14 @@ Reference fork inspected: `thematuuuu-netizen/liquidum-test` (`main` @ `04c4dff`
 - No exported API warms the lens shader. Per RULE 2, do NOT `import 'package:liquidum/src/...'`, do NOT render fake/offstage controls, do NOT patch kit. Recorded as upstream request #1 in Phase 4.
 - [x] Phase 3 — Lens warmup check done; no exported API available — deferred to UPSTREAM.
 
-**Last updated:** 2026-12-07 — Round 15 Phase 3 (`arena/4458daec-mini-glass-flutter`): lens shader warmup check — `LiquidLens.precache()` unexported, no app-side call possible; recorded for Phase 4.
+### Phase 4 — Upstream requests file (skills 03 + 26)
+
+- Created `UPSTREAM-liquidum.md` (121 lines) with 4 sections per spec: symptom (phone observation), mechanism with exact kit file:line, why no app-side fix exists, exact requested change, and phone verification after kit update.
+  1. Export `LiquidLens.precache()` from `package:liquidum/liquidum.dart` (lens shader first-show; `lens.dart:269`).
+  2. `RepaintBoundary` inside `_GlassAlert` around `CupertinoTextField` (`glass_alert.dart:743`) so typing stops repainting 3 filter passes.
+  3. Fewer/cheaper backdrop-filter passes per glass surface or cheaper shared sampling (`glass_render.dart:410,628-644,683-687`; two portrait tab bars ×4 layers) — structural scroll raster (15+ surfaces/page, two bars disclosed).
+  4. `GlassBackdropState` clears `_mounted` in `deactivate`, not only `dispose` (`glass_backdrop.dart:138-153`) so `glassBackdropUnder` cannot hit inactive element during `flushPaint` on tab unmount.
+- No GitHub issues opened, no upstream contact — file is the deliverable; user decides.
+- [x] Phase 4 — UPSTREAM-liquidum.md committed.
+
+**Last updated:** 2026-12-07 — Round 15 Phase 4 (`arena/4458daec-mini-glass-flutter`): UPSTREAM-liquidum.md with 4 kit fix requests (lens precache export, alert RepaintBoundary, filter-pass cost, backdrop deactivate).

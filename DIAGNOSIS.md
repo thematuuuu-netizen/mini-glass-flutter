@@ -111,3 +111,35 @@ So each section below first states what is **provable from the code in THIS chec
 **Proposal (not applied):** when text fields are added in the liquidum rebuild, scope `viewInsets` to a leaf, keep controllers' listeners leaf-scoped, and put a `RepaintBoundary` inside any glass-hosted field — ideas only, recorded for §6.
 
 **End of §4. Diagnose only — no code changed.**
+
+---
+
+## §5 — Idle heat / the loop that never sleeps (Pass 5)
+
+**Symptom as filed:** phone hot and heavy even when idle; the user's requirement is ~1 frame at rest, 60 fps only while a finger touches. The 5114-sample idle CPU profile cited in the pass is from the `arena/dcf1b8f2` app (liquidum kit sampler). **This checkout has its own, app-code-provable, never-sleeping engine:**
+
+1. **PROVEN — an infinite `AnimationController` with no sleep condition.** `lib/main.dart:47-50`:
+   ```dart
+   _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat();
+   ```
+   There is no `TickerMode`, no visibility/`didChangeAppLifecycleState` guard, no "stop when idle" logic. The ticker fires at display refresh rate **forever**, starting in `initState` and only ending in `dispose` (`lib/main.dart:53-56`).
+2. **PROVEN — every tick repaints the full screen.** The `AnimatedBuilder` at `lib/main.dart:107-160` rebuilds a `Stack` of a full-screen `LinearGradient` `Container` plus 4 `Positioned` radial-gradient blobs, each with `Transform.translate` driven by sine/cosine of the controller value. So every vsync: one UI-side rebuild of ~6 widgets **and** a full-screen raster repaint, even with zero user input.
+3. Consequence for the glass: the backdrop under `GlassSegmentedControl` moves every frame, so any kit-side backdrop sampling/repaint (the liquidum `FrameSampler` behaviour cited in the pass; here the equivalent inside `liquid_glass_widgets` 1.25.0) has moving content to re-sample **every frame** — kit part **UNPROVEN HERE** (source unavailable), app-side trigger **PROVEN**.
+4. This directly violates the project rule (`3-دستورالعمل-اصلی.md` §8): *"active means moving, not touching"* — the gradient must move only while the user is dragging/scrolling, never on a still screen.
+
+**Release-build measurement check (pass suspect #2), verified for this checkout:**
+
+- `grep -rn "kReleaseMode|kDebugMode" lib/` → **none exist**; there is no `lib/debug/` directory, no measurement panel, no rebuild counter, no VM recorder, no `assets/devtools` in `pubspec.yaml`. **The release path of this checkout provably contains zero debug/measurement code** — there is none to strip. (Those files exist only on `arena/dcf1b8f2`: `lib/debug/{rebuild_counter,history_panel,vm_recorder,device_probe}.dart` — NOT PRESENT HERE.)
+- The CI workflow builds a plain debug APK and performs no shader warm-up (`flutter-apk.yml`, verified).
+
+**Shared-root hypothesis (pass suspect #3), for THIS checkout:** all per-frame symptoms present here (colour drift §2, perceived heaviness §1/§3) trace to the single engine in items 1–2: one infinite ticker repainting a full-screen animated backdrop. If that ticker sleeps at idle, this checkout draws ~no frames at rest. Label: **LIKELY (app-side trigger PROVEN; the phone-heat measurement itself is the user's, not this pass's — no device numbers claimed here).** On the `arena/dcf1b8f2` branch the same role is played by the kit sampler loop + whole-`_Environment` rebuilds — not verifiable from this checkout.
+
+**Round-14 `_wake()` claim (pass suspect #4):** `tab_bar.dart:514` is liquidum-kit code, absent here — **UNPROVEN HERE**.
+
+**Idle-frame trace (this checkout):** vsync → `_ctrl` ticks (`main.dart:50`) → `AnimatedBuilder` rebuild (`main.dart:107`) → full-screen gradient+blob repaint → (kit) glass re-samples the moved backdrop → next vsync re-arms. **The exact line that keeps it alive: `lib/main.dart:50` (`..repeat()`), re-armed by every vsync with no stop condition.**
+
+**Numbers:** UI thread — one ~6-widget rebuild per frame (code reading). Raster thread — full-screen gradient + 4 radial blobs per frame (code reading). No profile recording or device measurement was made by this pass.
+
+**Proposal (not applied):** drive the blobs only while the user is interacting (pointer/scroll activity gates the ticker, e.g. start on down, stop after a short idle timeout), or replace the perpetual animation with a static backdrop; both recorded as ideas for the rebuild (§6).
+
+**End of §5. Diagnose only — no code changed.**

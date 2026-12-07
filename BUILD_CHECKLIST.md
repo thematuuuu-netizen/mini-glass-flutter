@@ -935,4 +935,10 @@ Reference fork inspected: `thematuuuu-netizen/liquidum-test` (`main` @ `04c4dff`
 - No GitHub issues opened, no upstream contact — file is the deliverable; user decides.
 - [x] Phase 4 — UPSTREAM-liquidum.md committed.
 
-**Last updated:** 2026-12-07 — Round 15 Phase 4 (`arena/4458daec-mini-glass-flutter`): UPSTREAM-liquidum.md with 4 kit fix requests (lens precache export, alert RepaintBoundary, filter-pass cost, backdrop deactivate).
+### Phase 5 — Idle invariant guard (skills 07 + 16)
+
+- Existing guard `test/perf_test.dart:183-191` already asserts 0 frames/s at rest, ≤1 with finger resting, linger <250ms, 0 hidden-tab sampling — proven in CI.
+- Added `test/idle_invariant_test.dart`: source-scan for `AnimationController`/`Ticker`/`createTicker` outside `lib/debug/` (excludes `TickerMode` which disables, not creates). Proves path handling: locates package root via `pubspec.yaml`, asserts ≥15 Dart files scanned under `lib/` (ex-debug), reports file:line offenders. Complements `perf_test` — catches a perpetual ticker before the app runs, without relying on frame timing. Test is robust: walks up 3 levels if cwd differs, fails with diagnostic if `lib/` not found or scan count <15, and documents the allow-list policy.
+- [x] Phase 5 — Idle invariant guard committed.
+
+**Last updated:** 2026-12-07 — Round 15 Phase 5 (`arena/4458daec-mini-glass-flutter`): idle guard `test/idle_invariant_test.dart` (source-scan) + existing `perf_test.dart:183-191` frame guard.

@@ -86,3 +86,28 @@ So each section below first states what is **provable from the code in THIS chec
 **Proposal (not applied):** none specific to switching in this checkout; when the liquidum 10-tab showcase is built (per `BUILD_CHECKLIST.md`), keep-alive cached slots + lazy first-show content apply — recorded as an idea for the rebuild (§6).
 
 **End of §3. Diagnose only — no code changed.**
+
+---
+
+## §4 — Typing (Pass 4: "typing in email/text fields is laggy")
+
+**Symptom as filed:** typing lags, 230 continuous rebuild frames in 6 s while typing in a Sheets-tab alert — measured on the `arena/dcf1b8f2` app. **This checkout contains no text input at all.**
+
+**What exists in this checkout:** grep over `lib/` finds no `TextField`, `CupertinoTextField`, `TextEditingController`, or `onChanged` (verified 2026-12-07). The app has a single segmented control and an animated background; there is nothing to type into. → **Typing lag is NOT APPLICABLE to this checkout: RULED OUT here — no text field exists.**
+
+**Suspects from the pass, checked:**
+
+1. `viewInsets`/`MediaQuery` cascade rebuilding the shell per keystroke — no text field, no keyboard path: **NOT PRESENT HERE**. (For the record: the only `MediaQuery` reads are `MediaQuery.sizeOf` in `lib/main.dart:61` and `:111`, both cheap and not keyboard-dependent — `viewInsets` is never read in app code.)
+2. Text field inside glass without inner `RepaintBoundary` — the referenced upstream `glass_alert.dart:747` is liquidum-kit code, absent here: **NOT PRESENT / UNPROVEN HERE**.
+3. Keyboard `adjustResize` frames propagating into the shell — no resize behaviour in app code: **NOT PRESENT HERE**.
+4. Semantics rebuilt per keystroke — no text input: **NOT PRESENT HERE**.
+5. Per-keystroke `setState` on a whole section — the only `setState` in app code is the segment selection (`lib/main.dart:79`), which no keystroke can trigger: **RULED OUT here**.
+6. `Clipboard.hasStrings` — correctly not chased (normal platform-channel log, per the pass).
+
+**Keystroke trace:** not possible — no editable widget exists in this checkout.
+
+**Numbers:** none; nothing measured. The Round-13 typing trace (raster 22.8 ms avg, 226/230 frames over budget) belongs to the other branch's app and is not reproducible here.
+
+**Proposal (not applied):** when text fields are added in the liquidum rebuild, scope `viewInsets` to a leaf, keep controllers' listeners leaf-scoped, and put a `RepaintBoundary` inside any glass-hosted field — ideas only, recorded for §6.
+
+**End of §4. Diagnose only — no code changed.**

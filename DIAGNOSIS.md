@@ -69,3 +69,28 @@ A plain light backdrop would pin the luma measurement to one side of the thresho
 **Proposal (not applied):** none for colour stability at rest (already settles); for first-show pops, warm `LiquidLens` via an exported precache (upstream fix request: export `LiquidLens.precache()` from `package:liquidum/liquidum.dart`).
 
 **End of §2. Diagnose only — no code changed.**
+
+---
+
+## §3 — Tab switch (Pass 3: "Settings → Glass switch feels like loading")
+
+### Suspects — verdicts (verified from code)
+
+1. **First-show photo decode + intrinsic layout passes — PARTLY TRUE.**
+   - Photos: **RULED OUT** — all photos precached after launch rest (`lib/app.dart:100-119`); background precached at launch (`app.dart:39-76`); nothing decodes on first tab show.
+   - Intrinsic passes: kit `_RenderSegmentedBox.computeDryLayout` still calls `_labels.getMaxIntrinsicWidth` (`liquidum/lib/src/controls/segmented.dart:550,565,740-749`). The app's `SegmentLabel` (`lib/widgets/art.dart:249-266`) skips `FittedBox` only for short mixed-case labels (≤5 chars, not all-caps); the main `SONGS/PROJECT/SETTINGS/UPDATES` row is all-caps, so it **still uses `FittedBox`** → the intrinsic/dry-layout passes on the Glass-tab path are **NOT eliminated** (Round 14's "FittedBox skip" claim is PARTLY TRUE — controls_section labels only).
+2. **All 10 tabs rebuilding on switch — RULED OUT (CONFIRMED fixed):** cached `_slotWidgets` with active/built check (`lib/widgets/two_row_tab_scaffold.dart:126,517-528`); `NavigatorPopHandler` only on the active tab (`:543-549`); `test/tab_switch_frame_test.dart:143` asserts `popHandlerBuilds == 2` (the 9→2 claim holds in the test). Landscape path: kit `GlassTabScaffold` keeps visited tabs mounted (`tab_scaffold.dart:499-505,592-606`).
+3. **`Dormant` destroys the hidden tab — CONFIRMED, and it IS the first-show driver:** every page is wrapped in `Dormant` (`lib/shell.dart:99-157`), which returns `SizedBox.shrink()` for hidden tabs (`lib/widgets/dormant.dart:36-45`). Settings→Glass therefore **unmounts the whole Settings section and rebuilds the Glass section from scratch** — page build + ~20 glass surfaces mounting + first backdrop snapshot + (per §2 suspect 5) possibly the un-warmed lens shader. This matches the measured pattern: the spike is the FIRST showing of a tab, some switches clean.
+4. **Route transition work** — the per-tab `Navigator` is created once and cached (`_navigatorPages[i] ??=`, `two_row_tab_scaffold.dart:551-559`); `BackdropParkingScope` parks retiring kit keys (`lib/widgets/backdrop_keep_alive.dart:31+`) — present, **CONFIRMED**.
+5. **`SectionSlot.pair` eager pair build — RULED OUT:** portrait flattens pairs into independent lazy `ListView.builder` items (`lib/widgets/section_page.dart:155-176,193-199`); wide landscape pairs them (`:140-154`). **CONFIRMED** lazy on the portrait path.
+6. **Paint-exception burst — CONFIRMED as first-show-only and app-side worked around:** root cause is kit-side — `GlassBackdropState` leaves `_mounted` only in `dispose`, not `deactivate` (`liquidum/lib/src/glass_backdrop.dart:138-153`), so `glassBackdropUnder` hits an inactive element during `flushPaint` when `Dormant` unmounts a tab; the burst stops when the frame completes. `BackdropParkingScope` (`backdrop_keep_alive.dart:8-30`) parks the retiring `GlobalKey`s before `flushPaint`. Not the driver of later slowness.
+
+### Switch trace (Settings → Glass, portrait)
+
+tap → `GlassTabController` notifies → `Dormant` builders rebuild (10×) but return cached/shrink → `_slot` returns cached widget for unchanged slots (`two_row_tab_scaffold.dart:517-528`) → Glass slot rebuilds `SectionPage` from scratch (`dormant.dart:41-43`) → `ListView.builder` mounts visible items only (`cacheExtent: 0`) → ~14 `Glass` + 3 `GlassButton` + 3 `GlassGroup` mount, each starting a 50 ms `FrameSampler` (`glass.dart:248`) → first `BackdropFilter` paints with screen-space coords → first backdrop `toImage` snapshot (`glass_backdrop.dart:316`).
+
+**Numbers:** UI — the user's DevTools trace of frame 2974 (UI build 66.5 ms, raster 263.6 ms, 17 intrinsic passes) is the **user's** claim, consistent with the code path above; I verified the mechanism (Dormant rebuild + intrinsic passes still present for all-caps segmented labels + first-mount filter paints), not the numbers. Raster dominates (first paint of the tab's glass), UI second. No phone numbers claimed by this pass.
+
+**Proposal (not applied):** keep-alive for visited tabs would trade the Dormant culling contract (enforced by `test/culling_test.dart:56`, `test/perf_test.dart:192` hidden-sampling==0) — so instead: skip `FittedBox` for all-caps labels too when they fit (extend `SegmentLabel`), and warm the lens shader (§2 proposal).
+
+**End of §3. Diagnose only — no code changed.**

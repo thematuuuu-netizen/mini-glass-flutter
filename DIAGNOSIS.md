@@ -94,3 +94,26 @@ tap → `GlassTabController` notifies → `Dormant` builders rebuild (10×) but 
 **Proposal (not applied):** keep-alive for visited tabs would trade the Dormant culling contract (enforced by `test/culling_test.dart:56`, `test/perf_test.dart:192` hidden-sampling==0) — so instead: skip `FittedBox` for all-caps labels too when they fit (extend `SegmentLabel`), and warm the lens shader (§2 proposal).
 
 **End of §3. Diagnose only — no code changed.**
+
+---
+
+## §4 — Typing (Pass 4: "typing in email/text fields is laggy")
+
+### Suspects — verdicts (verified from code)
+
+1. **`viewInsets`/`MediaQuery` cascade — RULED OUT as a shell-wide rebuild (Round 14 claim CONFIRMED on every path):** `_Environment` never subscribes to `MediaQuery` — it pre-builds `body` and hands it to `_SettingsMediaQuery`, whose `copyWith` touches only `platformBrightness/disableAnimations/highContrast/boldText`, passing `viewInsets` through unchanged (`lib/app.dart:190-236`, comment at `:196-199`). `TwoRowTabScaffold` subscribes only to `MediaQuery.viewPaddingOf` (`lib/widgets/two_row_tab_scaffold.dart:254`, comment `:250-253`); the only `viewInsetsOf` read is scoped inside `_TabBarPositioned` for bar lift (`:605`). Toolbar-less pages zero `viewInsets` above `GlassPage` via `_ZeroViewInsetsMediaQuery` (`lib/widgets/section_page.dart:242-257`, comment `:236-241`). Test-guarded: `test/round14_perf_fixes_test.dart` (4th test) asserts typing in an alert rebuilds **none** of `SheetsSection`, `SectionPage`, `Shell`, `TwoRowTabScaffold`.
+2. **`CupertinoTextField` inside glass without inner `RepaintBoundary` — CONFIRMED kit-side, still live:** `liquidum/lib/src/glass_alert.dart:743` mounts `CupertinoTextField` (`RenderEditable`, not a repaint boundary) directly inside the alert's `Glass`; grep finds no `RepaintBoundary` in `glass_alert.dart`. Every keystroke/caret move dirties the alert's 3 `BackdropFilterLayer` passes (`glass_render.dart:628-644,683-687`). This is the remaining per-keystroke raster cost in alerts. **Upstream fix needed:** wrap the field in a `RepaintBoundary` inside `_GlassAlert`.
+3. **Keyboard `adjustResize` frames propagating into Shell — RULED OUT:** per #1, keyboard frames change only `viewInsets`; no app widget above the fields subscribes to it unscoped, so no Shell/scaffold/tab rebuild per keystroke.
+4. **Semantics rebuilt per keystroke — POSSIBLE (framework-normal):** `EditableText` semantics updates are inherent; the slider `_snap`-in-Semantics issue (`controls/slider.dart:162,244-252`) was mitigated app-side in Round 14 (sub-pixel filter + leaf builders), not for text fields.
+5. **Per-keystroke whole-section `setState` — RULED OUT:** the only text controllers are the search field (`Shell._search`, `lib/shell.dart:69`) and the Sheets alert fields (`lib/sections/sheets_section.dart:88-118`, with `_DeferredDisposeTextController` `:524-555`). `SearchSection` listens on the controller but rebuilds only its own lazy list and ignores pure selection/IME ticks (`lib/sections/search_section.dart:82-109`). Controls sliders/switches use leaf `ValueNotifier`s (Round 14 bug-hunt fixes 3–4, `BUILD_CHECKLIST.md` Phase 7).
+6. `Clipboard.hasStrings` — correctly not chased (normal).
+
+### Keystroke trace (Sheets alert field)
+
+key → `EditableText` → controller → `SearchSection`-style leaf listener (none for alerts) → caret/text paint invalidates `RenderEditable` → no inner boundary → the alert `Glass`'s 3 filter passes repaint (raster) → `FrameSampler` (50 ms, `glass.dart:248`) re-samples backdrop luma → possible tint repaint. UI thread stays small; **raster pays the alert glass per keystroke** (kit-side, per #2).
+
+**Numbers:** UI — median ~3.1 ms per frame is the user's Round-13 claim; code agrees UI is small (no shell rebuilds, test-guarded). Raster — user's claim 22.8 ms avg while typing in the alert. I claim no phone numbers; the structural facts (no shell rebuild; alert glass repaints per keystroke) are from code.
+
+**Proposal (not applied):** upstream `RepaintBoundary` inside `_GlassAlert` around each `CupertinoTextField` (`glass_alert.dart:743`); nothing app-side left to isolate.
+
+**End of §4. Diagnose only — no code changed.**

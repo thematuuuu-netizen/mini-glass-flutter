@@ -142,3 +142,30 @@ key → `EditableText` → controller → `SearchSection`-style leaf listener (n
 **Proposal (not applied):** none needed for idle at this commit beyond keeping the "no perpetual tickers" invariant (grep-guard it in CI); the interaction-time engine is addressed in §1/§2 proposals.
 
 **End of §5. Diagnose only — no code changed.**
+
+---
+
+## §6 — Bloat + rebuild proposals (Pass 6, ideas only)
+
+### 6.1 Bloat measured from the repo (line/byte counts, not guesses) — all at `9808645` vs `main`
+
+- **Branch vs `main`: 89 files changed, +18,222 / −568** (measured `git diff main 9808645 --shortstat`; the pass file's +18,084 was measured against an older main).
+- **`lib/` — 30 files, 383,532 bytes:** sections 10 files / 160,807 B; widgets 9 / 92,184 B; **`lib/debug/` 4 files / 75,374 B** (`rebuild_counter.dart` 46,709 B alone); settings 3 / 23,102 B; design 1 / 10,564 B.
+- **`test/` — 30 files, 182,369 bytes** (~1/3 of the delta is tests).
+- **`BUILD_CHECKLIST.md` — 184,656 bytes (~180 KB)**, growing per round; contains full Round 13/14 transcripts (verified present at lines 704/755+).
+- **Stale/pre-fix assertions in tests:** checked `test/rebuild_count_test.dart` and `test/tab_switch_frame_test.dart` — they assert the **post-fix** counts (`Shell` rebuilds 0 on tab switch `:96`; `popHandlerBuilds == 2` in `tab_switch_frame_test.dart:143`; `Dormant ≤ 22` rebuilds `:114`). No test asserts the old 9→2 / ≥60→0 pre-fix behaviour — **no stale assertions found**.
+- **Duplicated glass wiring:** the 10 sections each construct their own `Glass`/`TunedGlass`/`Panel`/`Block` scaffolding, but the shared parts (page shell, backdrop stack, lazy list, repaint policy, `SafeGlass*` wrappers, `SectionSlot`) are already factored into `lib/widgets/` — duplication is mostly per-section *content*, not copy-pasted plumbing. `RebuildCounter.record(...)` calls are scattered through section builds (measurement hooks inside app widgets).
+- **Dead code candidates:** `lib/debug/*` (75 KB) is the big one — provably absent from release (§5), but it lives inside `lib/`; `material_ui`-style unused deps: none found in target `pubspec.yaml` (liquidum only + embedded_devtools).
+- **Measurement separation:** verified in §5 — all debug code is `!kReleaseMode`-gated and stripped from the release APK path by the workflow. Structure is sound; only the *location* (inside `lib/`) is debatable.
+
+### 6.2 Rebuild proposals — IDEAS ONLY, nothing implemented (must address §§1–5 findings)
+
+- **Structure:** one shared showcase scaffold already exists (`SectionPage` + `SafeGlassBackdrop` sibling stack + `TwoRowTabScaffold` cached slots). Target file list for a cleanup: keep `lib/widgets/{section_page,scroll_repaint,backdrop_keep_alive,two_row_tab_scaffold,dormant,tab_scope,art,pressable,now_playing}.dart`, `lib/shell.dart`, `lib/design/tokens.dart`, `lib/settings/*`; move `lib/debug/*` out of the app package (e.g. a `tool/` QA harness or a separate dev-only package) so the release path cannot even import it.
+- **State:** keep everything leaf-scoped (`ValueNotifier`s — the Round-14 pattern in buttons/tab_bar/controls sections is the model); the remaining section-wide `setState`s are in `date_section.dart` (date picks) — fine, they're user-initiated, not per-frame.
+- **Images:** already correct per §1 (precache at rest, sized decode, static background in one `RepaintBoundary`) — keep as-is in any rebuild.
+- **Glass rendering:** render-once/snapshot is legitimate ONLY for the static photo and plain blocks (already done); live sampling must stay for scrolling glass — the honest limit from §1: real glass over moving content cannot be zero-render. Upstream asks collected from §§1–5: export `LiquidLens.precache()` (§2), add `RepaintBoundary` inside `_GlassAlert` around `CupertinoTextField` (`glass_alert.dart:743`, §4), move `GlassBackdropState` removal from `dispose` to `deactivate` (`glass_backdrop.dart:138-153`, §3), reduce per-surface filter passes (§1).
+- **Measurement separation:** keep the `!kReleaseMode` guards + workflow asset strip (verified working, §5); additionally relocate debug code out of `lib/`.
+- **Code reduction targets:** `BUILD_CHECKLIST.md` 180 KB → archive old rounds to `docs/archive/` and keep a current-state summary; `lib/debug/` 75 KB → move out of the package. Honest new size if done: ~+12k/−0.5k vs main instead of +18.2k, with zero behaviour change.
+- **Step order if approved:** (1) relocate `lib/debug` → verify `flutter analyze` 0 errors + all 30 tests green + release workflow still strips nothing-needed; (2) archive stale checklist rounds → docs only; (3) file the 4 upstream liquidum issues; (4) per-step acceptance = CI green, final acceptance = user's POCO X6 Pro phone test (only the user can prove a phone win).
+
+**End of §6. Diagnose only — no code changed. End of all 6 passes.**

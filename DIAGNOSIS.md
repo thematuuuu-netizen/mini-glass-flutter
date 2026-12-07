@@ -39,3 +39,25 @@ So each section below first states what is **provable from the code in THIS chec
 **Proposal (not applied):** in this checkout the only scroll-relevant lever is stopping the perpetual backdrop motion (§5); any future scrollable must be a lazy sliver list with sized/precached images.
 
 **End of §1. Diagnose only — no code changed.**
+
+---
+
+## §2 — Glass colour / icons (Pass 2: "glass colour shifts, icons change")
+
+**Symptom as filed:** glass colour shifts while using the app; Round 2 saw a "sudden purple" area and growing blur height on scroll — again measured on the `arena/dcf1b8f2` release APK, not this checkout.
+
+**What exists in this checkout and what it proves:**
+
+1. **The backdrop under the glass never stops moving — PROVEN from code.** `_ctrl = AnimationController(duration: 24s)..repeat()` (`lib/main.dart:47-50`) drives `AnimatedBuilder` (`lib/main.dart:107-160`), which repositions 4 radial-gradient blobs over a warm base gradient **every frame, forever, including idle**. Any adaptive tint in the kit samples that moving content, so the sampled colour differs every frame and the tint can never settle. This is exactly the pass's suspect #1/#2 mechanism ("tint never settles because the sampled content never stops moving"), and here it is proven at the app-code level: `lib/main.dart:47-50` + `:107-160`. This also violates the project rule in `3-دستورالعمل-اصلی.md` §8: *"The gradient moves only while the user is MOVING (dragging/scrolling), never on a still touch."*
+2. **Icons changing — NOT APPLICABLE in this checkout.** The `GlassSegmentedControl` has text labels only (`SONGS / PROJECT / SETTINGS / UPDATES`, `lib/main.dart:73-76`); there are no icon widgets in `lib/` at all (grep: none). Any per-frame icon rebuild would be kit-internal: **UNPROVEN HERE** (kit source unavailable in sandbox).
+3. **Photo re-decode changing what glass samples — RULED OUT here**: no image assets exist in this checkout.
+4. **Shader warm-up / `precacheShaders` coverage — UNPROVEN HERE**: the workflow `.github/workflows/flutter-apk.yml` builds a plain debug APK with no shader warm-up step (verified: workflow contains only checkout → JDK → Flutter → decode-binaries → pub get → `flutter build apk --debug` → upload). Kit shader precache behaviour is kit-internal and unverifiable here.
+5. **"Sudden purple then gone" (Round 2)**: in this checkout the only full-screen colour source is the orange/amber gradient + blobs (`lib/main.dart:120-126`, `:141-155`); there is no purple source and no photo. The reported purple belongs to the `milky_way` photo on the other branch: **NOT PRESENT HERE**.
+
+**White-background idea (evaluate only, per the pass — NOT implemented):** a plain light backdrop would stabilise an adaptive tint, but it would **not** stop per-frame re-sampling while content moves under the glass, and it conflicts with the standing rule that glass needs rich, detailed, colourful content behind it (`BUILD_CHECKLIST.md` standing rules). Honest trade-off: stabiliser for tint, killer of the glass look. Recorded as an idea only.
+
+**Numbers:** UI thread — one background rebuild/frame (app code). Raster thread — full-screen repaint + glass re-sample/frame (kit part unproven). No device numbers claimed by this pass.
+
+**Proposal (not applied):** gate the background animation on user interaction (animate only while dragging/touching) so the sampled backdrop can settle at rest — details in §5.
+
+**End of §2. Diagnose only — no code changed.**

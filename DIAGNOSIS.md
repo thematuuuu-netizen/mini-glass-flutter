@@ -117,3 +117,28 @@ key → `EditableText` → controller → `SearchSection`-style leaf listener (n
 **Proposal (not applied):** upstream `RepaintBoundary` inside `_GlassAlert` around each `CupertinoTextField` (`glass_alert.dart:743`); nothing app-side left to isolate.
 
 **End of §4. Diagnose only — no code changed.**
+
+---
+
+## §5 — Idle heat / the sampler loop (Pass 5)
+
+### What ticks the loop, and what stops it — answered from code
+
+- **The sampler does NOT create frames — it follows them.** `FrameSampler._frame` re-arms `addPostFrameCallback` after every *drawn* frame and runs `sample()` at most once per `interval` (`liquidum/lib/src/frame_sampler.dart:49-71`); its own doc states "while no frames are drawn, nothing runs" (`:7-9`); it pauses when the app is not resumed (`:80-97`) and re-samples once on resume via `ensureVisualUpdate()` (`:94-96`). Each `Glass`/`GlassGroup` owns one (50 ms interval, `glass.dart:248,530`), the tab bar's brightness sampler runs at 250 ms (`glass_backdrop.dart:368`). Each sample = one backdrop `OffsetLayer.toImage` + readback (`glass_backdrop.dart:215-236,316`), deduped while in flight (`:202`).
+- **The kit's tickers self-stop:** `_GlassState._tick` stops its ticker when nothing is appearing/pressing (`glass.dart:309-311`); `GlassTabBarState._tick` stops when physics/appearance/minimize are all idle (`tab_bar.dart:324-328`). `_wake()` (`tab_bar.dart:374-378`) only starts an already-stopped ticker; its callers are `didUpdateWidget` (`:514`), accessibility changes (`:488`), and pointer handlers — **no perpetual wake loop exists at this commit** (Round 14's claim is consistent with the code).
+- **App side has no perpetual frame source at this commit:** grep over `lib/` — 0 `AnimationController`, 0 `Ticker`, 0 `AnimatedBuilder`; the only frame hooks are one-shot post-frame callbacks (`app.dart:60,97,111` — the precache chain stops when `hasScheduledFrame` is false; `orientation.dart:56-59` and `settings_store.dart:67-73` call `ensureVisualUpdate()` once per settings change; `backdrop_keep_alive.dart:392` one-shot parking drain).
+- **Rest behaviour is test-guarded:** `test/perf_test.dart:183-191` asserts **0 frames/s at rest**, 0 after interaction, ≤1 frame/s with a finger resting, linger <250 ms after release, 0 samples from hidden tabs. CI `flutter test` is therefore evidence the app sleeps at rest *in tests*.
+
+### Verdicts on the pass's suspects
+
+1. **The exact line that keeps the loop alive:** there is none at idle — `frame_sampler.dart:49-50` keeps the *sampler* alive only while frames are drawn; nothing in app code at `9808645` schedules frames at idle. **The endless-frames trigger the pass asks to name: it existed in Round ≤8 (the animated gradient, 1 repeating `AnimationController`) and is GONE** — 0 `AnimationController`s verified by grep; Round 2's idle heat (2026-12-04 release) was that gradient era. Label: **RULED OUT at this commit / PROVEN for the Round-2 heat.**
+2. **Release build draws no measurement code — CONFIRMED:** `kReleaseMode` guards at `lib/main.dart:28,39,52`, `lib/app.dart:152` (returns the clean tree, dropping `EmbeddedDevToolsOverlay`/`RebuildHistoryPanel`), `lib/debug/rebuild_counter.dart:65,788`, `lib/debug/vm_recorder.dart:41`, `lib/debug/history_panel.dart:35`; workflow release step strips `assets/devtools*` and restores `pubspec.yaml` before `flutter build apk --release --target-platform android-arm64` (`.github/workflows/flutter-apk.yml:113-123`). No measurement code is reachable in release.
+3. **Shared-root hypothesis — LIKELY (mechanism PROVEN, phone magnitude is the user's):** during any interaction (scroll/typing/tab switch/tint flip) one engine runs per frame — per-glass 50 ms samplers → shared backdrop snapshot → glass repaint of 3 filter passes per surface + tab-bar layers. If frames stop, all four symptoms lose their engine, which is exactly what the CI rest test asserts. Whether the user's phone still heats at idle on the Round-14 APK is the user's measurement to confirm — this pass claims no phone number.
+4. **`tab_bar.dart:514` wake loop — RULED OUT** as a perpetual loop (see above; ticker self-stops).
+5. **What the example does differently:** `liquidum-test`'s feed has **0 in-page glass**, so its samplers have nothing to sample and its bars are a single 4-tab bar — it rests trivially. Our app's density (15+ glass surfaces per page, two portrait bars) is the multiplier on the same frame-driven engine.
+
+**Numbers:** UI/raster — the 5114-sample idle CPU profile quoted in the pass is the user's DevTools claim on the Round-13/14 debug-era build; from code at this commit the idle frame count is 0 (test-asserted), so any idle heat on a release APK must come from a path not present in this tree. No phone numbers claimed.
+
+**Proposal (not applied):** none needed for idle at this commit beyond keeping the "no perpetual tickers" invariant (grep-guard it in CI); the interaction-time engine is addressed in §1/§2 proposals.
+
+**End of §5. Diagnose only — no code changed.**
